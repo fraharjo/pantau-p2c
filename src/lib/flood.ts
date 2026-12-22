@@ -182,10 +182,225 @@ function parseTimeMinutes(t: string): number {
   return Number(m[1]) * 60 + Number(m[2]);
 }
 
+export function formatTma(tmaCm: number, isPlus?: boolean): string {
+  return isPlus ? `${tmaCm}+` : `${tmaCm}`;
+}
+
+export function formatReportHeaderTime(report: Kp2cReport): string {
+  const raw = report.rawText ?? "";
+  // Try matching KP2C Indonesian date line, e.g. "Jum'at, 18/12/2026" or "Senin, 21/12/2026"
+  const dateMatch = raw.match(
+    /(?:Senin|Selasa|Rabu|Kamis|Jum['’]?at|Sabtu|Minggu),?\s+(\d{1,2})\/(\d{1,2})\/(\d{4})/i
+  );
+  const monthNames = [
+    "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+    "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+  ];
+  const readings = getEffectiveReadings(report);
+  const times = readings
+    .map((r) => normalizeTimeKey(r.observedTime))
+    .filter(Boolean)
+    .sort((a, b) => parseTimeMinutes(a) - parseTimeMinutes(b));
+  const latestTime = times[times.length - 1] ?? "";
+
+  if (dateMatch) {
+    const day = Number(dateMatch[1]);
+    const monthIdx = Number(dateMatch[2]) - 1;
+    const year = Number(dateMatch[3]);
+    const d = new Date(year, monthIdx, day);
+    const dayNames = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+    const dayLabel = dayNames[d.getDay()] ?? "";
+    const monthLabel = monthNames[monthIdx] ?? "";
+    return latestTime
+      ? `${dayLabel} ${day} ${monthLabel}, pukul ${latestTime}`
+      : `${dayLabel} ${day} ${monthLabel}`;
+  }
+
+  const parsed = new Date(report.postedAt);
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed.toLocaleString("id-ID", {
+      weekday: "long",
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
+  return latestTime ? `pukul ${latestTime}` : "";
+}
+
+/**
+ * Extracts per-station alert levels from KP2C's "Level Siaga:" block verbatim.
+ */
+export function parseStationLevelsFromRawText(
+  rawText: string
+): Record<StationId, AlertLevel> {
+  const result: Record<StationId, AlertLevel> = {
+    cileungsi: "NORMAL",
+    cikeas: "NORMAL",
+    p2c: "NORMAL",
+    bekasi: "NORMAL",
+  };
+
+  const toLevel = (txt: string): AlertLevel => {
+    if (/siaga\s*1/i.test(txt)) return "SIAGA_1";
+    if (/siaga\s*2/i.test(txt)) return "SIAGA_2";
+    if (/siaga\s*3/i.test(txt)) return "SIAGA_3";
+    return "NORMAL";
+  };
+
+  for (const rawLine of (rawText ?? "").split(/\r?\n/)) {
+    const line = rawLine.trim();
+    const m = line.match(/^(pos\s+cileungsi|pos\s+cikeas|p2c|bawah\s+bendung\s+bekasi)\s*:\s*(.+)$/i);
+    if (!m) continue;
+    const key = m[1].toLowerCase();
+    const level = toLevel(m[2]);
+    if (key.includes("cileungsi")) result.cileungsi = level;
+    else if (key.includes("cikeas")) result.cikeas = level;
+    else if (key.includes("p2c")) result.p2c = level;
+    else if (key.includes("bekasi")) result.bekasi = level;
+  }
+
+  return result;
+}
+
+/**
+ * Picks the station with the highest alert level for the Beranda banner and
+ * default bar chart tab. Ties break by TMA / normalLimit ratio; all-Normal → P2C.
+ */
+export function getPrimaryStation(
+  report: Kp2cReport,
+  stationLevels: Record<StationId, AlertLevel>
+): { stationId: StationId; level: AlertLevel } {
+  const order: StationId[] = ["cileungsi", "cikeas", "p2c", "bekasi"];
+  let bestId: StationId = "p2c";
+  let bestRank = -1;
+  let bestRatio = -1;
+
+  for (const id of order) {
+    const rank = ALERT_RANK[stationLevels[id]];
+    const tma = getLatestStationTma(report, id) ?? 0;
+    const ratio = tma / STATION_META[id].normalLimitCm;
+    if (rank > bestRank || (rank === bestRank && rank > 0 && ratio > bestRatio)) {
+      bestId = id;
+      bestRank = rank;
+      bestRatio = ratio;
+    }
+  }
+
+  return {
+    stationId: bestRank <= 0 ? "p2c" : bestId,
+    level: bestRank <= 0 ? "NORMAL" : stationLevels[bestId],
+  };
+}
+
+function addMinutesToTimeLabel(timeKey: string, addMinutes: number): string {
+  const total = (parseTimeMinutes(timeKey) + addMinutes) % (24 * 60);
+  const hh = String(Math.floor(total / 60)).padStart(2, "0");
+  const mm = String(total % 60).padStart(2, "0");
+  return `${hh}.${mm}`;
+}
+
+export function getArrivalWindowText(
+  report: Kp2cReport,
+  stationId: StationId,
+  stationLevels: Record<StationId, AlertLevel>
+): {
+  headline: string;
+  body: string;
+  upstreamPendingAtP2c: boolean;
+} {
+  const level = stationLevels[stationId];
+  if (level === "NORMAL") {
+    return {
+      headline: "Semua pos Normal",
+      body: "Aliran Sungai Cileungsi, Cikeas, P2C, dan Bendung Bekasi masih dalam batas normal.",
+      upstreamPendingAtP2c: false,
+    };
+  }
+
+  const label = ALERT_LABEL[level];
+  const name = STATION_META[stationId].name;
+  const headline = `${label} di ${name}`;
+
+  const isUpstream = stationId === "cileungsi" || stationId === "cikeas";
+  if (isUpstream && stationLevels.p2c === "NORMAL") {
+    const series = getEffectiveReadings(report)
+      .filter((r) => r.stationId === stationId)
+      .sort((a, b) => parseTimeMinutes(a.observedTime) - parseTimeMinutes(b.observedTime));
+
+    const limit = STATION_META[stationId].normalLimitCm;
+    const minTravelMin = stationId === "cileungsi" ? 180 : 120; // 3j / 2j
+    const maxTravelMin = stationId === "cileungsi" ? 240 : 180; // 4j / 3j
+
+    const firstSurge = series.find((r) => r.tmaCm > limit);
+    const peakPoint = series.find(
+      (r) => r.tmaCm === Math.max(...series.map((s) => s.tmaCm))
+    );
+
+    if (firstSurge && peakPoint) {
+      const riseStart = addMinutesToTimeLabel(firstSurge.observedTime, minTravelMin);
+      const peakStart = addMinutesToTimeLabel(peakPoint.observedTime, minTravelMin);
+      const peakEnd = addMinutesToTimeLabel(peakPoint.observedTime, maxTravelMin);
+      return {
+        headline,
+        body: `Air kiriman belum sampai P2C. Perkiraan puncak tiba di P2C ${peakStart}–${peakEnd}, air bisa mulai naik sejak ${riseStart}. Siapkan diri sekarang.`,
+        upstreamPendingAtP2c: true,
+      };
+    }
+
+    const travelText = stationId === "cileungsi" ? "3–4 jam" : "2–3 jam";
+    return {
+      headline,
+      body: `Air kiriman belum sampai P2C. Perkiraan waktu tempuh menuju P2C sekitar ${travelText}. Siapkan diri sekarang.`,
+      upstreamPendingAtP2c: true,
+    };
+  }
+
+  return {
+    headline,
+    body: `Pantau terus perkembangan terbaru dari laporan KP2C (@kp2c_info) dan tetap waspada.`,
+    upstreamPendingAtP2c: false,
+  };
+}
+
+/**
+ * PRD staleness rule: >90 minutes when all Normal, >45 minutes when any station is Siaga.
+ */
+export function isReportDataStale(
+  lastCheckedAt: string | null,
+  latestLogStatus: "ok" | "error" | null,
+  highestLevel: AlertLevel,
+  nowMs: number = Date.now()
+): boolean {
+  if (!lastCheckedAt) return true;
+  if (latestLogStatus === "error") return true;
+  const parsed = Date.parse(lastCheckedAt);
+  if (Number.isNaN(parsed)) return true;
+  const maxAgeMin = highestLevel === "NORMAL" ? 90 : 45;
+  return nowMs - parsed > maxAgeMin * 60_000;
+}
+
+export function getEffectiveReadings(report: Kp2cReport): Kp2cReport["readings"] {
+  const uniqueFromReadings = new Set(
+    report.readings.map((r) => normalizeTimeKey(r.observedTime)).filter(Boolean)
+  );
+  if (uniqueFromReadings.size < 2 && report.rawText) {
+    const fromRaw = parseReadingsFromRawText(report.rawText);
+    const uniqueFromRaw = new Set(
+      fromRaw.map((r) => normalizeTimeKey(r.observedTime)).filter(Boolean)
+    );
+    if (uniqueFromRaw.size >= 2) {
+      return fromRaw;
+    }
+  }
+  return report.readings;
+}
+
 /**
  * Deterministic fallback parser that extracts ALL hourly KP2C readings directly
  * from `rawText` (e.g. "Jam 18 15 tma 480 (gerimis)" or "Jam 19.00 tma 500++").
- * Ensures even reports saved before the multi-hour OCR fix render hourly spikes.
+ * Preserves `isPlus: true` when trailing "+" appears (displayed as "500+").
  */
 export function parseReadingsFromRawText(rawText: string) {
   const results: Kp2cReport["readings"] = [];
@@ -218,20 +433,22 @@ export function parseReadingsFromRawText(rawText: string) {
 
     if (!currentStation) continue;
     const match = line.match(
-      /^jam\s+(\d{1,2})[.:,\s]+(\d{2})\s+tma\s+(\d+)\+*\s*(?:\(([^)]*)\)?)?/i
+      /^jam\s+(\d{1,2})[.:,\s]+(\d{2})\s+tma\s+(\d+)(\+*)\s*(?:\(([^)]*)\)?)?/i
     );
     if (!match) continue;
 
     const hh = match[1].padStart(2, "0");
     const mm = match[2];
     const tmaCm = Number(match[3]);
-    const weather = (match[4] ?? "").trim();
+    const isPlus = Boolean(match[4] && match[4].length > 0);
+    const weather = (match[5] ?? "").trim();
 
     results.push({
       stationId: currentStation,
       normalLimitCm: STATION_META[currentStation].normalLimitCm,
       observedTime: `${hh}.${mm}`,
       tmaCm,
+      isPlus,
       weather,
     });
   }

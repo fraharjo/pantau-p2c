@@ -15,6 +15,7 @@ export interface StationReading {
   normalLimitCm: number;
   observedTime: string;
   tmaCm: number;
+  isPlus?: boolean;
   weather: string;
 }
 

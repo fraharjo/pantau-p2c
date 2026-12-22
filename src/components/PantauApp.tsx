@@ -3,13 +3,21 @@
 import { useEffect, useMemo, useState } from "react";
 import ImpactChart, { type ChartPoint } from "@/components/ImpactChart";
 import FloodMap from "@/components/FloodMap";
+import StationBarChart from "@/components/StationBarChart";
 import {
   ALERT_LABEL,
   FLOOD_DEPTH_META,
   STATION_META,
   buildChartSeries,
   classifyP2CLevel,
+  formatReportHeaderTime,
+  formatTma,
+  getArrivalWindowText,
+  getEffectiveReadings,
   getLatestStationTma,
+  getPrimaryStation,
+  isReportDataStale,
+  parseStationLevelsFromRawText,
   projectP2CPeak,
 } from "@/lib/flood";
 import type {
@@ -22,28 +30,36 @@ import type {
 
 type TabId = "home" | "chart" | "map" | "raw" | "notify";
 
-function levelStyles(level: AlertLevel) {
+function prdBannerStyle(level: AlertLevel) {
   if (level === "SIAGA_1") {
     return {
-      pill: "bg-[#fef2f2] text-[#991b1b] border-[#fecaca]",
-      accentBorder: "border-l-[#b91c1c]",
-      bar: "bg-[#b91c1c]",
-      text: "text-[#991b1b]",
+      bg: "bg-[#A92E27] text-white",
+      cardBorder: "border-[#A92E27]",
+      statusText: "text-[#A92E27]",
+      bar: "bg-[#A92E27]",
     };
   }
-  if (level === "SIAGA_2" || level === "SIAGA_3") {
+  if (level === "SIAGA_2") {
     return {
-      pill: "bg-[#fffbeb] text-[#92400e] border-[#fde68a]",
-      accentBorder: "border-l-[#d97706]",
-      bar: "bg-[#d97706]",
-      text: "text-[#92400e]",
+      bg: "bg-[#B25E00] text-white",
+      cardBorder: "border-[#B25E00]",
+      statusText: "text-[#B25E00]",
+      bar: "bg-[#B25E00]",
+    };
+  }
+  if (level === "SIAGA_3") {
+    return {
+      bg: "bg-[#F2C230] text-[#14201C]",
+      cardBorder: "border-[#F2C230]",
+      statusText: "text-[#8C6D00]",
+      bar: "bg-[#F2C230]",
     };
   }
   return {
-    pill: "bg-[#ecfdf5] text-[#166534] border-[#bbf7d0]",
-    accentBorder: "border-l-[#15803d]",
-    bar: "bg-[#0d6e6e]",
-    text: "text-[#166534]",
+    bg: "bg-[#2F6B66] text-white",
+    cardBorder: "border-[#DDE3E0]",
+    statusText: "text-[#2F6B66]",
+    bar: "bg-[#2F6B66]",
   };
 }
 
@@ -75,7 +91,7 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
 }
 
 function NavIcon({ id, active }: { id: TabId; active: boolean }) {
-  const stroke = active ? "#0d6e6e" : "#64746f";
+  const stroke = active ? "#2F6B66" : "#55645E";
   const props = {
     width: 20,
     height: 20,
@@ -138,6 +154,7 @@ export default function PantauApp() {
   const [simMode, setSimMode] = useState(false);
   const [simCileungsi, setSimCileungsi] = useState(50);
   const [simCikeas, setSimCikeas] = useState(140);
+  const [selectedBarStation, setSelectedBarStation] = useState<StationId | null>(null);
 
   const [minLevel, setMinLevel] = useState<AlertLevel>("SIAGA_3");
   const [stations, setStations] = useState<StationId[]>(["p2c", "cileungsi", "cikeas"]);
@@ -210,17 +227,66 @@ export default function PantauApp() {
   }, []);
 
   const latest = status?.latestReport ?? null;
+  const effectiveReadings = useMemo(
+    () => (latest ? getEffectiveReadings(latest) : []),
+    [latest]
+  );
+
+  const stationLevels = useMemo(
+    () =>
+      latest
+        ? parseStationLevelsFromRawText(latest.rawText)
+        : {
+            cileungsi: "NORMAL" as AlertLevel,
+            cikeas: "NORMAL" as AlertLevel,
+            p2c: "NORMAL" as AlertLevel,
+            bekasi: "NORMAL" as AlertLevel,
+          },
+    [latest]
+  );
+
+  const primary = useMemo(
+    () =>
+      latest
+        ? getPrimaryStation(latest, stationLevels)
+        : { stationId: "p2c" as StationId, level: "NORMAL" as AlertLevel },
+    [latest, stationLevels]
+  );
+
+  const arrivalInfo = useMemo(
+    () =>
+      latest
+        ? getArrivalWindowText(latest, primary.stationId, stationLevels)
+        : null,
+    [latest, primary.stationId, stationLevels]
+  );
+
+  const prdStale = useMemo(
+    () =>
+      isReportDataStale(
+        status?.lastCheckedAt ?? null,
+        status?.latestLogStatus ?? null,
+        primary.level
+      ),
+    [status?.lastCheckedAt, status?.latestLogStatus, primary.level]
+  );
+
+  const latestReadingByStation = (id: StationId) => {
+    const matches = effectiveReadings.filter((r) => r.stationId === id);
+    return matches.length > 0 ? matches[matches.length - 1] : null;
+  };
+
   const actualCil = latest ? (getLatestStationTma(latest, "cileungsi") ?? 50) : 50;
   const actualCik = latest ? (getLatestStationTma(latest, "cikeas") ?? 140) : 140;
   const actualP2c = latest ? (getLatestStationTma(latest, "p2c") ?? 170) : 170;
-  const actualBekasi = latest ? (getLatestStationTma(latest, "bekasi") ?? 210) : 210;
 
   const displayCil = simMode ? simCileungsi : actualCil;
   const displayCik = simMode ? simCikeas : actualCik;
   const projectedPeak = projectP2CPeak(displayCil, displayCik);
   const displayP2c = simMode ? Math.round(projectedPeak * 0.82) : actualP2c;
-  const effectiveLevel = classifyP2CLevel(Math.max(displayP2c, projectedPeak));
-  const styles = levelStyles(effectiveLevel);
+  const bannerStyles = prdBannerStyle(primary.level);
+  const activeBarStation: StationId = selectedBarStation ?? primary.stationId;
+  const headerTime = latest ? formatReportHeaderTime(latest) : "";
 
   const chartPoints: ChartPoint[] = useMemo(() => {
     const base = buildChartSeries(status?.latestReport ?? null, status?.history ?? []);
@@ -460,183 +526,193 @@ export default function PantauApp() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f4f6f4] text-[#16201d] pb-24">
-      <div className="max-w-2xl mx-auto px-4 pt-6 space-y-5">
-        {/* Crisp Editorial Header */}
-        <header className="flex items-start justify-between gap-3 pb-4 border-b border-[#dde3de]">
-          <div className="space-y-0.5">
-            <h1 className="text-xl font-bold tracking-tight text-[#0f1f1c]">
-              Pantau P2C
-            </h1>
-            <p className="text-xs text-[#556560]">
-              Laporan KP2C (@kp2c_info) · Diperbarui {formatRelativeMinutes(status?.lastCheckedAt ?? null)}
-            </p>
-          </div>
-          <span
-            className={`text-xs font-semibold px-2.5 py-1 rounded-md border ${styles.pill}`}
-          >
-            {ALERT_LABEL[effectiveLevel]}
-          </span>
+    <div className="min-h-screen bg-[#F3F6F4] text-[#14201C] pb-24">
+      <div className="max-w-2xl mx-auto px-4 pt-6 space-y-4">
+        {/* Clean PRD Header */}
+        <header className="space-y-0.5">
+          <h1 className="text-2xl font-bold tracking-tight text-[#14201C]">
+            Pantau P2C
+          </h1>
+          <p className="text-xs text-[#55645E]">
+            Laporan KP2C (@kp2c_info)
+            {headerTime ? ` · ${headerTime}` : ""}
+          </p>
         </header>
 
-        {/* Stale / Health Notice */}
-        {status?.isStale && (
-          <div className="rounded-lg border border-[#fde68a] border-l-4 border-l-[#d97706] bg-[#fffbeb] px-3.5 py-2.5 text-xs text-[#78350f]">
-            <span className="font-semibold">Info sumber data:</span> {status.latestLogMessage}
-          </div>
-        )}
-
         {error && (
-          <div className="rounded-lg border border-[#fecaca] border-l-4 border-l-[#b91c1c] bg-[#fef2f2] px-3.5 py-2.5 text-xs text-[#7f1d1d]">
-            Gagal memuat status: {error}
+          <div className="rounded-xl border border-[#A92E27]/40 bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#A92E27] flex items-center justify-between gap-2">
+            <span>Gagal mengambil data terbaru ({error}). Menampilkan data terakhir.</span>
+            <a
+              href="https://x.com/kp2c_info"
+              target="_blank"
+              rel="noreferrer"
+              className="underline font-semibold whitespace-nowrap"
+            >
+              @kp2c_info
+            </a>
           </div>
         )}
 
         {loading && !status ? (
-          <div className="rounded-xl border border-[#dde3de] bg-white p-8 text-center text-sm text-[#556560]">
+          <div className="rounded-xl border border-[#DDE3E0] bg-white p-8 text-center text-sm text-[#55645E]">
             Memuat data tinggi muka air...
           </div>
         ) : (
           <>
-            {/* TAB 1: BERANDA */}
+            {/* TAB 1: BERANDA (PRD Layout) */}
             {tab === "home" && (
               <div className="space-y-4">
-                <section
-                  className={`rounded-xl border border-[#dde3de] border-l-4 ${styles.accentBorder} bg-white p-5 space-y-4 shadow-[0_1px_2px_rgba(15,31,28,0.04)]`}
-                >
-                  <div className="flex items-end justify-between gap-2">
-                    <div>
-                      <div className="text-xs font-medium text-[#556560]">
-                        TMA Pertemuan Cileungsi–Cikeas (P2C)
-                      </div>
-                      <div className="text-3xl font-bold font-mono tabular-nums text-[#0f1f1c] mt-0.5">
-                        {actualP2c}
-                        <span className="text-base font-normal text-[#556560] ml-1">cm</span>
-                      </div>
+                {!latest ? (
+                  <section className="rounded-xl border border-[#DDE3E0] bg-white p-8 text-center space-y-1.5">
+                    <div className="text-base font-bold text-[#14201C]">
+                      Data belum tersedia
                     </div>
-                    <div className="text-right text-xs text-[#556560]">
-                      <div>Batas normal</div>
-                      <div className="font-mono font-semibold text-[#16201d]">350 cm</div>
-                    </div>
-                  </div>
-
-                  {/* Clean Gauge Bar */}
-                  <div className="space-y-1.5">
-                    <div className="w-full h-2.5 rounded-full bg-[#e6ebe7] overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-300 ${styles.bar}`}
-                        style={{
-                          width: `${Math.min(100, Math.round((Math.max(actualP2c, projectedPeak) / 650) * 100))}%`,
-                        }}
-                      />
-                    </div>
-                    <div className="flex justify-between text-xs text-[#556560] font-mono">
-                      <span>0</span>
-                      <span>350 Normal</span>
-                      <span>450 S2</span>
-                      <span className="text-[#991b1b] font-semibold">550 Siaga 1</span>
-                    </div>
-                  </div>
-
-                  <div className="pt-3 border-t border-[#eef2ee] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-xs">
-                    <span className="text-[#556560]">
-                      Perkiraan puncak P2C 2–4 jam ke depan
-                    </span>
-                    <span className={`font-mono font-bold text-sm ${styles.text}`}>
-                      ± {projectedPeak} cm
-                    </span>
-                  </div>
-                </section>
-
-                {/* 4 Station Cards */}
-                <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {[
-                    { id: "cileungsi" as const, val: actualCil },
-                    { id: "cikeas" as const, val: actualCik },
-                    { id: "p2c" as const, val: actualP2c },
-                    { id: "bekasi" as const, val: actualBekasi },
-                  ].map(({ id, val }) => {
-                    const meta = STATION_META[id];
-                    const over = val > meta.normalLimitCm;
-                    const ratio = Math.min(100, Math.round((val / (meta.normalLimitCm * 1.6)) * 100));
-                    return (
-                      <div
-                        key={id}
-                        className={`rounded-xl border bg-white p-4 space-y-2.5 shadow-[0_1px_2px_rgba(15,31,28,0.03)] ${
-                          over ? "border-[#f59e0b]" : "border-[#dde3de]"
-                        }`}
+                    <p className="text-xs text-[#55645E]">
+                      Belum ada laporan KP2C yang tersimpan. Cek langsung di{" "}
+                      <a
+                        href="https://x.com/kp2c_info"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[#2F6B66] font-semibold underline"
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-[#16201d]">
-                            {meta.name}
-                          </span>
-                          <span
-                            className={`text-xs font-medium ${
-                              over ? "text-[#92400e]" : "text-[#556560]"
-                            }`}
-                          >
-                            {over ? "Di atas normal" : "Normal"}
-                          </span>
+                        @kp2c_info
+                      </a>
+                      .
+                    </p>
+                  </section>
+                ) : (
+                  <>
+                    {/* Stale data warning (PRD: >90m normal, >45m siaga) */}
+                    {prdStale && (
+                      <div className="rounded-xl border border-[#F2C230] bg-[#FEFCE8] px-4 py-3 text-xs text-[#14201C] flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="font-bold">Data sudah lama</span> · Terakhir
+                          dicek {formatRelativeMinutes(status?.lastCheckedAt ?? null)}. Status
+                          di bawah mungkin sudah berubah.
                         </div>
-                        <div className="flex items-baseline justify-between">
-                          <span className="text-2xl font-bold font-mono tabular-nums text-[#0f1f1c]">
-                            {val}
-                            <span className="text-xs font-normal text-[#556560] ml-1">cm</span>
-                          </span>
-                          <span className="text-xs font-mono text-[#556560]">
-                            maks. {meta.normalLimitCm} cm
-                          </span>
-                        </div>
-                        <div className="w-full h-1.5 rounded-full bg-[#e6ebe7] overflow-hidden">
-                          <div
-                            className={`h-full rounded-full ${
-                              over ? "bg-[#d97706]" : "bg-[#0d6e6e]"
-                            }`}
-                            style={{ width: `${ratio}%` }}
-                          />
-                        </div>
-                        <div className="text-xs text-[#64746f]">{meta.etaLabel}</div>
+                        <a
+                          href="https://x.com/kp2c_info"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-semibold text-[#2F6B66] underline whitespace-nowrap"
+                        >
+                          Cek @kp2c_info
+                        </a>
                       </div>
-                    );
-                  })}
-                </section>
+                    )}
 
-                {/* Quick Travel Time Reference */}
-                <section className="rounded-xl border border-[#dde3de] bg-white px-4 py-3 text-xs text-[#556560] flex flex-wrap items-center justify-between gap-2">
-                  <span>Waktu tempuh air:</span>
-                  <span className="font-medium text-[#16201d]">
-                    Cileungsi → P2C: 3–4 jam · Cikeas → P2C: 2–3 jam
+                    {/* Solid Status Banner (no cm peak prediction!) */}
+                    {!prdStale && arrivalInfo && (
+                      <section
+                        className={`rounded-2xl px-5 py-4 space-y-1.5 ${bannerStyles.bg}`}
+                      >
+                        <h2 className="text-xl font-bold tracking-tight">
+                          {arrivalInfo.headline}
+                        </h2>
+                        <p className="text-sm leading-snug opacity-95">
+                          {arrivalInfo.body}
+                        </p>
+                      </section>
+                    )}
+
+                    {/* 2x2 Station Cards */}
+                    <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {(["cileungsi", "cikeas", "p2c", "bekasi"] as StationId[]).map(
+                        (id) => {
+                          const meta = STATION_META[id];
+                          const r = latestReadingByStation(id);
+                          const val = r?.tmaCm ?? null;
+                          const isPlus = Boolean(r?.isPlus);
+                          const stLevel = stationLevels[id];
+                          const stStyle = prdBannerStyle(stLevel);
+                          const isAlert = stLevel !== "NORMAL";
+
+                          // Bar length scales strictly against that station's own normal limit / 500+ range
+                          const barPct =
+                            val === null
+                              ? 0
+                              : stLevel === "SIAGA_1"
+                              ? 100
+                              : Math.min(
+                                  100,
+                                  Math.max(4, Math.round((val / meta.normalLimitCm) * 100))
+                                );
+
+                          const footerCaption =
+                            id === "cileungsi"
+                              ? "Ke P2C: 3–4 jam"
+                              : id === "cikeas"
+                              ? "Ke P2C: 2–3 jam"
+                              : id === "p2c"
+                              ? arrivalInfo?.upstreamPendingAtP2c
+                                ? "Belum terdampak air kiriman"
+                                : "Ke Bendung Bekasi: 1,5–2 jam"
+                              : "Dari P2C: 1,5–2 jam";
+
+                          return (
+                            <div
+                              key={id}
+                              className={`rounded-xl border bg-white p-4 space-y-2 ${
+                                isAlert ? stStyle.cardBorder : "border-[#DDE3E0]"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-sm font-semibold text-[#14201C]">
+                                  {id === "p2c" ? "P2C" : meta.name}
+                                </span>
+                                <span
+                                  className={`text-xs font-semibold ${stStyle.statusText}`}
+                                >
+                                  {ALERT_LABEL[stLevel]}
+                                </span>
+                              </div>
+
+                              <div className="flex items-baseline gap-1.5">
+                                <span className="text-3xl font-bold tabular-nums text-[#14201C]">
+                                  {val !== null ? formatTma(val, isPlus) : "—"}
+                                </span>
+                                <span className="text-xs text-[#55645E]">
+                                  cm · batas {meta.normalLimitCm}
+                                </span>
+                              </div>
+
+                              <div className="w-full h-2 rounded-full bg-[#E5EAE7] overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full transition-all duration-300 ${stStyle.bar}`}
+                                  style={{ width: `${barPct}%` }}
+                                />
+                              </div>
+
+                              <div className="text-xs text-[#55645E]">
+                                {footerCaption}
+                              </div>
+                            </div>
+                          );
+                        }
+                      )}
+                    </section>
+
+                    {/* Single-Station Hourly Bar Chart */}
+                    <StationBarChart
+                      stationId={activeBarStation}
+                      readings={effectiveReadings}
+                      onChangeStation={(id) => setSelectedBarStation(id)}
+                    />
+                  </>
+                )}
+
+                {/* Lapor Banjir Card */}
+                <section className="rounded-xl border border-[#DDE3E0] bg-white px-4 py-3.5 flex items-center justify-between gap-3">
+                  <span className="text-sm font-medium text-[#14201C]">
+                    Daerah kamu sudah kena banjir?
                   </span>
-                </section>
-
-                {/* 1-Click Flood Report CTA */}
-                <section className="rounded-xl border border-[#fecaca] bg-[#fef2f2] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="space-y-0.5">
-                    <div className="text-sm font-bold text-[#7f1d1d]">
-                      Daerah kamu sudah kena banjir?
-                    </div>
-                    <div className="text-xs text-[#991b1b]">
-                      {floodReports.length > 0
-                        ? `${floodReports.length} titik laporan warga aktif di peta.`
-                        : "Kirim laporan cepat supaya warga sekitar tahu titik terdampak."}
-                    </div>
-                  </div>
-                  <div className="flex gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setTab("map")}
-                      className="px-3 py-2 rounded-lg border border-[#f5c2c2] bg-white text-xs font-semibold text-[#7f1d1d] hover:bg-[#fff5f5] cursor-pointer"
-                    >
-                      Lihat Peta
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setReportOpen(true)}
-                      className="px-3.5 py-2 rounded-lg bg-[#b91c1c] hover:bg-[#991b1b] text-xs font-semibold text-white cursor-pointer"
-                    >
-                      Lapor Banjir
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReportOpen(true)}
+                    className="shrink-0 px-4 py-2 rounded-lg bg-[#A92E27] hover:bg-[#8E251F] text-sm font-semibold text-white cursor-pointer transition"
+                  >
+                    Lapor Banjir
+                  </button>
                 </section>
               </div>
             )}
@@ -947,7 +1023,7 @@ export default function PantauApp() {
       </div>
 
       {/* Clean Light Bottom Navigation */}
-      <nav className="fixed bottom-0 inset-x-0 border-t border-[#dde3de] bg-white">
+      <nav className="fixed bottom-0 inset-x-0 border-t border-[#DDE3E0] bg-white">
         <div className="max-w-2xl mx-auto grid grid-cols-5 py-2 text-xs">
           {[
             { id: "home" as const, label: "Beranda" },
@@ -962,7 +1038,7 @@ export default function PantauApp() {
                 key={item.id}
                 onClick={() => setTab(item.id)}
                 className={`flex flex-col items-center gap-1 py-1 cursor-pointer transition ${
-                  active ? "text-[#0d6e6e] font-semibold" : "text-[#64746f]"
+                  active ? "text-[#2F6B66] font-semibold" : "text-[#55645E]"
                 }`}
               >
                 <NavIcon id={item.id} active={active} />

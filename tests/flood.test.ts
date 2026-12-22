@@ -3,10 +3,15 @@ import {
   STATION_META,
   buildChartSeries,
   classifyP2CLevel,
+  formatTma,
+  getArrivalWindowText,
+  getPrimaryStation,
   projectP2CPeak,
   evaluateAlertTrigger,
   isDataStale,
+  isReportDataStale,
   parseReadingsFromRawText,
+  parseStationLevelsFromRawText,
 } from "@/lib/flood";
 import type { Kp2cReport } from "@/lib/types";
 
@@ -225,5 +230,100 @@ Jam 19.00 tma 200`;
     const series = buildChartSeries(legacyDbReport, [legacyDbReport]);
     expect(series.map((p) => p.label)).toEqual(["07.00", "16.30", "17.20", "18.15", "19.00"]);
     expect(series.map((p) => p.cileungsi)).toEqual([30, 35, 180, 480, 500]);
+  });
+});
+
+describe("PRD Beranda requirements", () => {
+  const kp2c18Des = `Info Komunitas Peduli Sungai Cileungsi Cikeas (KP2C)
+
+Level Siaga:
+Pos Cileungsi: Siaga 1
+Pos Cikeas: Normal
+P2C: Normal
+Bawah Bendung Bekasi: Normal
+
+Jum'at, 18/12/2026
+
+Hulu Cileungsi
+BATAS NORMAL 100 cm
+Jam 07.00 tma 30 (terang)
+Jam 16.30 tma 35 (hujan)
+Jam 17.00 tma 35 (gerimis)
+Jam 17.20 tma 180 (gerimis)
+Jam 17.45 tma 350 (gerimis)
+Jam 18.00 tma 400 (gerimis)
+Jam 18 15 tma 480 (gerimis)
+Jam 18.30 tma 500++ (gerimis)
+Jam 19.00 tma 500++ (gerimis)
+
+Hulu Cikeas
+BATAS NORMAL 200 cm
+Jam 19.00 tma 120 (mendung)
+
+Pertemuan Cileungsi - Cikeas (P2C)
+BATAS NORMAL 350
+Jam 19.00 tma 70 (mendung)
+
+Bawah Bendung Bekasi
+BATAS NORMAL 250
+Jam 19.00 tma 200`;
+
+  it("parses per-station levels from Level Siaga block without using P2C thresholds", () => {
+    const levels = parseStationLevelsFromRawText(kp2c18Des);
+    expect(levels.cileungsi).toBe("SIAGA_1");
+    expect(levels.cikeas).toBe("NORMAL");
+    expect(levels.p2c).toBe("NORMAL");
+    expect(levels.bekasi).toBe("NORMAL");
+  });
+
+  it("stores 500++ as 500 with isPlus=true and formats as 500+", () => {
+    const parsed = parseReadingsFromRawText(kp2c18Des);
+    const lastCil = parsed.filter((r) => r.stationId === "cileungsi").at(-1);
+    expect(lastCil?.tmaCm).toBe(500);
+    expect(lastCil?.isPlus).toBe(true);
+    expect(formatTma(lastCil!.tmaCm, lastCil!.isPlus)).toBe("500+");
+  });
+
+  it("selects Hulu Cileungsi on 18 Des and builds arrival window without cm peak", () => {
+    const report: Kp2cReport = {
+      tweetId: "18des",
+      tweetUrl: "https://x.com/kp2c_info",
+      postedAt: "2026-12-18T12:00:00Z",
+      rawText: kp2c18Des,
+      summaryLevel: "NORMAL",
+      readings: parseReadingsFromRawText(kp2c18Des),
+    };
+    const levels = parseStationLevelsFromRawText(kp2c18Des);
+    const primary = getPrimaryStation(report, levels);
+    expect(primary.stationId).toBe("cileungsi");
+    expect(primary.level).toBe("SIAGA_1");
+
+    const banner = getArrivalWindowText(report, primary.stationId, levels);
+    expect(banner.headline).toBe("Siaga 1 di Hulu Cileungsi");
+    expect(banner.body).toMatch(/perkiraan/i);
+    expect(banner.body).toContain("21.30–22.30");
+    expect(banner.body).toContain("20.20");
+    expect(banner.body).not.toMatch(/\bcm\b/i);
+  });
+
+  it("defaults primary station to P2C when all stations are Normal", () => {
+    const report = makeReport({ id: "norm", cileungsi: 50, cikeas: 140, p2c: 170 });
+    const primary = getPrimaryStation(report, {
+      cileungsi: "NORMAL",
+      cikeas: "NORMAL",
+      p2c: "NORMAL",
+      bekasi: "NORMAL",
+    });
+    expect(primary.stationId).toBe("p2c");
+    expect(primary.level).toBe("NORMAL");
+  });
+
+  it("uses 90m stale limit when Normal and 45m when Siaga", () => {
+    const now = Date.now();
+    const min60Ago = new Date(now - 60 * 60_000).toISOString();
+    expect(isReportDataStale(min60Ago, "ok", "NORMAL", now)).toBe(false);
+    expect(isReportDataStale(min60Ago, "ok", "SIAGA_1", now)).toBe(true);
+    const min95Ago = new Date(now - 95 * 60_000).toISOString();
+    expect(isReportDataStale(min95Ago, "ok", "NORMAL", now)).toBe(true);
   });
 });
