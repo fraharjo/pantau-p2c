@@ -159,18 +159,18 @@ export default function FloodMap({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3 text-xs text-[#556560]">
+      <div className="flex flex-wrap items-center gap-3 text-xs text-[#55645E]">
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#eab308] inline-block" /> Semata kaki
+          <span className="w-2.5 h-2.5 rounded-full bg-[#eab308] inline-block" /> 10–20 cm
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#ea580c] inline-block" /> Selutut
+          <span className="w-2.5 h-2.5 rounded-full bg-[#ea580c] inline-block" /> 30–50 cm
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#dc2626] inline-block" /> Sepinggang
+          <span className="w-2.5 h-2.5 rounded-full bg-[#dc2626] inline-block" /> 60–100 cm
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#7f1d1d] inline-block" /> &gt; Pinggang
+          <span className="w-2.5 h-2.5 rounded-full bg-[#7f1d1d] inline-block" /> &gt; 100 cm
         </span>
       </div>
     </div>

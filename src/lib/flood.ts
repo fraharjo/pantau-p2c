@@ -12,29 +12,29 @@ export const FLOOD_DEPTH_META: Record<
   { label: string; shortLabel: string; color: string; bgClass: string; textClass: string }
 > = {
   semata_kaki: {
-    label: "Semata kaki (± 10–20 cm)",
-    shortLabel: "Semata kaki",
+    label: "Tinggi air 10–20 cm",
+    shortLabel: "10–20 cm",
     color: "#eab308",
     bgClass: "bg-[#fefce8] border-[#fde047]",
     textClass: "text-[#854d0e]",
   },
   selutut: {
-    label: "Selutut (± 30–50 cm)",
-    shortLabel: "Selutut",
+    label: "Tinggi air 30–50 cm",
+    shortLabel: "30–50 cm",
     color: "#ea580c",
     bgClass: "bg-[#fff7ed] border-[#fdba74]",
     textClass: "text-[#9a3412]",
   },
   sepinggang: {
-    label: "Sepinggang (± 60–100 cm)",
-    shortLabel: "Sepinggang",
+    label: "Tinggi air 60–100 cm",
+    shortLabel: "60–100 cm",
     color: "#dc2626",
     bgClass: "bg-[#fef2f2] border-[#fca5a5]",
     textClass: "text-[#991b1b]",
   },
   lebih: {
-    label: "Di atas pinggang (> 100 cm)",
-    shortLabel: "> Pinggang",
+    label: "Tinggi air > 100 cm",
+    shortLabel: "> 100 cm",
     color: "#7f1d1d",
     bgClass: "bg-[#fef2f2] border-[#f87171]",
     textClass: "text-[#7f1d1d]",
