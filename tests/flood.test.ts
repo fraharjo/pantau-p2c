@@ -1,0 +1,142 @@
+import { describe, it, expect } from "vitest";
+import {
+  STATION_META,
+  classifyP2CLevel,
+  projectP2CPeak,
+  evaluateAlertTrigger,
+  isDataStale,
+} from "@/lib/flood";
+import type { Kp2cReport } from "@/lib/types";
+
+function makeReport(overrides: {
+  id?: string;
+  cileungsi?: number;
+  cikeas?: number;
+  p2c?: number;
+  bekasi?: number;
+}): Kp2cReport {
+  const p2c = overrides.p2c ?? 170;
+  return {
+    tweetId: overrides.id ?? "t1",
+    tweetUrl: "https://x.com/kp2c_info/status/1",
+    postedAt: "2026-12-21T14:00:00.000Z",
+    rawText: "Info KP2C",
+    summaryLevel: classifyP2CLevel(p2c),
+    readings: [
+      {
+        stationId: "cileungsi",
+        normalLimitCm: 100,
+        observedTime: "21.00",
+        tmaCm: overrides.cileungsi ?? 50,
+        weather: "mendung",
+      },
+      {
+        stationId: "cikeas",
+        normalLimitCm: 200,
+        observedTime: "21.00",
+        tmaCm: overrides.cikeas ?? 140,
+        weather: "mendung",
+      },
+      {
+        stationId: "p2c",
+        normalLimitCm: 350,
+        observedTime: "21.00",
+        tmaCm: p2c,
+        weather: "mendung",
+      },
+      {
+        stationId: "bekasi",
+        normalLimitCm: 250,
+        observedTime: "21.00",
+        tmaCm: overrides.bekasi ?? 210,
+        weather: "mendung",
+      },
+    ],
+  };
+}
+
+describe("STATION_META", () => {
+  it("uses exact KP2C normal limits", () => {
+    expect(STATION_META.cileungsi.normalLimitCm).toBe(100);
+    expect(STATION_META.cikeas.normalLimitCm).toBe(200);
+    expect(STATION_META.p2c.normalLimitCm).toBe(350);
+    expect(STATION_META.bekasi.normalLimitCm).toBe(250);
+  });
+});
+
+describe("classifyP2CLevel", () => {
+  it("handles exact KP2C boundary thresholds without off-by-one errors", () => {
+    expect(classifyP2CLevel(349)).toBe("NORMAL");
+    expect(classifyP2CLevel(350)).toBe("NORMAL");
+    expect(classifyP2CLevel(351)).toBe("SIAGA_3");
+    expect(classifyP2CLevel(450)).toBe("SIAGA_3");
+    expect(classifyP2CLevel(451)).toBe("SIAGA_2");
+    expect(classifyP2CLevel(550)).toBe("SIAGA_2");
+    expect(classifyP2CLevel(551)).toBe("SIAGA_1");
+    expect(classifyP2CLevel(600)).toBe("SIAGA_1");
+  });
+});
+
+describe("projectP2CPeak", () => {
+  it("projects higher peak when upstream rivers exceed normal limits", () => {
+    const low = projectP2CPeak(50, 140);
+    const high = projectP2CPeak(320, 350);
+    expect(high).toBeGreaterThan(low);
+    expect(high).toBeGreaterThan(450);
+  });
+
+  it("stays bounded inside [120, 720]", () => {
+    expect(projectP2CPeak(0, 0)).toBeGreaterThanOrEqual(120);
+    expect(projectP2CPeak(900, 900)).toBeLessThanOrEqual(720);
+  });
+});
+
+describe("evaluateAlertTrigger", () => {
+  it("triggers notification on P2C status escalation", () => {
+    const prev = makeReport({ id: "1", p2c: 300 });
+    const next = makeReport({ id: "2", p2c: 380 });
+    const res = evaluateAlertTrigger(prev, next);
+    expect(res.shouldNotify).toBe(true);
+    expect(res.severity).toBe("SIAGA_3");
+    expect(res.reasons.length).toBeGreaterThan(0);
+  });
+
+  it("does NOT spam when P2C stays at the same Siaga level with no new upstream crossing", () => {
+    const prev = makeReport({ id: "1", cileungsi: 150, p2c: 380 });
+    const next = makeReport({ id: "2", cileungsi: 160, p2c: 400 });
+    const res = evaluateAlertTrigger(prev, next);
+    expect(res.shouldNotify).toBe(false);
+  });
+
+  it("triggers early warning when upstream Cileungsi crosses normal limit (>100 cm)", () => {
+    const prev = makeReport({ id: "1", cileungsi: 90, p2c: 200 });
+    const next = makeReport({ id: "2", cileungsi: 130, p2c: 210 });
+    const res = evaluateAlertTrigger(prev, next);
+    expect(res.shouldNotify).toBe(true);
+    expect(res.reasons.some((r) => r.includes("Cileungsi"))).toBe(true);
+  });
+});
+
+describe("isDataStale", () => {
+  it("returns true when lastCheckedAt is null", () => {
+    expect(isDataStale(null, "ok", Date.now())).toBe(true);
+  });
+
+  it("returns true when latest log is error", () => {
+    const now = Date.now();
+    const recent = new Date(now - 5 * 60_000).toISOString();
+    expect(isDataStale(recent, "error", now)).toBe(true);
+  });
+
+  it("returns true when lastCheckedAt is older than 30 minutes", () => {
+    const now = Date.now();
+    const old = new Date(now - 31 * 60_000).toISOString();
+    expect(isDataStale(old, "ok", now)).toBe(true);
+  });
+
+  it("returns false when recent and healthy", () => {
+    const now = Date.now();
+    const recent = new Date(now - 10 * 60_000).toISOString();
+    expect(isDataStale(recent, "ok", now)).toBe(false);
+  });
+});

@@ -1,0 +1,218 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type {
+  IngestionLog,
+  Kp2cReport,
+  PushSubscriptionRecord,
+  StationId,
+} from "@/lib/types";
+import { SEED_KP2C_REPORTS } from "@/lib/seed";
+
+export interface Store {
+  mode: "supabase" | "memory";
+  getLatestReport(): Promise<Kp2cReport | null>;
+  getReports(limit?: number): Promise<Kp2cReport[]>;
+  hasTweetId(tweetId: string): Promise<boolean>;
+  saveReport(report: Kp2cReport): Promise<void>;
+  logIngestion(entry: Omit<IngestionLog, "id">): Promise<void>;
+  getLatestIngestionLog(): Promise<IngestionLog | null>;
+  saveSubscription(sub: PushSubscriptionRecord): Promise<void>;
+  getSubscriptions(): Promise<PushSubscriptionRecord[]>;
+  removeSubscription(endpoint: string): Promise<void>;
+}
+
+export function createMemoryStore(initialReports: Kp2cReport[] = []): Store {
+  const reports: Kp2cReport[] = [...initialReports];
+  const logs: IngestionLog[] = [];
+  const subs = new Map<string, PushSubscriptionRecord>();
+  let logSeq = 1;
+
+  const sortReportsDesc = () =>
+    [...reports].sort((a, b) => Date.parse(b.postedAt) - Date.parse(a.postedAt));
+
+  return {
+    mode: "memory",
+    async getLatestReport() {
+      return sortReportsDesc()[0] ?? null;
+    },
+    async getReports(limit = 20) {
+      return sortReportsDesc().slice(0, limit);
+    },
+    async hasTweetId(tweetId) {
+      return reports.some((r) => r.tweetId === tweetId);
+    },
+    async saveReport(report) {
+      const idx = reports.findIndex((r) => r.tweetId === report.tweetId);
+      if (idx >= 0) reports[idx] = report;
+      else reports.push(report);
+    },
+    async logIngestion(entry) {
+      logs.push({ ...entry, id: `log-${logSeq++}` });
+    },
+    async getLatestIngestionLog() {
+      if (logs.length === 0) return null;
+      return [...logs].sort((a, b) => Date.parse(b.checkedAt) - Date.parse(a.checkedAt))[0];
+    },
+    async saveSubscription(sub) {
+      subs.set(sub.endpoint, { ...sub, createdAt: sub.createdAt ?? new Date().toISOString() });
+    },
+    async getSubscriptions() {
+      return [...subs.values()];
+    },
+    async removeSubscription(endpoint) {
+      subs.delete(endpoint);
+    },
+  };
+}
+
+function createSupabaseStore(client: SupabaseClient): Store {
+  return {
+    mode: "supabase",
+    async getLatestReport() {
+      const list = await this.getReports(1);
+      return list[0] ?? null;
+    },
+    async getReports(limit = 20) {
+      const { data: reportRows, error } = await client
+        .from("reports")
+        .select("id, tweet_id, tweet_url, posted_at, raw_text, summary_level, readings(station_id, normal_limit_cm, observed_time, tma_cm, weather)")
+        .order("posted_at", { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      return (reportRows ?? []).map((row) => ({
+        tweetId: row.tweet_id as string,
+        tweetUrl: row.tweet_url as string,
+        postedAt: row.posted_at as string,
+        rawText: row.raw_text as string,
+        summaryLevel: row.summary_level as Kp2cReport["summaryLevel"],
+        readings: ((row.readings as Array<Record<string, unknown>>) ?? []).map((r) => ({
+          stationId: r.station_id as StationId,
+          normalLimitCm: Number(r.normal_limit_cm),
+          observedTime: String(r.observed_time),
+          tmaCm: Number(r.tma_cm),
+          weather: String(r.weather ?? ""),
+        })),
+      }));
+    },
+    async hasTweetId(tweetId) {
+      const { data, error } = await client
+        .from("reports")
+        .select("id")
+        .eq("tweet_id", tweetId)
+        .maybeSingle();
+      if (error) throw error;
+      return Boolean(data);
+    },
+    async saveReport(report) {
+      const { data: inserted, error } = await client
+        .from("reports")
+        .upsert(
+          {
+            tweet_id: report.tweetId,
+            tweet_url: report.tweetUrl,
+            posted_at: report.postedAt,
+            raw_text: report.rawText,
+            summary_level: report.summaryLevel,
+          },
+          { onConflict: "tweet_id" }
+        )
+        .select("id")
+        .single();
+      if (error) throw error;
+
+      const reportId = inserted.id as string;
+      await client.from("readings").delete().eq("report_id", reportId);
+      const { error: readingError } = await client.from("readings").insert(
+        report.readings.map((r) => ({
+          report_id: reportId,
+          station_id: r.stationId,
+          normal_limit_cm: r.normalLimitCm,
+          observed_time: r.observedTime,
+          tma_cm: r.tmaCm,
+          weather: r.weather,
+        }))
+      );
+      if (readingError) throw readingError;
+    },
+    async logIngestion(entry) {
+      const { error } = await client.from("ingestion_logs").insert({
+        source: entry.source,
+        status: entry.status,
+        message: entry.message,
+        tweet_id: entry.tweetId,
+        checked_at: entry.checkedAt,
+      });
+      if (error) throw error;
+    },
+    async getLatestIngestionLog() {
+      const { data, error } = await client
+        .from("ingestion_logs")
+        .select("id, source, status, message, tweet_id, checked_at")
+        .order("checked_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return null;
+      return {
+        id: String(data.id),
+        source: String(data.source),
+        status: data.status as "ok" | "error",
+        message: String(data.message ?? ""),
+        tweetId: (data.tweet_id as string | null) ?? null,
+        checkedAt: String(data.checked_at),
+      };
+    },
+    async saveSubscription(sub) {
+      const { error } = await client.from("push_subscriptions").upsert(
+        {
+          endpoint: sub.endpoint,
+          p256dh_key: sub.p256dhKey,
+          auth_key: sub.authKey,
+          min_level: sub.minLevel,
+          stations: sub.stations,
+        },
+        { onConflict: "endpoint" }
+      );
+      if (error) throw error;
+    },
+    async getSubscriptions() {
+      const { data, error } = await client
+        .from("push_subscriptions")
+        .select("endpoint, p256dh_key, auth_key, min_level, stations, created_at");
+      if (error) throw error;
+      return (data ?? []).map((row) => ({
+        endpoint: String(row.endpoint),
+        p256dhKey: String(row.p256dh_key),
+        authKey: String(row.auth_key),
+        minLevel: row.min_level as PushSubscriptionRecord["minLevel"],
+        stations: (row.stations as StationId[]) ?? ["p2c"],
+        createdAt: String(row.created_at),
+      }));
+    },
+    async removeSubscription(endpoint) {
+      const { error } = await client
+        .from("push_subscriptions")
+        .delete()
+        .eq("endpoint", endpoint);
+      if (error) throw error;
+    },
+  };
+}
+
+let globalMemoryStore: Store | null = null;
+let globalSupabaseStore: Store | null = null;
+
+export function getStore(): Store {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (url && serviceKey) {
+    if (!globalSupabaseStore) {
+      globalSupabaseStore = createSupabaseStore(createClient(url, serviceKey));
+    }
+    return globalSupabaseStore;
+  }
+
+  if (!globalMemoryStore) {
+    globalMemoryStore = createMemoryStore(SEED_KP2C_REPORTS);
+  }
+  return globalMemoryStore;
+}

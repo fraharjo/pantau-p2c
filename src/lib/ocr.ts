@@ -1,0 +1,93 @@
+import { z } from "zod";
+import { GoogleGenAI } from "@google/genai";
+import type { Kp2cReport } from "@/lib/types";
+import { classifyP2CLevel, getLatestStationTma } from "@/lib/flood";
+
+const ReadingSchema = z.object({
+  stationId: z.enum(["cileungsi", "cikeas", "p2c", "bekasi"]),
+  normalLimitCm: z.number().finite().nonnegative(),
+  observedTime: z.string().min(1),
+  tmaCm: z.number().finite().nonnegative(),
+  weather: z.string().default(""),
+});
+
+const OcrPayloadSchema = z.object({
+  rawText: z.string().min(1),
+  readings: z.array(ReadingSchema).min(1),
+});
+
+export function parseOcrPayload(
+  rawJson: unknown,
+  meta: { tweetId: string; tweetUrl: string; postedAt: string }
+): Kp2cReport {
+  const parsed = OcrPayloadSchema.parse(rawJson);
+
+  const hasP2c = parsed.readings.some((r) => r.stationId === "p2c");
+  if (!hasP2c) {
+    throw new Error("OCR payload missing required P2C station reading");
+  }
+
+  const report: Kp2cReport = {
+    tweetId: meta.tweetId,
+    tweetUrl: meta.tweetUrl,
+    postedAt: meta.postedAt,
+    rawText: parsed.rawText,
+    summaryLevel: "NORMAL",
+    readings: parsed.readings,
+  };
+
+  const p2cTma = getLatestStationTma(report, "p2c") ?? 0;
+  report.summaryLevel = classifyP2CLevel(p2cTma);
+  return report;
+}
+
+const OCR_PROMPT = `Kamu membaca screenshot laporan WhatsApp/Telegram resmi dari KP2C (Komunitas Peduli Sungai Cileungsi Cikeas).
+Kembalikan JSON dengan format PERSIS berikut:
+{
+  "rawText": "salin teks asli laporan KP2C secara utuh tanpa pengeditan",
+  "readings": [
+    {
+      "stationId": "cileungsi" | "cikeas" | "p2c" | "bekasi",
+      "normalLimitCm": number,
+      "observedTime": "HH.MM",
+      "tmaCm": number,
+      "weather": "string"
+    }
+  ]
+}
+Ambil pembacaan TMA terbaru untuk setiap pos (cileungsi normal 100, cikeas normal 200, p2c normal 350, bekasi normal 250). Jangan tambahkan teks di luar JSON.`;
+
+export async function extractReportFromImage(
+  imageBase64: string,
+  mimeType: string,
+  meta: { tweetId: string; tweetUrl: string; postedAt: string }
+): Promise<Kp2cReport> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY belum dikonfigurasi");
+  }
+
+  const ai = new GoogleGenAI({ apiKey });
+  const response = await ai.models.generateContent({
+    model: "gemini-2.5-flash",
+    contents: [
+      {
+        inlineData: {
+          mimeType,
+          data: imageBase64,
+        },
+      },
+      { text: OCR_PROMPT },
+    ],
+    config: {
+      responseMimeType: "application/json",
+    },
+  });
+
+  const text = response.text;
+  if (!text) {
+    throw new Error("Gemini Flash mengembalikan respons kosong");
+  }
+  const rawJson: unknown = JSON.parse(text);
+  return parseOcrPayload(rawJson, meta);
+}
