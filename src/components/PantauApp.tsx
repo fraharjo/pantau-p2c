@@ -516,15 +516,31 @@ export default function PantauApp() {
     setLocResults([]);
     setGpsStatus("");
     try {
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=id&limit=5&accept-language=id&q=${encodeURIComponent(q)}`
+      // Bias tightly to Bekasi–Bogor–Cileungsi–Cikeas corridor so names like
+      // "Villa Nusa Indah" resolve to Bojongkulur/Bekasi instead of Bandung Barat.
+      const viewbox = "106.85,-6.15,107.12,-6.45";
+      const base = `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=id&limit=8&accept-language=id&viewbox=${viewbox}`;
+
+      const boundedRes = await fetch(
+        `${base}&bounded=1&q=${encodeURIComponent(q)}`
       );
-      if (!res.ok) throw new Error("Gagal mencari lokasi");
-      const data = (await res.json()) as Array<{
+      if (!boundedRes.ok) throw new Error("Gagal mencari lokasi");
+      let data = (await boundedRes.json()) as Array<{
         display_name: string;
         lat: string;
         lon: string;
       }>;
+
+      if (data.length === 0) {
+        const broadRes = await fetch(`${base}&q=${encodeURIComponent(q)}`);
+        if (!broadRes.ok) throw new Error("Gagal mencari lokasi");
+        data = (await broadRes.json()) as Array<{
+          display_name: string;
+          lat: string;
+          lon: string;
+        }>;
+      }
+
       const mapped = data.map((item) => ({
         displayName: item.display_name,
         lat: Number(Number(item.lat).toFixed(6)),
@@ -532,7 +548,7 @@ export default function PantauApp() {
       }));
       setLocResults(mapped);
       if (mapped.length === 0) {
-        setGpsStatus("Lokasi tidak ditemukan. Coba ketik nama kelurahan/kota.");
+        setGpsStatus("Lokasi tidak ditemukan. Coba tambahkan nama kecamatan/kota (mis. Bojongkulur).");
       }
     } catch {
       setGpsStatus("Gagal mencari lokasi. Coba pakai tombol GPS.");
