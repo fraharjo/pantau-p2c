@@ -1,11 +1,11 @@
 {
-  "name": "Pantau P2C — Early Warning Banjir",
+  "name": "Pantau P2C — Info Tinggi Muka Air",
   "short_name": "Pantau P2C",
   "description": "Pantau TMA Sungai Cileungsi, Cikeas, P2C & Bendung Bekasi dari laporan KP2C (@kp2c_info) dengan notifikasi Siaga banjir.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0b1220",
-  "theme_color": "#0f172a",
+  "background_color": "#f4f6f4",
+  "theme_color": "#0d6e6e",
   "orientation": "portrait-primary",
   "icons": [
     {

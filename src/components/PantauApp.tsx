@@ -13,33 +13,36 @@ import type { AlertLevel, StationId, StatusResponse } from "@/lib/types";
 
 type TabId = "home" | "chart" | "raw" | "notify";
 
-function levelColors(level: AlertLevel) {
+function levelStyles(level: AlertLevel) {
   if (level === "SIAGA_1") {
     return {
-      badge: "bg-red-500 text-white",
-      bar: "bg-red-500",
-      text: "text-red-400",
+      pill: "bg-[#fef2f2] text-[#991b1b] border-[#fecaca]",
+      accentBorder: "border-l-[#b91c1c]",
+      bar: "bg-[#b91c1c]",
+      text: "text-[#991b1b]",
     };
   }
   if (level === "SIAGA_2" || level === "SIAGA_3") {
     return {
-      badge: "bg-amber-500 text-slate-950",
-      bar: "bg-amber-400",
-      text: "text-amber-300",
+      pill: "bg-[#fffbeb] text-[#92400e] border-[#fde68a]",
+      accentBorder: "border-l-[#d97706]",
+      bar: "bg-[#d97706]",
+      text: "text-[#92400e]",
     };
   }
   return {
-    badge: "bg-emerald-500 text-slate-950",
-    bar: "bg-emerald-400",
-    text: "text-emerald-300",
+    pill: "bg-[#ecfdf5] text-[#166534] border-[#bbf7d0]",
+    accentBorder: "border-l-[#15803d]",
+    bar: "bg-[#0d6e6e]",
+    text: "text-[#166534]",
   };
 }
 
 function formatRelativeMinutes(iso: string | null): string {
-  if (!iso) return "belum pernah dicek";
+  if (!iso) return "belum dicek";
   const diffMin = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000));
   if (diffMin < 1) return "baru saja";
-  if (diffMin < 60) return `${diffMin} menit lalu`;
+  if (diffMin < 60) return `${diffMin} mnt lalu`;
   const diffHours = Math.round(diffMin / 60);
   if (diffHours < 24) return `${diffHours} jam lalu`;
   return new Date(iso).toLocaleString("id-ID", {
@@ -62,24 +65,68 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   return outputArray;
 }
 
+function NavIcon({ id, active }: { id: TabId; active: boolean }) {
+  const stroke = active ? "#0d6e6e" : "#64746f";
+  const props = {
+    width: 20,
+    height: 20,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke,
+    strokeWidth: active ? 2.2 : 1.75,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+  };
+
+  if (id === "home") {
+    return (
+      <svg {...props}>
+        <path d="M3 10.5L12 3l9 7.5" />
+        <path d="M5 9.5V20h14V9.5" />
+      </svg>
+    );
+  }
+  if (id === "chart") {
+    return (
+      <svg {...props}>
+        <path d="M3 3v18h18" />
+        <path d="M7 15l4-4 3 3 5-6" />
+      </svg>
+    );
+  }
+  if (id === "raw") {
+    return (
+      <svg {...props}>
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+        <path d="M14 2v6h6" />
+        <path d="M8 13h8" />
+        <path d="M8 17h5" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...props}>
+      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+    </svg>
+  );
+}
+
 export default function PantauApp() {
   const [tab, setTab] = useState<TabId>("home");
   const [status, setStatus] = useState<StatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Interactive simulation controls on Grafik tab
   const [simMode, setSimMode] = useState(false);
   const [simCileungsi, setSimCileungsi] = useState(50);
   const [simCikeas, setSimCikeas] = useState(140);
 
-  // Notification preferences
   const [minLevel, setMinLevel] = useState<AlertLevel>("SIAGA_3");
   const [stations, setStations] = useState<StationId[]>(["p2c", "cileungsi", "cikeas"]);
   const [pushState, setPushState] = useState<"idle" | "subscribed" | "unsupported" | "error">("idle");
   const [pushMsg, setPushMsg] = useState("");
 
-  // Dev/admin manual upload state
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadStatus, setUploadStatus] = useState<string>("");
 
@@ -107,7 +154,10 @@ export default function PantauApp() {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
-    if (typeof window !== "undefined" && (!("Notification" in window) || !("serviceWorker" in navigator))) {
+    if (
+      typeof window !== "undefined" &&
+      (!("Notification" in window) || !("serviceWorker" in navigator))
+    ) {
       setPushState("unsupported");
     }
   }, []);
@@ -123,7 +173,7 @@ export default function PantauApp() {
   const projectedPeak = projectP2CPeak(displayCil, displayCik);
   const displayP2c = simMode ? Math.round(projectedPeak * 0.82) : actualP2c;
   const effectiveLevel = classifyP2CLevel(Math.max(displayP2c, projectedPeak));
-  const colors = levelColors(effectiveLevel);
+  const styles = levelStyles(effectiveLevel);
 
   const chartPoints: ChartPoint[] = useMemo(() => {
     const hist = status?.history ?? [];
@@ -179,7 +229,7 @@ export default function PantauApp() {
       });
       if (!res.ok) throw new Error("Gagal menyimpan langganan notifikasi");
       setPushState("subscribed");
-      setPushMsg("Notifikasi Web Push aktif untuk perangkat ini!");
+      setPushMsg("Notifikasi aktif untuk perangkat ini.");
     } catch (err: unknown) {
       setPushState("error");
       setPushMsg(err instanceof Error ? err.message : "Gagal mengaktifkan notifikasi");
@@ -189,14 +239,14 @@ export default function PantauApp() {
   async function handleUpload(e: React.FormEvent) {
     e.preventDefault();
     if (!uploadFile) return;
-    setUploadStatus("Mengirim screenshot ke Gemini Flash OCR...");
+    setUploadStatus("Membaca screenshot dengan Gemini Flash OCR...");
     const formData = new FormData();
     formData.append("image", uploadFile);
     try {
       const res = await fetch("/api/ingest/upload", { method: "POST", body: formData });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Upload gagal");
-      setUploadStatus("Berhasil diproses & disimpan!");
+      setUploadStatus("Laporan berhasil diproses dan disimpan.");
       await loadStatus();
     } catch (err: unknown) {
       setUploadStatus(err instanceof Error ? err.message : "Gagal upload");
@@ -214,81 +264,95 @@ export default function PantauApp() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0b1220] text-slate-100 pb-24">
-      <div className="max-w-2xl mx-auto px-4 pt-5 space-y-4">
-        {/* Header */}
-        <header className="flex items-center justify-between gap-3">
-          <div>
-            <h1 className="text-lg font-bold tracking-tight">Pantau P2C</h1>
-            <p className="text-xs text-slate-400">
-              Sumber: KP2C (@kp2c_info) • Dicek {formatRelativeMinutes(status?.lastCheckedAt ?? null)}
+    <div className="min-h-screen bg-[#f4f6f4] text-[#16201d] pb-24">
+      <div className="max-w-2xl mx-auto px-4 pt-6 space-y-5">
+        {/* Crisp Editorial Header */}
+        <header className="flex items-start justify-between gap-3 pb-4 border-b border-[#dde3de]">
+          <div className="space-y-0.5">
+            <h1 className="text-xl font-bold tracking-tight text-[#0f1f1c]">
+              Pantau P2C
+            </h1>
+            <p className="text-xs text-[#556560]">
+              Laporan KP2C (@kp2c_info) · Diperbarui {formatRelativeMinutes(status?.lastCheckedAt ?? null)}
             </p>
           </div>
-          <span className={`text-xs font-bold px-3 py-1 rounded-full ${colors.badge}`}>
-            {ALERT_LABEL[effectiveLevel].toUpperCase()}
+          <span
+            className={`text-xs font-semibold px-2.5 py-1 rounded-md border ${styles.pill}`}
+          >
+            {ALERT_LABEL[effectiveLevel]}
           </span>
         </header>
 
-        {/* Stale / Health Banner */}
+        {/* Stale / Health Notice */}
         {status?.isStale && (
-          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
-            <span className="font-semibold">Perhatian Data:</span> {status.latestLogMessage}
+          <div className="rounded-lg border border-[#fde68a] border-l-4 border-l-[#d97706] bg-[#fffbeb] px-3.5 py-2.5 text-xs text-[#78350f]">
+            <span className="font-semibold">Info sumber data:</span> {status.latestLogMessage}
           </div>
         )}
 
         {error && (
-          <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-200">
+          <div className="rounded-lg border border-[#fecaca] border-l-4 border-l-[#b91c1c] bg-[#fef2f2] px-3.5 py-2.5 text-xs text-[#7f1d1d]">
             Gagal memuat status: {error}
           </div>
         )}
 
         {loading && !status ? (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 text-center text-sm text-slate-400">
-            Memuat data TMA KP2C...
+          <div className="rounded-xl border border-[#dde3de] bg-white p-8 text-center text-sm text-[#556560]">
+            Memuat data tinggi muka air...
           </div>
         ) : (
           <>
             {/* TAB 1: BERANDA */}
             {tab === "home" && (
               <div className="space-y-4">
-                <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-slate-400">
-                      Pertemuan Cileungsi–Cikeas (P2C)
-                    </span>
-                    <span className="text-2xl font-bold font-mono tabular-nums">
-                      {actualP2c} cm
-                    </span>
+                <section
+                  className={`rounded-xl border border-[#dde3de] border-l-4 ${styles.accentBorder} bg-white p-5 space-y-4 shadow-[0_1px_2px_rgba(15,31,28,0.04)]`}
+                >
+                  <div className="flex items-end justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-medium text-[#556560]">
+                        TMA Pertemuan Cileungsi–Cikeas (P2C)
+                      </div>
+                      <div className="text-3xl font-bold font-mono tabular-nums text-[#0f1f1c] mt-0.5">
+                        {actualP2c}
+                        <span className="text-base font-normal text-[#556560] ml-1">cm</span>
+                      </div>
+                    </div>
+                    <div className="text-right text-xs text-[#556560]">
+                      <div>Batas normal</div>
+                      <div className="font-mono font-semibold text-[#16201d]">350 cm</div>
+                    </div>
                   </div>
 
+                  {/* Clean Gauge Bar */}
                   <div className="space-y-1.5">
-                    <div className="w-full h-3 rounded-full bg-slate-800 overflow-hidden">
+                    <div className="w-full h-2.5 rounded-full bg-[#e6ebe7] overflow-hidden">
                       <div
-                        className={`h-full rounded-full transition-all duration-300 ${colors.bar}`}
+                        className={`h-full rounded-full transition-all duration-300 ${styles.bar}`}
                         style={{
                           width: `${Math.min(100, Math.round((Math.max(actualP2c, projectedPeak) / 650) * 100))}%`,
                         }}
                       />
                     </div>
-                    <div className="flex justify-between text-xs text-slate-400 font-mono">
+                    <div className="flex justify-between text-xs text-[#556560] font-mono">
                       <span>0</span>
-                      <span>350 (N)</span>
-                      <span>450 (S2)</span>
-                      <span className="text-red-400 font-semibold">550+ (S1)</span>
+                      <span>350 Normal</span>
+                      <span>450 S2</span>
+                      <span className="text-[#991b1b] font-semibold">550 Siaga 1</span>
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs space-y-1">
-                    <div className="font-semibold text-slate-100">
-                      Proyeksi Puncak P2C (2–4 jam):{" "}
-                      <span className={`font-mono ${colors.text}`}>~{projectedPeak} cm</span>
-                    </div>
-                    <div className="text-slate-400">
-                      Estimasi indikatif berdasarkan gabungan Hulu Cileungsi (3–4 jam) &amp; Hulu Cikeas (2–3 jam).
-                    </div>
+                  <div className="pt-3 border-t border-[#eef2ee] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-xs">
+                    <span className="text-[#556560]">
+                      Perkiraan puncak P2C 2–4 jam ke depan
+                    </span>
+                    <span className={`font-mono font-bold text-sm ${styles.text}`}>
+                      ± {projectedPeak} cm
+                    </span>
                   </div>
                 </section>
 
+                {/* 4 Station Cards */}
                 <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {[
                     { id: "cileungsi" as const, val: actualCil },
@@ -298,30 +362,55 @@ export default function PantauApp() {
                   ].map(({ id, val }) => {
                     const meta = STATION_META[id];
                     const over = val > meta.normalLimitCm;
+                    const ratio = Math.min(100, Math.round((val / (meta.normalLimitCm * 1.6)) * 100));
                     return (
                       <div
                         key={id}
-                        className={`rounded-2xl border p-3.5 bg-slate-900/80 ${
-                          over ? "border-amber-500/50" : "border-slate-800"
+                        className={`rounded-xl border bg-white p-4 space-y-2.5 shadow-[0_1px_2px_rgba(15,31,28,0.03)] ${
+                          over ? "border-[#f59e0b]" : "border-[#dde3de]"
                         }`}
                       >
-                        <div className="text-xs text-slate-400">{meta.name}</div>
-                        <div className="flex items-baseline justify-between mt-1.5">
-                          <span className="text-xl font-bold font-mono tabular-nums">
-                            {val} cm
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-[#16201d]">
+                            {meta.name}
                           </span>
                           <span
-                            className={`text-xs font-mono ${
-                              over ? "text-amber-300" : "text-slate-400"
+                            className={`text-xs font-medium ${
+                              over ? "text-[#92400e]" : "text-[#556560]"
                             }`}
                           >
-                            Batas {meta.normalLimitCm} cm
+                            {over ? "Di atas normal" : "Normal"}
                           </span>
                         </div>
-                        <div className="text-xs text-slate-500 mt-1">{meta.etaLabel}</div>
+                        <div className="flex items-baseline justify-between">
+                          <span className="text-2xl font-bold font-mono tabular-nums text-[#0f1f1c]">
+                            {val}
+                            <span className="text-xs font-normal text-[#556560] ml-1">cm</span>
+                          </span>
+                          <span className="text-xs font-mono text-[#556560]">
+                            maks. {meta.normalLimitCm} cm
+                          </span>
+                        </div>
+                        <div className="w-full h-1.5 rounded-full bg-[#e6ebe7] overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${
+                              over ? "bg-[#d97706]" : "bg-[#0d6e6e]"
+                            }`}
+                            style={{ width: `${ratio}%` }}
+                          />
+                        </div>
+                        <div className="text-xs text-[#64746f]">{meta.etaLabel}</div>
                       </div>
                     );
                   })}
+                </section>
+
+                {/* Quick Travel Time Reference */}
+                <section className="rounded-xl border border-[#dde3de] bg-white px-4 py-3 text-xs text-[#556560] flex flex-wrap items-center justify-between gap-2">
+                  <span>Waktu tempuh air:</span>
+                  <span className="font-medium text-[#16201d]">
+                    Cileungsi → P2C: 3–4 jam · Cikeas → P2C: 2–3 jam
+                  </span>
                 </section>
               </div>
             )}
@@ -329,53 +418,56 @@ export default function PantauApp() {
             {/* TAB 2: GRAFIK DAMPAK */}
             {tab === "chart" && (
               <div className="space-y-4">
-                <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                <section className="rounded-xl border border-[#dde3de] bg-white p-4 space-y-3 shadow-[0_1px_2px_rgba(15,31,28,0.04)]">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <h2 className="text-sm font-bold">
+                      <h2 className="text-sm font-bold text-[#0f1f1c]">
                         Perbandingan Cileungsi + Cikeas → P2C
                       </h2>
-                      <p className="text-xs text-slate-400">
-                        Garis putus-putus = proyeksi P2C +2–4 jam terhadap batas Siaga 1 (550 cm)
+                      <p className="text-xs text-[#556560] mt-0.5">
+                        Garis putus-putus menunjukkan proyeksi P2C 2–4 jam ke depan.
                       </p>
                     </div>
                     <button
                       onClick={() => setSimMode((v) => !v)}
-                      className={`text-xs px-3 py-1.5 rounded-lg border font-medium cursor-pointer ${
+                      className={`text-xs px-3 py-1.5 rounded-lg border font-medium cursor-pointer transition ${
                         simMode
-                          ? "border-sky-400 bg-sky-500/20 text-sky-200"
-                          : "border-slate-700 bg-slate-800 text-slate-300"
+                          ? "border-[#0d6e6e] bg-[#0d6e6e] text-white"
+                          : "border-[#cbd5cf] bg-[#f8faf8] text-[#16201d] hover:border-[#0d6e6e]"
                       }`}
                     >
-                      {simMode ? "Mode Simulasi: ON" : "Coba Simulasi"}
+                      {simMode ? "Simulasi Aktif" : "Coba Simulasi"}
                     </button>
                   </div>
 
                   <ImpactChart points={chartPoints} projectedP2CPeakCm={projectedPeak} />
 
-                  <div className="flex flex-wrap gap-3 text-xs text-slate-400 pt-2 border-t border-slate-800">
+                  <div className="flex flex-wrap gap-4 text-xs text-[#556560] pt-2.5 border-t border-[#eef2ee]">
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="w-3 h-1 rounded bg-sky-400 inline-block" /> Cileungsi
+                      <span className="w-3 h-0.5 bg-[#0d6e6e] inline-block" /> Cileungsi
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="w-3 h-1 rounded bg-violet-400 inline-block" /> Cikeas
+                      <span className="w-3 h-0.5 bg-[#3b5b92] inline-block" /> Cikeas
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="w-3 h-1 rounded bg-amber-400 inline-block" /> P2C
+                      <span className="w-3 h-0.5 bg-[#c2410c] inline-block" /> P2C
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="w-3 h-0.5 bg-red-500 inline-block" /> Max Banjir (550)
+                      <span className="w-3 h-0.5 bg-[#b91c1c] inline-block" /> Siaga 1 (550)
                     </span>
                   </div>
                 </section>
 
                 {simMode && (
-                  <section className="rounded-2xl border border-sky-500/30 bg-slate-900/80 p-4 space-y-3 text-xs">
-                    <div className="font-semibold text-sky-300">
-                      Simulasi Kenaikan Hulu (tidak mengubah data asli)
+                  <section className="rounded-xl border border-[#b8d4d4] bg-[#eef6f6] p-4 space-y-3 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-[#0d6e6e]">
+                        Simulasi kenaikan hulu
+                      </span>
+                      <span className="text-[#4a6666]">Tidak mengubah data asli</span>
                     </div>
-                    <label className="block space-y-1">
-                      <div className="flex justify-between">
+                    <label className="block space-y-1.5">
+                      <div className="flex justify-between text-[#16201d]">
                         <span>Hulu Cileungsi (normal 100 cm)</span>
                         <span className="font-mono font-bold">{simCileungsi} cm</span>
                       </div>
@@ -385,11 +477,11 @@ export default function PantauApp() {
                         max={420}
                         value={simCileungsi}
                         onChange={(e) => setSimCileungsi(Number(e.target.value))}
-                        className="w-full accent-sky-400"
+                        className="w-full accent-[#0d6e6e]"
                       />
                     </label>
-                    <label className="block space-y-1">
-                      <div className="flex justify-between">
+                    <label className="block space-y-1.5">
+                      <div className="flex justify-between text-[#16201d]">
                         <span>Hulu Cikeas (normal 200 cm)</span>
                         <span className="font-mono font-bold">{simCikeas} cm</span>
                       </div>
@@ -399,28 +491,28 @@ export default function PantauApp() {
                         max={420}
                         value={simCikeas}
                         onChange={(e) => setSimCikeas(Number(e.target.value))}
-                        className="w-full accent-violet-400"
+                        className="w-full accent-[#3b5b92]"
                       />
                     </label>
                   </section>
                 )}
 
                 <section className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                  <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-2.5">
-                    <div className="font-semibold text-emerald-400">Normal</div>
-                    <div className="font-mono text-slate-400">&lt; 350 cm</div>
+                  <div className="rounded-lg border border-[#dde3de] bg-white p-3">
+                    <div className="font-semibold text-[#166534]">Normal</div>
+                    <div className="font-mono text-[#556560] mt-0.5">&le; 350 cm</div>
                   </div>
-                  <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-2.5">
-                    <div className="font-semibold text-amber-300">Siaga 3</div>
-                    <div className="font-mono text-slate-400">351–450 cm</div>
+                  <div className="rounded-lg border border-[#dde3de] bg-white p-3">
+                    <div className="font-semibold text-[#92400e]">Siaga 3</div>
+                    <div className="font-mono text-[#556560] mt-0.5">351–450 cm</div>
                   </div>
-                  <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-2.5">
-                    <div className="font-semibold text-amber-400">Siaga 2</div>
-                    <div className="font-mono text-slate-400">451–550 cm</div>
+                  <div className="rounded-lg border border-[#dde3de] bg-white p-3">
+                    <div className="font-semibold text-[#b45309]">Siaga 2</div>
+                    <div className="font-mono text-[#556560] mt-0.5">451–550 cm</div>
                   </div>
-                  <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-2.5">
-                    <div className="font-semibold text-red-400">Siaga 1</div>
-                    <div className="font-mono text-red-300">&gt; 550 cm</div>
+                  <div className="rounded-lg border border-[#fecaca] bg-[#fef2f2] p-3">
+                    <div className="font-semibold text-[#991b1b]">Siaga 1</div>
+                    <div className="font-mono text-[#991b1b] mt-0.5">&gt; 550 cm</div>
                   </div>
                 </section>
               </div>
@@ -429,12 +521,12 @@ export default function PantauApp() {
             {/* TAB 3: LAPORAN ASLI KP2C */}
             {tab === "raw" && (
               <div className="space-y-4">
-                <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
+                <section className="rounded-xl border border-[#dde3de] bg-white p-4 space-y-3 shadow-[0_1px_2px_rgba(15,31,28,0.04)]">
+                  <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h2 className="text-sm font-bold">Laporan Asli KP2C</h2>
-                      <p className="text-xs text-slate-400">
-                        Ditampilkan utuh tanpa pengeditan sesuai poin #3 KP2C
+                      <h2 className="text-sm font-bold text-[#0f1f1c]">Laporan Asli KP2C</h2>
+                      <p className="text-xs text-[#556560]">
+                        Ditampilkan utuh tanpa pengeditan sesuai aturan KP2C.
                       </p>
                     </div>
                     {latest && (
@@ -442,36 +534,36 @@ export default function PantauApp() {
                         href={latest.tweetUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-xs text-sky-400 hover:underline whitespace-nowrap"
+                        className="text-xs font-medium text-[#0d6e6e] hover:underline whitespace-nowrap"
                       >
-                        Buka @kp2c_info ↗
+                        Buka @kp2c_info
                       </a>
                     )}
                   </div>
-                  <pre className="rounded-xl border border-slate-800 bg-slate-950 p-3.5 text-xs font-mono whitespace-pre-wrap leading-relaxed text-slate-200">
+                  <pre className="rounded-lg border border-[#e6ebe7] bg-[#f8faf8] p-3.5 text-xs font-mono whitespace-pre-wrap leading-relaxed text-[#16201d]">
                     {latest?.rawText ?? "Belum ada laporan."}
                   </pre>
                 </section>
 
-                <details className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 text-xs">
-                  <summary className="cursor-pointer font-semibold text-slate-300">
-                    Admin / Dev: Tes Upload Screenshot KP2C (Gemini Flash OCR)
+                <details className="rounded-xl border border-[#dde3de] bg-white p-4 text-xs">
+                  <summary className="cursor-pointer font-semibold text-[#16201d]">
+                    Tes upload screenshot KP2C (admin / dev)
                   </summary>
                   <form onSubmit={handleUpload} className="mt-3 space-y-3">
                     <input
                       type="file"
                       accept="image/*"
                       onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
-                      className="block w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-700 file:text-slate-100"
+                      className="block w-full text-xs text-[#556560] file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border file:border-[#cbd5cf] file:bg-[#f8faf8] file:text-[#16201d] file:font-medium"
                     />
                     <button
                       type="submit"
                       disabled={!uploadFile}
-                      className="px-3 py-1.5 rounded-lg bg-sky-500 text-slate-950 font-semibold disabled:opacity-40 cursor-pointer"
+                      className="px-3.5 py-2 rounded-lg bg-[#0d6e6e] text-white font-semibold disabled:opacity-40 cursor-pointer"
                     >
                       Ekstrak &amp; Simpan
                     </button>
-                    {uploadStatus && <p className="text-slate-300">{uploadStatus}</p>}
+                    {uploadStatus && <p className="text-[#556560]">{uploadStatus}</p>}
                   </form>
                 </details>
               </div>
@@ -480,32 +572,34 @@ export default function PantauApp() {
             {/* TAB 4: NOTIFIKASI */}
             {tab === "notify" && (
               <div className="space-y-4">
-                <section className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 space-y-4 text-xs">
+                <section className="rounded-xl border border-[#dde3de] bg-white p-5 space-y-4 text-xs shadow-[0_1px_2px_rgba(15,31,28,0.04)]">
                   <div>
-                    <h2 className="text-sm font-bold text-slate-100">
-                      Langganan Web Push Notification
+                    <h2 className="text-sm font-bold text-[#0f1f1c]">
+                      Pengaturan Notifikasi
                     </h2>
-                    <p className="text-slate-400 mt-0.5">
-                      Terima peringatan otomatis di Android &amp; iOS saat status sungai naik.
+                    <p className="text-[#556560] mt-0.5">
+                      Dapatkan pemberitahuan saat TMA naik atau masuk status Siaga.
                     </p>
                   </div>
 
-                  <div className="space-y-2">
-                    <div className="font-semibold text-slate-200">Level Minimum Alert</div>
+                  <div className="space-y-1.5">
+                    <label className="font-semibold text-[#16201d] block">
+                      Level minimum peringatan
+                    </label>
                     <select
                       value={minLevel}
                       onChange={(e) => setMinLevel(e.target.value as AlertLevel)}
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100"
+                      className="w-full rounded-lg border border-[#cbd5cf] bg-white px-3 py-2 text-xs text-[#16201d]"
                     >
-                      <option value="NORMAL">Semua Update (Normal ke atas)</option>
+                      <option value="NORMAL">Semua update (Normal ke atas)</option>
                       <option value="SIAGA_3">Siaga 3 ke atas (Disarankan)</option>
                       <option value="SIAGA_2">Siaga 2 ke atas</option>
-                      <option value="SIAGA_1">Hanya Siaga 1 (Darurat Banjir)</option>
+                      <option value="SIAGA_1">Hanya Siaga 1 (Darurat banjir)</option>
                     </select>
                   </div>
 
                   <div className="space-y-2">
-                    <div className="font-semibold text-slate-200">Pos Dipantau</div>
+                    <div className="font-semibold text-[#16201d]">Pos yang dipantau</div>
                     <div className="flex flex-wrap gap-2">
                       {(["p2c", "cileungsi", "cikeas", "bekasi"] as StationId[]).map((id) => {
                         const active = stations.includes(id);
@@ -514,10 +608,10 @@ export default function PantauApp() {
                             key={id}
                             type="button"
                             onClick={() => toggleStation(id)}
-                            className={`px-3 py-1.5 rounded-full border cursor-pointer font-medium ${
+                            className={`px-3 py-1.5 rounded-md border cursor-pointer font-medium transition ${
                               active
-                                ? "bg-sky-500 text-slate-950 border-sky-400"
-                                : "bg-slate-950 text-slate-400 border-slate-700"
+                                ? "bg-[#0d6e6e] text-white border-[#0d6e6e]"
+                                : "bg-[#f8faf8] text-[#556560] border-[#cbd5cf] hover:border-[#0d6e6e]"
                             }`}
                           >
                             {STATION_META[id].shortName}
@@ -531,30 +625,28 @@ export default function PantauApp() {
                     type="button"
                     onClick={handleEnablePush}
                     disabled={pushState === "unsupported"}
-                    className="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold disabled:opacity-40 cursor-pointer"
+                    className="w-full py-2.5 rounded-lg bg-[#0d6e6e] hover:bg-[#095757] text-white font-semibold disabled:opacity-40 cursor-pointer transition"
                   >
-                    {pushState === "subscribed"
-                      ? "Notifikasi Aktif ✓"
-                      : "Aktifkan Notifikasi"}
+                    {pushState === "subscribed" ? "Notifikasi Aktif" : "Aktifkan Notifikasi"}
                   </button>
 
-                  {pushMsg && <p className="text-slate-300">{pushMsg}</p>}
+                  {pushMsg && <p className="text-[#16201d]">{pushMsg}</p>}
                   {pushState === "unsupported" && (
-                    <p className="text-amber-300">
+                    <p className="text-[#92400e]">
                       Browser ini belum mendukung Web Push Notification.
                     </p>
                   )}
                 </section>
 
-                <section className="rounded-2xl border border-sky-500/30 bg-sky-500/10 p-4 space-y-1.5 text-xs text-sky-100">
-                  <div className="font-bold">Panduan khusus pengguna iPhone / iOS (16.4+):</div>
-                  <p className="text-sky-200/90 leading-relaxed">
-                    Di Safari, ketuk tombol <strong>Share (Bagikan)</strong> → pilih{" "}
-                    <strong>Add to Home Screen (Tambah ke Layar Utama)</strong>, lalu buka
-                    Pantau P2C dari ikon Home Screen agar tombol notifikasi bisa diaktifkan.
+                <section className="rounded-xl border border-[#b8d4d4] bg-[#eef6f6] p-4 space-y-1.5 text-xs text-[#1d3b3b]">
+                  <div className="font-semibold">Pengguna iPhone / iOS (16.4+)</div>
+                  <p className="leading-relaxed">
+                    Di Safari, ketuk <strong>Share (Bagikan)</strong> →{" "}
+                    <strong>Add to Home Screen</strong>, lalu buka Pantau P2C dari ikon
+                    layar utama supaya notifikasi bisa diaktifkan.
                   </p>
-                  <p className="text-sky-200/80 pt-1">
-                    Catatan: Notifikasi web bersifat standar (tidak menembus mode Silent/DND).
+                  <p className="text-[#4a6666]">
+                    Notifikasi web bersifat standar dan tidak menembus mode Silent/DND.
                   </p>
                 </section>
               </div>
@@ -563,26 +655,29 @@ export default function PantauApp() {
         )}
       </div>
 
-      {/* Bottom Navigation */}
-      <nav className="fixed bottom-0 inset-x-0 border-t border-slate-800 bg-[#0b1220]/95 backdrop-blur">
+      {/* Clean Light Bottom Navigation */}
+      <nav className="fixed bottom-0 inset-x-0 border-t border-[#dde3de] bg-white">
         <div className="max-w-2xl mx-auto grid grid-cols-4 py-2 text-xs">
           {[
-            { id: "home" as const, icon: "🏠", label: "Beranda" },
-            { id: "chart" as const, icon: "📈", label: "Grafik" },
-            { id: "raw" as const, icon: "📄", label: "KP2C" },
-            { id: "notify" as const, icon: "🔔", label: "Notif" },
-          ].map((item) => (
-            <button
-              key={item.id}
-              onClick={() => setTab(item.id)}
-              className={`flex flex-col items-center gap-0.5 py-1 cursor-pointer ${
-                tab === item.id ? "text-sky-400 font-semibold" : "text-slate-400"
-              }`}
-            >
-              <span>{item.icon}</span>
-              <span>{item.label}</span>
-            </button>
-          ))}
+            { id: "home" as const, label: "Beranda" },
+            { id: "chart" as const, label: "Grafik" },
+            { id: "raw" as const, label: "KP2C" },
+            { id: "notify" as const, label: "Notif" },
+          ].map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setTab(item.id)}
+                className={`flex flex-col items-center gap-1 py-1 cursor-pointer transition ${
+                  active ? "text-[#0d6e6e] font-semibold" : "text-[#64746f]"
+                }`}
+              >
+                <NavIcon id={item.id} active={active} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
         </div>
       </nav>
     </div>

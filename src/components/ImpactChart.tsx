@@ -20,8 +20,8 @@ export default function ImpactChart({
   const height = 290;
   const padL = 46;
   const padR = 24;
-  const padT = 20;
-  const padB = 32;
+  const padT = 22;
+  const padB = 34;
   const plotW = width - padL - padR;
   const plotH = height - padT - padB;
   const maxY = 700;
@@ -73,21 +73,22 @@ export default function ImpactChart({
         role="img"
         aria-label="Grafik perbandingan TMA Hulu Cileungsi, Hulu Cikeas, dan P2C"
       >
+        {/* Soft flood risk bands */}
         <rect
           x={padL}
           y={padT}
           width={plotW}
           height={Math.max(0, y550 - padT)}
-          fill="#ef4444"
-          opacity="0.14"
+          fill="#fee2e2"
+          opacity="0.7"
         />
         <rect
           x={padL}
           y={y550}
           width={plotW}
           height={Math.max(0, y350 - y550)}
-          fill="#f59e0b"
-          opacity="0.09"
+          fill="#fef3c7"
+          opacity="0.55"
         />
 
         {[0, 150, 350, 450, 550, 700].map((val) => {
@@ -99,7 +100,7 @@ export default function ImpactChart({
                 y1={y}
                 x2={width - padR}
                 y2={y}
-                stroke="#334155"
+                stroke="#dce3de"
                 strokeWidth="1"
                 strokeDasharray={val === 550 ? "0" : "3 3"}
               />
@@ -108,7 +109,7 @@ export default function ImpactChart({
                 y={y + 4}
                 textAnchor="end"
                 fontSize="12"
-                fill="#94a3b8"
+                fill="#5c6b66"
               >
                 {val}
               </text>
@@ -120,32 +121,35 @@ export default function ImpactChart({
           <text
             key={`${lbl}-${i}`}
             x={xAt(i)}
-            y={height - 8}
+            y={height - 10}
             textAnchor="middle"
             fontSize="12"
-            fill={i > nowIdx ? "#38bdf8" : "#94a3b8"}
+            fontWeight={i > nowIdx ? "600" : "400"}
+            fill={i > nowIdx ? "#0d6e6e" : "#5c6b66"}
           >
             {lbl}
           </text>
         ))}
 
+        {/* Current reading divider */}
         <line
           x1={xAt(nowIdx)}
           y1={padT}
           x2={xAt(nowIdx)}
           y2={padT + plotH}
-          stroke="#64748b"
+          stroke="#94a39d"
           strokeWidth="1"
           strokeDasharray="4 4"
         />
 
+        {/* Siaga 1 max flood threshold */}
         <line
           x1={padL}
           y1={y550}
           x2={width - padR}
           y2={y550}
-          stroke="#ef4444"
-          strokeWidth="2"
+          stroke="#b91c1c"
+          strokeWidth="1.75"
         />
         <text
           x={width - padR - 4}
@@ -153,44 +157,48 @@ export default function ImpactChart({
           textAnchor="end"
           fontSize="12"
           fontWeight="700"
-          fill="#f87171"
+          fill="#991b1b"
         >
-          MAX BANJIR 550 cm (Siaga 1)
+          Siaga 1 · Max 550 cm
         </text>
 
+        {/* Siaga 2 reference */}
         <line
           x1={padL}
           y1={y450}
           x2={width - padR}
           y2={y450}
-          stroke="#f59e0b"
+          stroke="#d97706"
           strokeWidth="1"
           strokeDasharray="4 4"
           opacity="0.7"
         />
+
+        {/* Normal limit P2C */}
         <line
           x1={padL}
           y1={y350}
           x2={width - padR}
           y2={y350}
-          stroke="#10b981"
-          strokeWidth="1.2"
-          strokeDasharray="4 4"
+          stroke="#15803d"
+          strokeWidth="1.25"
+          strokeDasharray="4 3"
         />
         <text
           x={width - padR - 4}
           y={y350 - 6}
           textAnchor="end"
           fontSize="12"
-          fill="#34d399"
+          fill="#166534"
         >
           Batas Normal P2C (350 cm)
         </text>
 
+        {/* Series: Hulu Cileungsi (river teal), Hulu Cikeas (slate blue), P2C (amber/terracotta) */}
         <path
           d={toPath(points.map((p) => p.cileungsi))}
           fill="none"
-          stroke="#38bdf8"
+          stroke="#0d6e6e"
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -198,7 +206,7 @@ export default function ImpactChart({
         <path
           d={toPath(points.map((p) => p.cikeas))}
           fill="none"
-          stroke="#a78bfa"
+          stroke="#3b5b92"
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -206,29 +214,33 @@ export default function ImpactChart({
         <path
           d={toPath(points.map((p) => p.p2c))}
           fill="none"
-          stroke="#f59e0b"
+          stroke="#c2410c"
           strokeWidth="3"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
 
+        {/* Projected P2C curve */}
         <path
           d={projPath}
           fill="none"
-          stroke={projectedP2CPeakCm > 550 ? "#ef4444" : "#f59e0b"}
-          strokeWidth="3"
+          stroke={projectedP2CPeakCm > 550 ? "#b91c1c" : "#c2410c"}
+          strokeWidth="2.75"
           strokeDasharray="6 4"
           strokeLinecap="round"
         />
 
-        <circle cx={xAt(nowIdx)} cy={yAt(last.cileungsi)} r="4" fill="#38bdf8" />
-        <circle cx={xAt(nowIdx)} cy={yAt(last.cikeas)} r="4" fill="#a78bfa" />
-        <circle cx={xAt(nowIdx)} cy={yAt(last.p2c)} r="4.5" fill="#f59e0b" />
+        {/* Latest observed points */}
+        <circle cx={xAt(nowIdx)} cy={yAt(last.cileungsi)} r="4" fill="#ffffff" stroke="#0d6e6e" strokeWidth="2.25" />
+        <circle cx={xAt(nowIdx)} cy={yAt(last.cikeas)} r="4" fill="#ffffff" stroke="#3b5b92" strokeWidth="2.25" />
+        <circle cx={xAt(nowIdx)} cy={yAt(last.p2c)} r="4.5" fill="#c2410c" />
+
+        {/* Projection peak marker */}
         <circle
           cx={peakX}
           cy={peakY}
-          r="5.5"
-          fill={projectedP2CPeakCm > 550 ? "#ef4444" : "#f59e0b"}
+          r="5"
+          fill={projectedP2CPeakCm > 550 ? "#b91c1c" : "#c2410c"}
         />
         <text
           x={peakX - 8}
@@ -236,7 +248,7 @@ export default function ImpactChart({
           textAnchor="end"
           fontSize="12"
           fontWeight="700"
-          fill={projectedP2CPeakCm > 550 ? "#f87171" : "#fbbf24"}
+          fill={projectedP2CPeakCm > 550 ? "#991b1b" : "#9a3412"}
         >
           Est. {projectedP2CPeakCm} cm
         </text>

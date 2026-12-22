@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Pantau P2C — Early Warning Banjir Cileungsi & Cikeas",
+  title: "Pantau P2C — Info Tinggi Muka Air Cileungsi & Cikeas",
   description:
     "Pantau TMA Sungai Cileungsi, Cikeas, P2C & Bendung Bekasi dari laporan KP2C (@kp2c_info) dengan grafik dampak dan notifikasi Siaga.",
   manifest: "/manifest.webmanifest",
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0f172a",
+  themeColor: "#0d6e6e",
   width: "device-width",
   initialScale: 1,
 };
@@ -25,7 +25,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="id">
-      <body className="antialiased min-h-screen bg-[#0b1220] text-slate-100">
+      <body className="antialiased min-h-screen bg-[#f4f6f4] text-[#16201d]">
         {children}
       </body>
     </html>
