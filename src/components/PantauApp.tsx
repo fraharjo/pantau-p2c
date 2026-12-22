@@ -216,6 +216,15 @@ export default function PantauApp() {
   }
 
   useEffect(() => {
+    if (!reportOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [reportOpen]);
+
+  useEffect(() => {
     loadStatus();
     loadFloodReports();
     if ("serviceWorker" in navigator) {
@@ -1213,7 +1222,7 @@ export default function PantauApp() {
           <form
             onSubmit={handleSubmitFloodReport}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-t-2xl sm:rounded-2xl bg-white border border-[#dde3de] p-5 space-y-4 text-xs shadow-xl"
+            className="w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain rounded-t-2xl sm:rounded-2xl bg-white border border-[#DDE3E0] p-5 space-y-4 text-xs shadow-xl"
           >
             <div className="flex items-start justify-between gap-2">
               <div>
