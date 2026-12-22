@@ -17,6 +17,7 @@ import {
   getLatestStationTma,
   getPrimaryStation,
   isReportDataStale,
+  parseReadingsFromRawText,
   parseStationLevelsFromRawText,
   projectP2CPeak,
 } from "@/lib/flood";
@@ -163,6 +164,7 @@ export default function PantauApp() {
 
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadStatus, setUploadStatus] = useState<string>("");
+  const [pasteText, setPasteText] = useState<string>("");
 
   // Flood area crowd reports (geocoded via OpenStreetMap Nominatim + GPS)
   const [floodReports, setFloodReports] = useState<FloodAreaReport[]>([]);
@@ -359,6 +361,37 @@ export default function PantauApp() {
       await loadStatus();
     } catch (err: unknown) {
       setUploadStatus(err instanceof Error ? err.message : "Gagal upload");
+    }
+  }
+
+  async function handlePasteSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const raw = pasteText.trim();
+    if (!raw) return;
+    setUploadStatus("Memproses teks laporan KP2C...");
+    try {
+      const readings = parseReadingsFromRawText(raw);
+      if (readings.length === 0) {
+        throw new Error("Tidak ditemukan baris 'Jam HH.MM tma XXX' pada teks.");
+      }
+      const res = await fetch("/api/ingest/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rawText: raw,
+          readings,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Gagal menyimpan laporan teks");
+      const alertInfo = data.alert?.shouldNotify
+        ? ` · Alert terkirim ke ${data.push?.sent ?? 0} perangkat`
+        : " · Tidak ada eskalasi alert baru";
+      setUploadStatus(`Berhasil disimpan! (${readings.length} titik jam)${alertInfo}`);
+      setPasteText("");
+      await loadStatus();
+    } catch (err: unknown) {
+      setUploadStatus(err instanceof Error ? err.message : "Gagal memproses teks");
     }
   }
 
@@ -912,26 +945,55 @@ export default function PantauApp() {
                   </pre>
                 </section>
 
-                <details className="rounded-xl border border-[#dde3de] bg-white p-4 text-xs">
-                  <summary className="cursor-pointer font-semibold text-[#16201d]">
-                    Tes upload screenshot KP2C (admin / dev)
+                <details className="rounded-xl border border-[#DDE3E0] bg-white p-4 text-xs" open>
+                  <summary className="cursor-pointer font-semibold text-[#14201C]">
+                    Input laporan KP2C (admin / dev)
                   </summary>
-                  <form onSubmit={handleUpload} className="mt-3 space-y-3">
+
+                  <form onSubmit={handlePasteSubmit} className="mt-3 space-y-2.5 pb-4 border-b border-[#EEF2EE]">
+                    <div className="font-semibold text-[#2F6B66]">
+                      Cara cepat (tanpa AI / anti-503): Paste teks asli KP2C
+                    </div>
+                    <textarea
+                      rows={5}
+                      value={pasteText}
+                      onChange={(e) => setPasteText(e.target.value)}
+                      placeholder={"Paste teks WA/Telegram KP2C di sini...\nContoh:\nHulu Cileungsi\nJam 19.00 tma 500++ (gerimis)"}
+                      className="w-full rounded-lg border border-[#CBD5CF] bg-[#F8FAF8] px-3 py-2 text-xs font-mono text-[#14201C]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!pasteText.trim()}
+                      className="px-3.5 py-2 rounded-lg bg-[#2F6B66] hover:bg-[#245652] text-white font-semibold disabled:opacity-40 cursor-pointer"
+                    >
+                      Simpan Teks &amp; Kirim Alert
+                    </button>
+                  </form>
+
+                  <form onSubmit={handleUpload} className="mt-4 space-y-3">
+                    <div className="font-semibold text-[#55645E]">
+                      Atau upload screenshot (Gemini Flash OCR)
+                    </div>
                     <input
                       type="file"
                       accept="image/*"
                       onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
-                      className="block w-full text-xs text-[#556560] file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border file:border-[#cbd5cf] file:bg-[#f8faf8] file:text-[#16201d] file:font-medium"
+                      className="block w-full text-xs text-[#55645E] file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border file:border-[#CBD5CF] file:bg-[#F8FAF8] file:text-[#14201C] file:font-medium"
                     />
                     <button
                       type="submit"
                       disabled={!uploadFile}
-                      className="px-3.5 py-2 rounded-lg bg-[#0d6e6e] text-white font-semibold disabled:opacity-40 cursor-pointer"
+                      className="px-3.5 py-2 rounded-lg bg-[#14201C] text-white font-semibold disabled:opacity-40 cursor-pointer"
                     >
-                      Ekstrak &amp; Simpan
+                      Ekstrak Gambar &amp; Simpan
                     </button>
-                    {uploadStatus && <p className="text-[#556560]">{uploadStatus}</p>}
                   </form>
+
+                  {uploadStatus && (
+                    <p className="mt-3 rounded-lg bg-[#F3F6F4] border border-[#DDE3E0] px-3 py-2 text-[#14201C] font-medium">
+                      {uploadStatus}
+                    </p>
+                  )}
                 </details>
               </div>
             )}
