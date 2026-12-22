@@ -183,17 +183,89 @@ function parseTimeMinutes(t: string): number {
 }
 
 /**
+ * Deterministic fallback parser that extracts ALL hourly KP2C readings directly
+ * from `rawText` (e.g. "Jam 18 15 tma 480 (gerimis)" or "Jam 19.00 tma 500++").
+ * Ensures even reports saved before the multi-hour OCR fix render hourly spikes.
+ */
+export function parseReadingsFromRawText(rawText: string) {
+  const results: Kp2cReport["readings"] = [];
+  let currentStation: StationId | null = null;
+
+  for (const rawLine of rawText.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+
+    if (/^hulu\s+cileungsi/i.test(line)) {
+      currentStation = "cileungsi";
+      continue;
+    }
+    if (/^hulu\s+cikeas/i.test(line)) {
+      currentStation = "cikeas";
+      continue;
+    }
+    if (/pertemuan\s+cileungsi|^\s*p2c\b/i.test(line) && !/p2c\s*:/i.test(line)) {
+      currentStation = "p2c";
+      continue;
+    }
+    if (/bawah\s+bendung\s+bekasi/i.test(line) && !/:\s*(normal|siaga)/i.test(line)) {
+      currentStation = "bekasi";
+      continue;
+    }
+    if (/^ket\s*:/i.test(line)) {
+      currentStation = null;
+      continue;
+    }
+
+    if (!currentStation) continue;
+    const match = line.match(
+      /^jam\s+(\d{1,2})[.:,\s]+(\d{2})\s+tma\s+(\d+)\+*\s*(?:\(([^)]*)\)?)?/i
+    );
+    if (!match) continue;
+
+    const hh = match[1].padStart(2, "0");
+    const mm = match[2];
+    const tmaCm = Number(match[3]);
+    const weather = (match[4] ?? "").trim();
+
+    results.push({
+      stationId: currentStation,
+      normalLimitCm: STATION_META[currentStation].normalLimitCm,
+      observedTime: `${hh}.${mm}`,
+      tmaCm,
+      weather,
+    });
+  }
+
+  return results;
+}
+
+/**
  * Builds chronological chart points for Cileungsi, Cikeas, and P2C.
- * If the latest report contains multiple timestamps (typical KP2C WA broadcast),
- * expand ALL timestamps inside that report so hourly spikes render accurately.
+ * If the latest report contains multiple timestamps (either in `readings`
+ * or parseable from `rawText`), expand ALL timestamps inside that report so
+ * hourly spikes render accurately even for older DB records.
  */
 export function buildChartSeries(
   latestReport: Kp2cReport | null,
   history: Kp2cReport[]
 ): RiverChartPoint[] {
   if (latestReport) {
+    let sourceReadings = latestReport.readings;
+    const uniqueFromReadings = new Set(
+      sourceReadings.map((r) => normalizeTimeKey(r.observedTime)).filter(Boolean)
+    );
+    if (uniqueFromReadings.size < 2 && latestReport.rawText) {
+      const fromRaw = parseReadingsFromRawText(latestReport.rawText);
+      const uniqueFromRaw = new Set(
+        fromRaw.map((r) => normalizeTimeKey(r.observedTime)).filter(Boolean)
+      );
+      if (uniqueFromRaw.size >= 2) {
+        sourceReadings = fromRaw;
+      }
+    }
+
     const timeSet = new Set(
-      latestReport.readings
+      sourceReadings
         .map((r) => normalizeTimeKey(r.observedTime))
         .filter(Boolean)
     );
@@ -206,7 +278,7 @@ export function buildChartSeries(
       let lastP2c = 0;
 
       return sortedTimes.map((timeKey) => {
-        const atTime = latestReport.readings.filter(
+        const atTime = sourceReadings.filter(
           (r) => normalizeTimeKey(r.observedTime) === timeKey
         );
         const cil = atTime.find((r) => r.stationId === "cileungsi");

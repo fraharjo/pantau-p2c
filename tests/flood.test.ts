@@ -6,6 +6,7 @@ import {
   projectP2CPeak,
   evaluateAlertTrigger,
   isDataStale,
+  parseReadingsFromRawText,
 } from "@/lib/flood";
 import type { Kp2cReport } from "@/lib/types";
 
@@ -177,5 +178,52 @@ describe("buildChartSeries", () => {
     expect(series).toHaveLength(2);
     expect(series[0].cileungsi).toBe(50);
     expect(series[1].cileungsi).toBe(90);
+  });
+
+  it("parses hourly readings directly from rawText when DB report only saved the latest hour", () => {
+    const rawText = `Info Komunitas Peduli Sungai Cileungsi Cikeas (KP2C)
+
+Hulu Cileungsi
+BATAS NORMAL 100 cm
+Jam 07.00 tma 30 (terang)
+Jam 16.30 tma 35 (hujan)
+Jam 17.20 tma 180 (gerimis)
+Jam 18 15 tma 480 (gerimis)
+Jam 19.00 tma 500++ (gerimis)
+
+Hulu Cikeas
+BATAS NORMAL 200 cm
+Jam 07.00 tma 120 (terang)
+Jam 19.00 tma 120 (mendung)
+
+Pertemuan Cileungsi - Cikeas (P2C)
+BATAS NORMAL 350
+Jam 07.00 tma 100 (terang)
+Jam 19.00 tma 70 (mendung)
+
+Bawah Bendung Bekasi
+BATAS NORMAL 250
+Jam 07.00 tma 130 (terang)
+Jam 19.00 tma 200`;
+
+    const parsed = parseReadingsFromRawText(rawText);
+    expect(parsed.length).toBeGreaterThanOrEqual(9);
+
+    const legacyDbReport: Kp2cReport = {
+      tweetId: "legacy-18",
+      tweetUrl: "https://x.com/kp2c_info",
+      postedAt: "2026-12-18T12:00:00Z",
+      rawText,
+      summaryLevel: "NORMAL",
+      readings: [
+        { stationId: "cileungsi", normalLimitCm: 100, observedTime: "19.00", tmaCm: 500, weather: "gerimis" },
+        { stationId: "cikeas", normalLimitCm: 200, observedTime: "19.00", tmaCm: 120, weather: "mendung" },
+        { stationId: "p2c", normalLimitCm: 350, observedTime: "19.00", tmaCm: 70, weather: "mendung" },
+      ],
+    };
+
+    const series = buildChartSeries(legacyDbReport, [legacyDbReport]);
+    expect(series.map((p) => p.label)).toEqual(["07.00", "16.30", "17.20", "18.15", "19.00"]);
+    expect(series.map((p) => p.cileungsi)).toEqual([30, 35, 180, 480, 500]);
   });
 });
