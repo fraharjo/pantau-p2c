@@ -1,4 +1,62 @@
-import type { AlertLevel, Kp2cReport, StationId, StationMeta } from "@/lib/types";
+import type {
+  AlertLevel,
+  FloodDepth,
+  FloodPresetArea,
+  Kp2cReport,
+  StationId,
+  StationMeta,
+} from "@/lib/types";
+
+export const FLOOD_DEPTH_META: Record<
+  FloodDepth,
+  { label: string; shortLabel: string; color: string; bgClass: string; textClass: string }
+> = {
+  semata_kaki: {
+    label: "Semata kaki (± 10–20 cm)",
+    shortLabel: "Semata kaki",
+    color: "#eab308",
+    bgClass: "bg-[#fefce8] border-[#fde047]",
+    textClass: "text-[#854d0e]",
+  },
+  selutut: {
+    label: "Selutut (± 30–50 cm)",
+    shortLabel: "Selutut",
+    color: "#ea580c",
+    bgClass: "bg-[#fff7ed] border-[#fdba74]",
+    textClass: "text-[#9a3412]",
+  },
+  sepinggang: {
+    label: "Sepinggang (± 60–100 cm)",
+    shortLabel: "Sepinggang",
+    color: "#dc2626",
+    bgClass: "bg-[#fef2f2] border-[#fca5a5]",
+    textClass: "text-[#991b1b]",
+  },
+  lebih: {
+    label: "Di atas pinggang (> 100 cm)",
+    shortLabel: "> Pinggang",
+    color: "#7f1d1d",
+    bgClass: "bg-[#fef2f2] border-[#f87171]",
+    textClass: "text-[#7f1d1d]",
+  },
+};
+
+export const FLOOD_PRESET_AREAS: FloodPresetArea[] = [
+  { name: "Vila Nusa Indah / Bojongkulur", lat: -6.3086, lng: 106.9682 },
+  { name: "Pondok Gede Permai (PGP)", lat: -6.3054, lng: 106.9735 },
+  { name: "Kemang IFI Graha", lat: -6.2869, lng: 106.9708 },
+  { name: "Jatiasih (Jatikramat / Jatirasa)", lat: -6.2981, lng: 106.9635 },
+  { name: "Bekasi Timur (Rawalumbu)", lat: -6.2698, lng: 106.9896 },
+  { name: "Bawah Bendung Bekasi", lat: -6.2414, lng: 106.9997 },
+  { name: "Teluk Pucung / Bekasi Utara", lat: -6.2248, lng: 107.0085 },
+];
+
+export const STATION_COORDS: Record<StationId, { lat: number; lng: number }> = {
+  cileungsi: { lat: -6.3735, lng: 106.9642 },
+  cikeas: { lat: -6.3512, lng: 106.9421 },
+  p2c: { lat: -6.3095, lng: 106.9689 },
+  bekasi: { lat: -6.2414, lng: 106.9997 },
+};
 
 export const STATION_META: Record<StationId, StationMeta> = {
   cileungsi: {

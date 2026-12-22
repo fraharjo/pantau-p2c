@@ -46,11 +46,24 @@ create table if not exists public.ingestion_logs (
 
 create index if not exists ingestion_logs_checked_at_idx on public.ingestion_logs (checked_at desc);
 
--- Enable Row Level Security (public read for reports/readings/logs, service_role for writes & subscriptions)
+create table if not exists public.flood_reports (
+  id uuid primary key default gen_random_uuid(),
+  area_name text not null,
+  lat double precision not null,
+  lng double precision not null,
+  depth text not null check (depth in ('semata_kaki', 'selutut', 'sepinggang', 'lebih')),
+  note text not null default '',
+  reported_at timestamptz not null default now()
+);
+
+create index if not exists flood_reports_reported_at_idx on public.flood_reports (reported_at desc);
+
+-- Enable Row Level Security (public read for reports/readings/logs/flood_reports, service_role for writes & subscriptions)
 alter table public.reports enable row level security;
 alter table public.readings enable row level security;
 alter table public.ingestion_logs enable row level security;
 alter table public.push_subscriptions enable row level security;
+alter table public.flood_reports enable row level security;
 
 create policy "Allow public read on reports"
   on public.reports for select using (true);
@@ -60,3 +73,6 @@ create policy "Allow public read on readings"
 
 create policy "Allow public read on ingestion_logs"
   on public.ingestion_logs for select using (true);
+
+create policy "Allow public read on flood_reports"
+  on public.flood_reports for select using (true);

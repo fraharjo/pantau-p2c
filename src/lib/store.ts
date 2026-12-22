@@ -1,5 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
+  FloodAreaReport,
+  FloodDepth,
   IngestionLog,
   Kp2cReport,
   PushSubscriptionRecord,
@@ -18,13 +20,17 @@ export interface Store {
   saveSubscription(sub: PushSubscriptionRecord): Promise<void>;
   getSubscriptions(): Promise<PushSubscriptionRecord[]>;
   removeSubscription(endpoint: string): Promise<void>;
+  getFloodReports(limit?: number): Promise<FloodAreaReport[]>;
+  saveFloodReport(report: Omit<FloodAreaReport, "id">): Promise<FloodAreaReport>;
 }
 
 export function createMemoryStore(initialReports: Kp2cReport[] = []): Store {
   const reports: Kp2cReport[] = [...initialReports];
   const logs: IngestionLog[] = [];
+  const floodReports: FloodAreaReport[] = [];
   const subs = new Map<string, PushSubscriptionRecord>();
   let logSeq = 1;
+  let floodSeq = 1;
 
   const sortReportsDesc = () =>
     [...reports].sort((a, b) => Date.parse(b.postedAt) - Date.parse(a.postedAt));
@@ -60,6 +66,19 @@ export function createMemoryStore(initialReports: Kp2cReport[] = []): Store {
     },
     async removeSubscription(endpoint) {
       subs.delete(endpoint);
+    },
+    async getFloodReports(limit = 100) {
+      return [...floodReports]
+        .sort((a, b) => Date.parse(b.reportedAt) - Date.parse(a.reportedAt))
+        .slice(0, limit);
+    },
+    async saveFloodReport(report) {
+      const saved: FloodAreaReport = {
+        ...report,
+        id: `flood-${floodSeq++}`,
+      };
+      floodReports.push(saved);
+      return saved;
     },
   };
 }
@@ -194,6 +213,47 @@ function createSupabaseStore(client: SupabaseClient): Store {
         .delete()
         .eq("endpoint", endpoint);
       if (error) throw error;
+    },
+    async getFloodReports(limit = 100) {
+      const { data, error } = await client
+        .from("flood_reports")
+        .select("id, area_name, lat, lng, depth, note, reported_at")
+        .order("reported_at", { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      return (data ?? []).map((row) => ({
+        id: String(row.id),
+        areaName: String(row.area_name),
+        lat: Number(row.lat),
+        lng: Number(row.lng),
+        depth: row.depth as FloodDepth,
+        note: String(row.note ?? ""),
+        reportedAt: String(row.reported_at),
+      }));
+    },
+    async saveFloodReport(report) {
+      const { data, error } = await client
+        .from("flood_reports")
+        .insert({
+          area_name: report.areaName,
+          lat: report.lat,
+          lng: report.lng,
+          depth: report.depth,
+          note: report.note,
+          reported_at: report.reportedAt,
+        })
+        .select("id, area_name, lat, lng, depth, note, reported_at")
+        .single();
+      if (error) throw error;
+      return {
+        id: String(data.id),
+        areaName: String(data.area_name),
+        lat: Number(data.lat),
+        lng: Number(data.lng),
+        depth: data.depth as FloodDepth,
+        note: String(data.note ?? ""),
+        reportedAt: String(data.reported_at),
+      };
     },
   };
 }

@@ -67,4 +67,28 @@ describe("MemoryStore", () => {
     await store.removeSubscription("https://push.example/1");
     expect((await store.getSubscriptions()).length).toBe(0);
   });
+
+  it("saves and lists crowd flood reports sorted newest first", async () => {
+    const store = createMemoryStore();
+    await store.saveFloodReport({
+      areaName: "Kemang IFI Graha",
+      lat: -6.2869,
+      lng: 106.9708,
+      depth: "semata_kaki",
+      note: "Air mulai naik di jalan utama",
+      reportedAt: "2026-12-22T06:00:00Z",
+    });
+    await store.saveFloodReport({
+      areaName: "Pondok Gede Permai (PGP)",
+      lat: -6.3054,
+      lng: 106.9735,
+      depth: "selutut",
+      note: "Masuk halaman",
+      reportedAt: "2026-12-22T07:00:00Z",
+    });
+    const list = await store.getFloodReports(10);
+    expect(list).toHaveLength(2);
+    expect(list[0].areaName).toBe("Pondok Gede Permai (PGP)");
+    expect(list[0].depth).toBe("selutut");
+  });
 });

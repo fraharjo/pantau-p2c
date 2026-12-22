@@ -56,3 +56,21 @@ export interface StatusResponse {
   latestLogMessage: string;
   storageMode: "supabase" | "memory";
 }
+
+export type FloodDepth = "semata_kaki" | "selutut" | "sepinggang" | "lebih";
+
+export interface FloodAreaReport {
+  id: string;
+  areaName: string;
+  lat: number;
+  lng: number;
+  depth: FloodDepth;
+  note: string;
+  reportedAt: string;
+}
+
+export interface FloodPresetArea {
+  name: string;
+  lat: number;
+  lng: number;
+}

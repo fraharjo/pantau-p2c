@@ -2,16 +2,25 @@
 
 import { useEffect, useMemo, useState } from "react";
 import ImpactChart, { type ChartPoint } from "@/components/ImpactChart";
+import FloodMap from "@/components/FloodMap";
 import {
   ALERT_LABEL,
+  FLOOD_DEPTH_META,
+  FLOOD_PRESET_AREAS,
   STATION_META,
   classifyP2CLevel,
   getLatestStationTma,
   projectP2CPeak,
 } from "@/lib/flood";
-import type { AlertLevel, StationId, StatusResponse } from "@/lib/types";
+import type {
+  AlertLevel,
+  FloodAreaReport,
+  FloodDepth,
+  StationId,
+  StatusResponse,
+} from "@/lib/types";
 
-type TabId = "home" | "chart" | "raw" | "notify";
+type TabId = "home" | "chart" | "map" | "raw" | "notify";
 
 function levelStyles(level: AlertLevel) {
   if (level === "SIAGA_1") {
@@ -94,6 +103,14 @@ function NavIcon({ id, active }: { id: TabId; active: boolean }) {
       </svg>
     );
   }
+  if (id === "map") {
+    return (
+      <svg {...props}>
+        <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z" />
+        <circle cx="12" cy="11" r="2.2" />
+      </svg>
+    );
+  }
   if (id === "raw") {
     return (
       <svg {...props}>
@@ -130,6 +147,29 @@ export default function PantauApp() {
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadStatus, setUploadStatus] = useState<string>("");
 
+  // Flood area crowd reports
+  const [floodReports, setFloodReports] = useState<FloodAreaReport[]>([]);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [repArea, setRepArea] = useState(FLOOD_PRESET_AREAS[0].name);
+  const [repLat, setRepLat] = useState(FLOOD_PRESET_AREAS[0].lat);
+  const [repLng, setRepLng] = useState(FLOOD_PRESET_AREAS[0].lng);
+  const [repDepth, setRepDepth] = useState<FloodDepth>("semata_kaki");
+  const [repNote, setRepNote] = useState("");
+  const [repBusy, setRepBusy] = useState(false);
+  const [repMsg, setRepMsg] = useState("");
+  const [gpsStatus, setGpsStatus] = useState("");
+
+  async function loadFloodReports() {
+    try {
+      const res = await fetch("/api/reports", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as { reports?: FloodAreaReport[] };
+      if (Array.isArray(data.reports)) setFloodReports(data.reports);
+    } catch {
+      // Keep existing list on transient error
+    }
+  }
+
   async function loadStatus() {
     try {
       setLoading(true);
@@ -151,6 +191,7 @@ export default function PantauApp() {
 
   useEffect(() => {
     loadStatus();
+    loadFloodReports();
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
@@ -262,6 +303,64 @@ export default function PantauApp() {
         : [...prev, id]
     );
   };
+
+  function handlePresetAreaChange(name: string) {
+    setRepArea(name);
+    const found = FLOOD_PRESET_AREAS.find((a) => a.name === name);
+    if (found) {
+      setRepLat(found.lat);
+      setRepLng(found.lng);
+    }
+    setGpsStatus("");
+  }
+
+  function handleUseGps() {
+    if (!("geolocation" in navigator)) {
+      setGpsStatus("GPS tidak tersedia di browser ini.");
+      return;
+    }
+    setGpsStatus("Mengambil lokasi GPS...");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setRepLat(Number(pos.coords.latitude.toFixed(5)));
+        setRepLng(Number(pos.coords.longitude.toFixed(5)));
+        setGpsStatus("Lokasi GPS berhasil dipakai.");
+      },
+      () => {
+        setGpsStatus("Izin lokasi ditolak. Pilih wilayah manual di atas.");
+      },
+      { timeout: 8000 }
+    );
+  }
+
+  async function handleSubmitFloodReport(e: React.FormEvent) {
+    e.preventDefault();
+    setRepBusy(true);
+    setRepMsg("");
+    try {
+      const res = await fetch("/api/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          areaName: repArea,
+          lat: repLat,
+          lng: repLng,
+          depth: repDepth,
+          note: repNote,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Gagal mengirim laporan");
+      setRepNote("");
+      setRepBusy(false);
+      setReportOpen(false);
+      await loadFloodReports();
+      setTab("map");
+    } catch (err: unknown) {
+      setRepBusy(false);
+      setRepMsg(err instanceof Error ? err.message : "Gagal mengirim laporan");
+    }
+  }
 
   return (
     <div className="min-h-screen bg-[#f4f6f4] text-[#16201d] pb-24">
@@ -411,6 +510,105 @@ export default function PantauApp() {
                   <span className="font-medium text-[#16201d]">
                     Cileungsi → P2C: 3–4 jam · Cikeas → P2C: 2–3 jam
                   </span>
+                </section>
+
+                {/* 1-Click Flood Report CTA */}
+                <section className="rounded-xl border border-[#fecaca] bg-[#fef2f2] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="text-sm font-bold text-[#7f1d1d]">
+                      Daerah kamu sudah kena banjir?
+                    </div>
+                    <div className="text-xs text-[#991b1b]">
+                      {floodReports.length > 0
+                        ? `${floodReports.length} titik laporan warga aktif di peta.`
+                        : "Kirim laporan cepat supaya warga sekitar tahu titik terdampak."}
+                    </div>
+                  </div>
+                  <div className="flex gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setTab("map")}
+                      className="px-3 py-2 rounded-lg border border-[#f5c2c2] bg-white text-xs font-semibold text-[#7f1d1d] hover:bg-[#fff5f5] cursor-pointer"
+                    >
+                      Lihat Peta
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReportOpen(true)}
+                      className="px-3.5 py-2 rounded-lg bg-[#b91c1c] hover:bg-[#991b1b] text-xs font-semibold text-white cursor-pointer"
+                    >
+                      Lapor Banjir
+                    </button>
+                  </div>
+                </section>
+              </div>
+            )}
+
+            {/* TAB 3: PETA DAMPAK & LAPORAN WARGA */}
+            {tab === "map" && (
+              <div className="space-y-4">
+                <section className="rounded-xl border border-[#dde3de] bg-white p-4 space-y-3 shadow-[0_1px_2px_rgba(15,31,28,0.04)]">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h2 className="text-sm font-bold text-[#0f1f1c]">
+                        Peta Titik Terdampak Banjir
+                      </h2>
+                      <p className="text-xs text-[#556560] mt-0.5">
+                        Ketuk area atau pin untuk melihat detail. Laporan aktif: {floodReports.length}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setReportOpen(true)}
+                      className="text-xs px-3 py-1.5 rounded-lg bg-[#b91c1c] hover:bg-[#991b1b] text-white font-semibold cursor-pointer"
+                    >
+                      + Lapor Banjir
+                    </button>
+                  </div>
+
+                  <FloodMap
+                    reports={floodReports}
+                    onSelectLocation={(area) => {
+                      setRepArea(area.areaName);
+                      setRepLat(area.lat);
+                      setRepLng(area.lng);
+                      setReportOpen(true);
+                    }}
+                  />
+                </section>
+
+                {/* Live Report Feed */}
+                <section className="rounded-xl border border-[#dde3de] bg-white p-4 space-y-3">
+                  <h3 className="text-sm font-bold text-[#0f1f1c]">
+                    Daftar Laporan Warga Terbaru
+                  </h3>
+                  {floodReports.length === 0 ? (
+                    <p className="text-xs text-[#556560]">
+                      Belum ada lokasi yang dilaporkan banjir. Tekan tombol <strong>Lapor Banjir</strong> jika air mulai masuk di sekitarmu.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-[#eef2ee]">
+                      {floodReports.map((r) => {
+                        const meta = FLOOD_DEPTH_META[r.depth];
+                        return (
+                          <div key={r.id} className="py-2.5 flex items-start justify-between gap-3 text-xs">
+                            <div className="space-y-0.5">
+                              <div className="font-semibold text-[#0f1f1c]">{r.areaName}</div>
+                              {r.note && <div className="text-[#556560]">{r.note}</div>}
+                              <div className="text-[#64746f]">
+                                {formatRelativeMinutes(r.reportedAt)}
+                              </div>
+                            </div>
+                            <span
+                              className={`shrink-0 px-2 py-0.5 rounded border font-semibold ${meta.bgClass} ${meta.textClass}`}
+                            >
+                              {meta.shortLabel}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </section>
               </div>
             )}
@@ -657,10 +855,11 @@ export default function PantauApp() {
 
       {/* Clean Light Bottom Navigation */}
       <nav className="fixed bottom-0 inset-x-0 border-t border-[#dde3de] bg-white">
-        <div className="max-w-2xl mx-auto grid grid-cols-4 py-2 text-xs">
+        <div className="max-w-2xl mx-auto grid grid-cols-5 py-2 text-xs">
           {[
             { id: "home" as const, label: "Beranda" },
             { id: "chart" as const, label: "Grafik" },
+            { id: "map" as const, label: "Peta" },
             { id: "raw" as const, label: "KP2C" },
             { id: "notify" as const, label: "Notif" },
           ].map((item) => {
@@ -680,6 +879,118 @@ export default function PantauApp() {
           })}
         </div>
       </nav>
+
+      {/* Quick Flood Report Modal */}
+      {reportOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/35 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={() => setReportOpen(false)}
+        >
+          <form
+            onSubmit={handleSubmitFloodReport}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-t-2xl sm:rounded-2xl bg-white border border-[#dde3de] p-5 space-y-4 text-xs shadow-xl"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold text-[#0f1f1c]">
+                  Lapor Lokasi Terkena Banjir
+                </h2>
+                <p className="text-xs text-[#556560] mt-0.5">
+                  Tandai lokasi yang sudah tergenang agar muncul di peta warga.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReportOpen(false)}
+                className="text-xs text-[#556560] hover:text-[#0f1f1c] underline cursor-pointer"
+              >
+                Batal
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="font-semibold text-[#16201d] block">
+                Pilih wilayah / perumahan
+              </label>
+              <select
+                value={repArea}
+                onChange={(e) => handlePresetAreaChange(e.target.value)}
+                className="w-full rounded-lg border border-[#cbd5cf] bg-white px-3 py-2 text-xs text-[#16201d]"
+              >
+                {FLOOD_PRESET_AREAS.map((area) => (
+                  <option key={area.name} value={area.name}>
+                    {area.name}
+                  </option>
+                ))}
+              </select>
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={handleUseGps}
+                  className="text-xs font-medium text-[#0d6e6e] hover:underline cursor-pointer"
+                >
+                  Pakai koordinat GPS saya
+                </button>
+                <span className="font-mono text-[#64746f]">
+                  {repLat.toFixed(4)}, {repLng.toFixed(4)}
+                </span>
+              </div>
+              {gpsStatus && <p className="text-[#556560]">{gpsStatus}</p>}
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="font-semibold text-[#16201d]">Perkiraan ketinggian air</div>
+              <div className="grid grid-cols-2 gap-2">
+                {(["semata_kaki", "selutut", "sepinggang", "lebih"] as FloodDepth[]).map(
+                  (d) => {
+                    const active = repDepth === d;
+                    const meta = FLOOD_DEPTH_META[d];
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => setRepDepth(d)}
+                        className={`px-3 py-2 rounded-lg border text-left font-medium cursor-pointer transition ${
+                          active
+                            ? `${meta.bgClass} ${meta.textClass} border-current`
+                            : "bg-[#f8faf8] text-[#556560] border-[#dde3de]"
+                        }`}
+                      >
+                        {meta.shortLabel}
+                      </button>
+                    );
+                  }
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="font-semibold text-[#16201d] block">
+                Catatan singkat (opsional)
+              </label>
+              <input
+                type="text"
+                maxLength={240}
+                value={repNote}
+                onChange={(e) => setRepNote(e.target.value)}
+                placeholder="Contoh: Air masuk jalan blok C, mobil belum lewat"
+                className="w-full rounded-lg border border-[#cbd5cf] bg-white px-3 py-2 text-xs text-[#16201d]"
+              />
+            </div>
+
+            {repMsg && <p className="text-[#b91c1c] font-medium">{repMsg}</p>}
+
+            <button
+              type="submit"
+              disabled={repBusy}
+              className="w-full py-2.5 rounded-lg bg-[#b91c1c] hover:bg-[#991b1b] text-white font-semibold disabled:opacity-50 cursor-pointer"
+            >
+              {repBusy ? "Mengirim..." : "Kirim Laporan Banjir"}
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
