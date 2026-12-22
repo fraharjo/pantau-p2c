@@ -918,6 +918,9 @@ export default function PantauApp() {
                 onChange={(e) => handlePresetAreaChange(e.target.value)}
                 className="w-full rounded-lg border border-[#cbd5cf] bg-white px-3 py-2 text-xs text-[#16201d]"
               >
+                {!FLOOD_PRESET_AREAS.some((a) => a.name === repArea) && (
+                  <option value={repArea}>{repArea}</option>
+                )}
                 {FLOOD_PRESET_AREAS.map((area) => (
                   <option key={area.name} value={area.name}>
                     {area.name}
