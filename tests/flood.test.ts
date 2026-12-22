@@ -334,6 +334,43 @@ Jam 19.00 tma 200`;
     expect(res.reasons[0]).toBe("Siaga 1 di Hulu Cileungsi");
   });
 
+  it("handles Cikeas, P2C, and Bawah Bendung Bekasi Level Siaga identically to dashboard", () => {
+    const prev = makeReport({ id: "norm", cileungsi: 50, cikeas: 140, p2c: 170, bekasi: 200 });
+
+    const cases = [
+      {
+        rawText: `Level Siaga:\nPos Cileungsi: Normal\nPos Cikeas: Siaga 2\nP2C: Normal\nBawah Bendung Bekasi: Normal\nHulu Cikeas\nJam 19.00 tma 260 (hujan)`,
+        expectedSeverity: "SIAGA_2",
+        expectedReason: "Siaga 2 di Hulu Cikeas",
+      },
+      {
+        rawText: `Level Siaga:\nPos Cileungsi: Normal\nPos Cikeas: Normal\nP2C: Siaga 1\nBawah Bendung Bekasi: Normal\nPertemuan Cileungsi - Cikeas (P2C)\nJam 19.00 tma 580 (hujan)`,
+        expectedSeverity: "SIAGA_1",
+        expectedReason: "Siaga 1 di Pertemuan Cileungsi–Cikeas (P2C)",
+      },
+      {
+        rawText: `Level Siaga:\nPos Cileungsi: Normal\nPos Cikeas: Normal\nP2C: Normal\nBawah Bendung Bekasi: Siaga 2\nBawah Bendung Bekasi\nJam 19.00 tma 320 (mendung)`,
+        expectedSeverity: "SIAGA_2",
+        expectedReason: "Siaga 2 di Bawah Bendung Bekasi",
+      },
+    ] as const;
+
+    for (const c of cases) {
+      const next: Kp2cReport = {
+        tweetId: c.expectedReason,
+        tweetUrl: "https://x.com/kp2c_info",
+        postedAt: "2026-12-22T12:00:00Z",
+        rawText: c.rawText,
+        summaryLevel: "NORMAL",
+        readings: parseReadingsFromRawText(c.rawText),
+      };
+      const res = evaluateAlertTrigger(prev, next);
+      expect(res.shouldNotify).toBe(true);
+      expect(res.severity).toBe(c.expectedSeverity);
+      expect(res.reasons[0]).toBe(c.expectedReason);
+    }
+  });
+
   it("uses 90m stale limit when Normal and 45m when Siaga", () => {
     const now = Date.now();
     const min60Ago = new Date(now - 60 * 60_000).toISOString();
