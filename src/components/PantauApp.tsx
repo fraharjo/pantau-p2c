@@ -7,6 +7,7 @@ import {
   ALERT_LABEL,
   FLOOD_DEPTH_META,
   STATION_META,
+  buildChartSeries,
   classifyP2CLevel,
   getLatestStationTma,
   projectP2CPeak,
@@ -222,26 +223,22 @@ export default function PantauApp() {
   const styles = levelStyles(effectiveLevel);
 
   const chartPoints: ChartPoint[] = useMemo(() => {
-    const hist = status?.history ?? [];
-    if (hist.length === 0) {
+    const base = buildChartSeries(status?.latestReport ?? null, status?.history ?? []);
+    if (base.length === 0) {
       return [{ label: "21.00", cileungsi: displayCil, cikeas: displayCik, p2c: displayP2c }];
     }
-    const base = hist.map((r) => ({
-      label: r.readings.find((x) => x.stationId === "p2c")?.observedTime ?? "—",
-      cileungsi: getLatestStationTma(r, "cileungsi") ?? 0,
-      cikeas: getLatestStationTma(r, "cikeas") ?? 0,
-      p2c: getLatestStationTma(r, "p2c") ?? 0,
-    }));
     if (simMode && base.length > 0) {
-      base[base.length - 1] = {
-        ...base[base.length - 1],
+      const next = [...base];
+      next[next.length - 1] = {
+        ...next[next.length - 1],
         cileungsi: simCileungsi,
         cikeas: simCikeas,
         p2c: displayP2c,
       };
+      return next;
     }
     return base;
-  }, [status?.history, simMode, simCileungsi, simCikeas, displayCil, displayCik, displayP2c]);
+  }, [status?.latestReport, status?.history, simMode, simCileungsi, simCikeas, displayCil, displayCik, displayP2c]);
 
   async function handleEnablePush() {
     try {

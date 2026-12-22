@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   STATION_META,
+  buildChartSeries,
   classifyP2CLevel,
   projectP2CPeak,
   evaluateAlertTrigger,
@@ -138,5 +139,43 @@ describe("isDataStale", () => {
     const now = Date.now();
     const recent = new Date(now - 10 * 60_000).toISOString();
     expect(isDataStale(recent, "ok", now)).toBe(false);
+  });
+});
+
+describe("buildChartSeries", () => {
+  it("expands all timestamped readings inside a single multi-hour KP2C report", () => {
+    const report: Kp2cReport = {
+      tweetId: "20261218",
+      tweetUrl: "https://x.com/kp2c_info",
+      postedAt: "2026-12-18T12:00:00Z",
+      rawText: "KP2C 18/12/2026",
+      summaryLevel: "NORMAL",
+      readings: [
+        { stationId: "cileungsi", normalLimitCm: 100, observedTime: "07.00", tmaCm: 30, weather: "terang" },
+        { stationId: "cileungsi", normalLimitCm: 100, observedTime: "17.20", tmaCm: 180, weather: "gerimis" },
+        { stationId: "cileungsi", normalLimitCm: 100, observedTime: "19.00", tmaCm: 500, weather: "gerimis" },
+        { stationId: "cikeas", normalLimitCm: 200, observedTime: "07.00", tmaCm: 120, weather: "terang" },
+        { stationId: "cikeas", normalLimitCm: 200, observedTime: "17.20", tmaCm: 120, weather: "mendung" },
+        { stationId: "cikeas", normalLimitCm: 200, observedTime: "19.00", tmaCm: 120, weather: "mendung" },
+        { stationId: "p2c", normalLimitCm: 350, observedTime: "07.00", tmaCm: 100, weather: "terang" },
+        { stationId: "p2c", normalLimitCm: 350, observedTime: "17.20", tmaCm: 70, weather: "mendung" },
+        { stationId: "p2c", normalLimitCm: 350, observedTime: "19.00", tmaCm: 70, weather: "mendung" },
+      ],
+    };
+
+    const series = buildChartSeries(report, [report]);
+    expect(series).toHaveLength(3);
+    expect(series.map((p) => p.label)).toEqual(["07.00", "17.20", "19.00"]);
+    expect(series.map((p) => p.cileungsi)).toEqual([30, 180, 500]);
+    expect(series.map((p) => p.p2c)).toEqual([100, 70, 70]);
+  });
+
+  it("falls back to history when latest report has only one timestamp", () => {
+    const r1 = makeReport({ id: "1", cileungsi: 50, p2c: 200 });
+    const r2 = makeReport({ id: "2", cileungsi: 90, p2c: 240 });
+    const series = buildChartSeries(r2, [r1, r2]);
+    expect(series).toHaveLength(2);
+    expect(series[0].cileungsi).toBe(50);
+    expect(series[1].cileungsi).toBe(90);
   });
 });

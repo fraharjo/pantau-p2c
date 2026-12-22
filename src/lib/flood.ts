@@ -164,3 +164,73 @@ export function isDataStale(
   const thirtyMinutesMs = 30 * 60_000;
   return nowMs - parsed > thirtyMinutesMs;
 }
+
+export interface RiverChartPoint {
+  label: string;
+  cileungsi: number;
+  cikeas: number;
+  p2c: number;
+}
+
+function normalizeTimeKey(t: string): string {
+  return t.trim().replace(":", ".").replace(/\s+/g, ".");
+}
+
+function parseTimeMinutes(t: string): number {
+  const m = normalizeTimeKey(t).match(/(\d{1,2})\.(\d{2})/);
+  if (!m) return 0;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+
+/**
+ * Builds chronological chart points for Cileungsi, Cikeas, and P2C.
+ * If the latest report contains multiple timestamps (typical KP2C WA broadcast),
+ * expand ALL timestamps inside that report so hourly spikes render accurately.
+ */
+export function buildChartSeries(
+  latestReport: Kp2cReport | null,
+  history: Kp2cReport[]
+): RiverChartPoint[] {
+  if (latestReport) {
+    const timeSet = new Set(
+      latestReport.readings
+        .map((r) => normalizeTimeKey(r.observedTime))
+        .filter(Boolean)
+    );
+    if (timeSet.size >= 2) {
+      const sortedTimes = [...timeSet].sort(
+        (a, b) => parseTimeMinutes(a) - parseTimeMinutes(b)
+      );
+      let lastCil = 0;
+      let lastCik = 0;
+      let lastP2c = 0;
+
+      return sortedTimes.map((timeKey) => {
+        const atTime = latestReport.readings.filter(
+          (r) => normalizeTimeKey(r.observedTime) === timeKey
+        );
+        const cil = atTime.find((r) => r.stationId === "cileungsi");
+        const cik = atTime.find((r) => r.stationId === "cikeas");
+        const p2c = atTime.find((r) => r.stationId === "p2c");
+        if (cil) lastCil = cil.tmaCm;
+        if (cik) lastCik = cik.tmaCm;
+        if (p2c) lastP2c = p2c.tmaCm;
+        return {
+          label: timeKey,
+          cileungsi: lastCil,
+          cikeas: lastCik,
+          p2c: lastP2c,
+        };
+      });
+    }
+  }
+
+  return history.map((r) => ({
+    label: normalizeTimeKey(
+      r.readings.find((x) => x.stationId === "p2c")?.observedTime ?? "—"
+    ),
+    cileungsi: getLatestStationTma(r, "cileungsi") ?? 0,
+    cikeas: getLatestStationTma(r, "cikeas") ?? 0,
+    p2c: getLatestStationTma(r, "p2c") ?? 0,
+  }));
+}

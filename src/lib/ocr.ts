@@ -55,7 +55,11 @@ Kembalikan JSON dengan format PERSIS berikut:
     }
   ]
 }
-Ambil pembacaan TMA terbaru untuk setiap pos (cileungsi normal 100, cikeas normal 200, p2c normal 350, bekasi normal 250). Jangan tambahkan teks di luar JSON.`;
+PENTING:
+- Ekstrak SEMUA baris pembacaan jam (bukan hanya yang terbaru!) secara berurutan dari jam paling awal sampai paling akhir untuk setiap pos (cileungsi normal 100, cikeas normal 200, p2c normal 350, bekasi normal 250).
+- Jika tertulis format "500++", tulis tmaCm sebagai angka 500.
+- Normalisasi format jam seperti "18 15" menjadi "18.15".
+- Jangan tambahkan teks di luar JSON.`;
 
 const OCR_MODELS = [
   "gemini-3.5-flash-lite",

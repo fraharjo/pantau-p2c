@@ -117,19 +117,26 @@ export default function ImpactChart({
           );
         })}
 
-        {labels.map((lbl, i) => (
-          <text
-            key={`${lbl}-${i}`}
-            x={xAt(i)}
-            y={height - 10}
-            textAnchor="middle"
-            fontSize="12"
-            fontWeight={i > nowIdx ? "600" : "400"}
-            fill={i > nowIdx ? "#0d6e6e" : "#5c6b66"}
-          >
-            {lbl}
-          </text>
-        ))}
+        {labels.map((lbl, i) => {
+          const isProjected = i > nowIdx;
+          const isEdge = i === 0 || i === nowIdx || i === labels.length - 1;
+          const showLabel =
+            labels.length <= 7 || isEdge || isProjected || i % 2 === 0;
+          if (!showLabel) return null;
+          return (
+            <text
+              key={`${lbl}-${i}`}
+              x={xAt(i)}
+              y={height - 10}
+              textAnchor="middle"
+              fontSize="11"
+              fontWeight={isProjected ? "600" : "400"}
+              fill={isProjected ? "#0d6e6e" : "#5c6b66"}
+            >
+              {lbl}
+            </text>
+          );
+        })}
 
         {/* Current reading divider */}
         <line
@@ -152,10 +159,10 @@ export default function ImpactChart({
           strokeWidth="1.75"
         />
         <text
-          x={width - padR - 4}
+          x={padL + 6}
           y={y550 - 6}
-          textAnchor="end"
-          fontSize="12"
+          textAnchor="start"
+          fontSize="11"
           fontWeight="700"
           fill="#991b1b"
         >
@@ -185,10 +192,10 @@ export default function ImpactChart({
           strokeDasharray="4 3"
         />
         <text
-          x={width - padR - 4}
+          x={padL + 6}
           y={y350 - 6}
-          textAnchor="end"
-          fontSize="12"
+          textAnchor="start"
+          fontSize="11"
           fill="#166534"
         >
           Batas Normal P2C (350 cm)
@@ -235,18 +242,29 @@ export default function ImpactChart({
         <circle cx={xAt(nowIdx)} cy={yAt(last.cikeas)} r="4" fill="#ffffff" stroke="#3b5b92" strokeWidth="2.25" />
         <circle cx={xAt(nowIdx)} cy={yAt(last.p2c)} r="4.5" fill="#c2410c" />
 
-        {/* Projection peak marker */}
+        {/* Projection peak marker with crisp pill background */}
         <circle
           cx={peakX}
           cy={peakY}
           r="5"
           fill={projectedP2CPeakCm > 550 ? "#b91c1c" : "#c2410c"}
         />
+        <rect
+          x={peakX - 96}
+          y={Math.max(padT + 2, peakY + 8)}
+          width="90"
+          height="20"
+          rx="4"
+          fill="#ffffff"
+          opacity="0.92"
+          stroke="#e2e8f0"
+          strokeWidth="1"
+        />
         <text
-          x={peakX - 8}
-          y={Math.max(padT + 14, peakY - 8)}
+          x={peakX - 12}
+          y={Math.max(padT + 16, peakY + 22)}
           textAnchor="end"
-          fontSize="12"
+          fontSize="11"
           fontWeight="700"
           fill={projectedP2CPeakCm > 550 ? "#991b1b" : "#9a3412"}
         >
