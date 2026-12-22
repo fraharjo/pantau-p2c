@@ -350,17 +350,55 @@ export default function PantauApp() {
   async function handleUpload(e: React.FormEvent) {
     e.preventDefault();
     if (!uploadFile) return;
-    setUploadStatus("Membaca screenshot dengan Gemini Flash OCR...");
-    const formData = new FormData();
-    formData.append("image", uploadFile);
+    setUploadStatus("Menyiapkan OCR lokal (Tesseract.js)...");
     try {
-      const res = await fetch("/api/ingest/upload", { method: "POST", body: formData });
+      const { createWorker } = await import("tesseract.js");
+      const worker = await createWorker("ind+eng", 1, {
+        logger: (m: { status: string; progress: number }) => {
+          if (m.status === "recognizing text") {
+            setUploadStatus(
+              `Membaca teks gambar... ${Math.round((m.progress ?? 0) * 100)}%`
+            );
+          }
+        },
+      });
+      const result = await worker.recognize(uploadFile);
+      await worker.terminate();
+
+      const extracted = (result.data.text ?? "").trim();
+      if (!extracted) {
+        throw new Error("Teks tidak terbaca dari gambar. Pastikan screenshot jelas.");
+      }
+
+      setPasteText(extracted);
+      const readings = parseReadingsFromRawText(extracted);
+      if (readings.length === 0) {
+        setUploadStatus(
+          "Teks terbaca tapi format 'Jam HH.MM tma XXX' belum cocok. Periksa/rapikan teks di atas lalu klik Simpan."
+        );
+        return;
+      }
+
+      setUploadStatus("Menyimpan ke database & mengecek alert...");
+      const res = await fetch("/api/ingest/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rawText: extracted,
+          readings,
+        }),
+      });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Upload gagal");
-      setUploadStatus("Laporan berhasil diproses dan disimpan.");
+      if (!res.ok) throw new Error(data.error || "Gagal menyimpan hasil OCR");
+      const alertInfo = data.alert?.shouldNotify
+        ? ` · Alert terkirim ke ${data.push?.sent ?? 0} perangkat`
+        : " · Tidak ada eskalasi alert baru";
+      setUploadStatus(
+        `Berhasil via Tesseract.js! (${readings.length} titik jam)${alertInfo}`
+      );
       await loadStatus();
     } catch (err: unknown) {
-      setUploadStatus(err instanceof Error ? err.message : "Gagal upload");
+      setUploadStatus(err instanceof Error ? err.message : "Gagal membaca gambar");
     }
   }
 
@@ -972,7 +1010,7 @@ export default function PantauApp() {
 
                   <form onSubmit={handleUpload} className="mt-4 space-y-3">
                     <div className="font-semibold text-[#55645E]">
-                      Atau upload screenshot (Gemini Flash OCR)
+                      Atau upload screenshot (Tesseract.js · gratis, tanpa 503)
                     </div>
                     <input
                       type="file"
@@ -985,7 +1023,7 @@ export default function PantauApp() {
                       disabled={!uploadFile}
                       className="px-3.5 py-2 rounded-lg bg-[#14201C] text-white font-semibold disabled:opacity-40 cursor-pointer"
                     >
-                      Ekstrak Gambar &amp; Simpan
+                      Baca Screenshot &amp; Simpan
                     </button>
                   </form>
 
