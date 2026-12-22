@@ -318,6 +318,22 @@ Jam 19.00 tma 200`;
     expect(primary.level).toBe("NORMAL");
   });
 
+  it("triggers SIAGA_1 notification matching dashboard when Hulu Cileungsi is Siaga 1 even if P2C is Normal", () => {
+    const prev = makeReport({ id: "norm", cileungsi: 50, cikeas: 140, p2c: 170 });
+    const next: Kp2cReport = {
+      tweetId: "18des",
+      tweetUrl: "https://x.com/kp2c_info",
+      postedAt: "2026-12-18T12:00:00Z",
+      rawText: kp2c18Des,
+      summaryLevel: "NORMAL",
+      readings: parseReadingsFromRawText(kp2c18Des),
+    };
+    const res = evaluateAlertTrigger(prev, next);
+    expect(res.shouldNotify).toBe(true);
+    expect(res.severity).toBe("SIAGA_1");
+    expect(res.reasons[0]).toBe("Siaga 1 di Hulu Cileungsi");
+  });
+
   it("uses 90m stale limit when Normal and 45m when Siaga", () => {
     const now = Date.now();
     const min60Ago = new Date(now - 60 * 60_000).toISOString();

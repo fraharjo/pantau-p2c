@@ -123,12 +123,30 @@ export function evaluateAlertTrigger(
   next: Kp2cReport
 ): { shouldNotify: boolean; severity: AlertLevel; reasons: string[] } {
   const reasons: string[] = [];
-  const nextP2c = getLatestStationTma(next, "p2c") ?? 0;
-  const nextLevel = classifyP2CLevel(nextP2c);
-  const prevLevel = prev ? classifyP2CLevel(getLatestStationTma(prev, "p2c") ?? 0) : "NORMAL";
+  const nextLevels = parseStationLevelsFromRawText(next.rawText);
+  const nextPrimary = getPrimaryStation(next, nextLevels);
 
-  if (ALERT_RANK[nextLevel] > ALERT_RANK[prevLevel]) {
-    reasons.push(`Status P2C naik ke ${ALERT_LABEL[nextLevel]} (${nextP2c} cm)`);
+  // Fall back to P2C numeric threshold if rawText had no explicit Level Siaga block
+  const hasExplicitSiagaBlock = /level\s+siaga/i.test(next.rawText ?? "");
+  const effectiveNextLevel: AlertLevel = hasExplicitSiagaBlock
+    ? nextPrimary.level
+    : classifyP2CLevel(getLatestStationTma(next, "p2c") ?? 0);
+
+  const prevLevels = prev ? parseStationLevelsFromRawText(prev.rawText) : null;
+  const prevPrimary = prev && prevLevels ? getPrimaryStation(prev, prevLevels) : null;
+  const prevHasExplicit = prev ? /level\s+siaga/i.test(prev.rawText ?? "") : false;
+  const effectivePrevLevel: AlertLevel = prev
+    ? prevHasExplicit && prevPrimary
+      ? prevPrimary.level
+      : classifyP2CLevel(getLatestStationTma(prev, "p2c") ?? 0)
+    : "NORMAL";
+
+  if (ALERT_RANK[effectiveNextLevel] > ALERT_RANK[effectivePrevLevel]) {
+    const label = ALERT_LABEL[effectiveNextLevel];
+    const stationName = hasExplicitSiagaBlock
+      ? STATION_META[nextPrimary.stationId].name
+      : "P2C";
+    reasons.push(`${label} di ${stationName}`);
   }
 
   for (const upstreamId of ["cileungsi", "cikeas"] as const) {
@@ -136,14 +154,21 @@ export function evaluateAlertTrigger(
     const prevVal = prev ? getLatestStationTma(prev, upstreamId) : null;
     const nextVal = getLatestStationTma(next, upstreamId);
     if (nextVal !== null && nextVal > limit && (prevVal === null || prevVal <= limit)) {
-      reasons.push(
-        `Hulu ${STATION_META[upstreamId].shortName} melewati batas normal (${nextVal} / ${limit} cm)`
-      );
+      const stationLabel = STATION_META[upstreamId].shortName;
+      if (!reasons.some((r) => r.includes(stationLabel))) {
+        reasons.push(
+          `Hulu ${stationLabel} melewati batas normal (${nextVal} / ${limit} cm)`
+        );
+      }
     }
   }
 
   const severity: AlertLevel =
-    reasons.length > 0 && nextLevel === "NORMAL" ? "SIAGA_3" : nextLevel;
+    effectiveNextLevel !== "NORMAL"
+      ? effectiveNextLevel
+      : reasons.length > 0
+      ? "SIAGA_3"
+      : "NORMAL";
 
   return {
     shouldNotify: reasons.length > 0,
