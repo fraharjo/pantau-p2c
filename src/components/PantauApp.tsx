@@ -161,6 +161,7 @@ export default function PantauApp() {
   const [stations, setStations] = useState<StationId[]>(["p2c", "cileungsi", "cikeas"]);
   const [pushState, setPushState] = useState<"idle" | "subscribed" | "unsupported" | "error">("idle");
   const [pushMsg, setPushMsg] = useState("");
+  const [testPushBusy, setTestPushBusy] = useState(false);
 
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadStatus, setUploadStatus] = useState<string>("");
@@ -344,6 +345,35 @@ export default function PantauApp() {
     } catch (err: unknown) {
       setPushState("error");
       setPushMsg(err instanceof Error ? err.message : "Gagal mengaktifkan notifikasi");
+    }
+  }
+
+  async function handleTestPush() {
+    setTestPushBusy(true);
+    setPushMsg("Mengirim notifikasi tes...");
+    try {
+      const res = await fetch("/api/push/test", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Gagal mengirim notif tes");
+      }
+      if (data.sent > 0) {
+        setPushMsg(
+          `Notif tes terkirim ke ${data.sent} perangkat${
+            data.failed > 0 ? ` (${data.failed} gagal)` : ""
+          }. Cek panel notifikasi HP kamu!`
+        );
+      } else {
+        setPushMsg(
+          `Terkirim 0 dari ${data.totalSubscriptions} perangkat. ${
+            data.errors?.[0] ?? "Coba klik Aktifkan Notifikasi ulang."
+          }`
+        );
+      }
+    } catch (err: unknown) {
+      setPushMsg(err instanceof Error ? err.message : "Gagal mengirim notif tes");
+    } finally {
+      setTestPushBusy(false);
     }
   }
 
@@ -1092,9 +1122,18 @@ export default function PantauApp() {
                     type="button"
                     onClick={handleEnablePush}
                     disabled={pushState === "unsupported"}
-                    className="w-full py-2.5 rounded-lg bg-[#0d6e6e] hover:bg-[#095757] text-white font-semibold disabled:opacity-40 cursor-pointer transition"
+                    className="w-full py-2.5 rounded-lg bg-[#2F6B66] hover:bg-[#245652] text-white font-semibold disabled:opacity-40 cursor-pointer transition"
                   >
                     {pushState === "subscribed" ? "Notifikasi Aktif" : "Aktifkan Notifikasi"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleTestPush}
+                    disabled={testPushBusy || pushState === "unsupported"}
+                    className="w-full py-2 rounded-lg border border-[#CBD5CF] bg-[#F8FAF8] hover:border-[#2F6B66] text-[#14201C] font-semibold disabled:opacity-40 cursor-pointer transition"
+                  >
+                    {testPushBusy ? "Mengirim..." : "Kirim Notif Tes"}
                   </button>
 
                   {pushMsg && <p className="text-[#16201d]">{pushMsg}</p>}
