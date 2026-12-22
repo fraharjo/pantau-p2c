@@ -47,17 +47,13 @@ export default function FloodMap({ reports, onSelectLocation }: FloodMapProps) {
         scrollWheelZoom: true,
       });
 
-      // Clean, fresh Google-Maps-like street basemap (CARTO Voyager, no API key needed)
+      // Free OpenStreetMap street tiles (no API key required)
       leaflet
-        .tileLayer(
-          "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-          {
-            attribution:
-              '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-            subdomains: "abcd",
-            maxZoom: 19,
-          }
-        )
+        .tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution:
+            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+          maxZoom: 19,
+        })
         .addTo(map);
 
       const markersLayer = leaflet.layerGroup().addTo(map);
