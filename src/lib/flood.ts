@@ -41,23 +41,6 @@ export const FLOOD_DEPTH_META: Record<
   },
 };
 
-export const FLOOD_PRESET_AREAS: FloodPresetArea[] = [
-  { name: "Vila Nusa Indah / Bojongkulur", lat: -6.3086, lng: 106.9682 },
-  { name: "Pondok Gede Permai (PGP)", lat: -6.3054, lng: 106.9735 },
-  { name: "Kemang IFI Graha", lat: -6.2869, lng: 106.9708 },
-  { name: "Jatiasih (Jatikramat / Jatirasa)", lat: -6.2981, lng: 106.9635 },
-  { name: "Bekasi Timur (Rawalumbu)", lat: -6.2698, lng: 106.9896 },
-  { name: "Bawah Bendung Bekasi", lat: -6.2414, lng: 106.9997 },
-  { name: "Teluk Pucung / Bekasi Utara", lat: -6.2248, lng: 107.0085 },
-];
-
-export const STATION_COORDS: Record<StationId, { lat: number; lng: number }> = {
-  cileungsi: { lat: -6.3735, lng: 106.9642 },
-  cikeas: { lat: -6.3512, lng: 106.9421 },
-  p2c: { lat: -6.3095, lng: 106.9689 },
-  bekasi: { lat: -6.2414, lng: 106.9997 },
-};
-
 export const STATION_META: Record<StationId, StationMeta> = {
   cileungsi: {
     id: "cileungsi",

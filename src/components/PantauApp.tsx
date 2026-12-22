@@ -6,7 +6,6 @@ import FloodMap from "@/components/FloodMap";
 import {
   ALERT_LABEL,
   FLOOD_DEPTH_META,
-  FLOOD_PRESET_AREAS,
   STATION_META,
   classifyP2CLevel,
   getLatestStationTma,
@@ -147,17 +146,23 @@ export default function PantauApp() {
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadStatus, setUploadStatus] = useState<string>("");
 
-  // Flood area crowd reports
+  // Flood area crowd reports (geocoded via OpenStreetMap Nominatim + GPS)
   const [floodReports, setFloodReports] = useState<FloodAreaReport[]>([]);
   const [reportOpen, setReportOpen] = useState(false);
-  const [repArea, setRepArea] = useState(FLOOD_PRESET_AREAS[0].name);
-  const [repLat, setRepLat] = useState(FLOOD_PRESET_AREAS[0].lat);
-  const [repLng, setRepLng] = useState(FLOOD_PRESET_AREAS[0].lng);
+  const [repArea, setRepArea] = useState("");
+  const [repLat, setRepLat] = useState<number | null>(null);
+  const [repLng, setRepLng] = useState<number | null>(null);
   const [repDepth, setRepDepth] = useState<FloodDepth>("semata_kaki");
   const [repNote, setRepNote] = useState("");
   const [repBusy, setRepBusy] = useState(false);
   const [repMsg, setRepMsg] = useState("");
+  const [locQuery, setLocQuery] = useState("");
+  const [locResults, setLocResults] = useState<
+    Array<{ displayName: string; lat: number; lng: number }>
+  >([]);
+  const [locLoading, setLocLoading] = useState(false);
   const [gpsStatus, setGpsStatus] = useState("");
+  const [mapFocus, setMapFocus] = useState<{ lat: number; lng: number } | null>(null);
 
   async function loadFloodReports() {
     try {
@@ -304,14 +309,85 @@ export default function PantauApp() {
     );
   };
 
-  function handlePresetAreaChange(name: string) {
-    setRepArea(name);
-    const found = FLOOD_PRESET_AREAS.find((a) => a.name === name);
-    if (found) {
-      setRepLat(found.lat);
-      setRepLng(found.lng);
+  async function reverseGeocode(lat: number, lng: number) {
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=id`
+      );
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        name?: string;
+        display_name?: string;
+        address?: {
+          neighbourhood?: string;
+          suburb?: string;
+          village?: string;
+          city_district?: string;
+          city?: string;
+          county?: string;
+        };
+      };
+      const addr = data.address;
+      const shortParts = [
+        data.name || addr?.neighbourhood || addr?.village,
+        addr?.suburb || addr?.city_district,
+        addr?.city || addr?.county,
+      ].filter(Boolean);
+      const label =
+        shortParts.slice(0, 3).join(", ") ||
+        data.display_name?.split(",").slice(0, 3).join(",") ||
+        `Lokasi (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+      setRepArea(label);
+    } catch {
+      if (!repArea) {
+        setRepArea(`Lokasi (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+      }
     }
+  }
+
+  async function handleSearchLocation() {
+    const q = locQuery.trim();
+    if (q.length < 2) return;
+    setLocLoading(true);
+    setLocResults([]);
     setGpsStatus("");
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=id&limit=5&accept-language=id&q=${encodeURIComponent(q)}`
+      );
+      if (!res.ok) throw new Error("Gagal mencari lokasi");
+      const data = (await res.json()) as Array<{
+        display_name: string;
+        lat: string;
+        lon: string;
+      }>;
+      const mapped = data.map((item) => ({
+        displayName: item.display_name,
+        lat: Number(Number(item.lat).toFixed(6)),
+        lng: Number(Number(item.lon).toFixed(6)),
+      }));
+      setLocResults(mapped);
+      if (mapped.length === 0) {
+        setGpsStatus("Lokasi tidak ditemukan. Coba ketik nama kelurahan/kota.");
+      }
+    } catch {
+      setGpsStatus("Gagal mencari lokasi. Coba pakai tombol GPS.");
+    } finally {
+      setLocLoading(false);
+    }
+  }
+
+  function handlePickSearchResult(item: {
+    displayName: string;
+    lat: number;
+    lng: number;
+  }) {
+    setRepLat(item.lat);
+    setRepLng(item.lng);
+    setRepArea(item.displayName.split(",").slice(0, 3).join(", ").trim());
+    setLocResults([]);
+    setGpsStatus("Lokasi dipilih dari pencarian.");
+    setMapFocus({ lat: item.lat, lng: item.lng });
   }
 
   function handleUseGps() {
@@ -321,20 +397,43 @@ export default function PantauApp() {
     }
     setGpsStatus("Mengambil lokasi GPS...");
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setRepLat(Number(pos.coords.latitude.toFixed(5)));
-        setRepLng(Number(pos.coords.longitude.toFixed(5)));
-        setGpsStatus("Lokasi GPS berhasil dipakai.");
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        setRepLat(lat);
+        setRepLng(lng);
+        setMapFocus({ lat, lng });
+        setGpsStatus("GPS berhasil diambil. Mengecek nama daerah...");
+        await reverseGeocode(lat, lng);
+        setGpsStatus("Lokasi GPS akurat siap dilaporkan.");
       },
       () => {
-        setGpsStatus("Izin lokasi ditolak. Pilih wilayah manual di atas.");
+        setGpsStatus("Izin GPS ditolak. Cari nama daerah di kotak atas.");
       },
-      { timeout: 8000 }
+      { enableHighAccuracy: true, timeout: 10000 }
     );
+  }
+
+  async function handleMapClick(lat: number, lng: number) {
+    setRepLat(lat);
+    setRepLng(lng);
+    setRepArea(`Lokasi (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+    setGpsStatus("Titik dipilih dari peta. Mengecek nama daerah...");
+    setReportOpen(true);
+    await reverseGeocode(lat, lng);
+    setGpsStatus("Titik peta siap dilaporkan.");
   }
 
   async function handleSubmitFloodReport(e: React.FormEvent) {
     e.preventDefault();
+    if (repLat === null || repLng === null) {
+      setRepMsg("Pilih lokasi lewat pencarian, GPS, atau ketuk peta terlebih dahulu.");
+      return;
+    }
+    if (!repArea.trim()) {
+      setRepMsg("Nama daerah wajib diisi.");
+      return;
+    }
     setRepBusy(true);
     setRepMsg("");
     try {
@@ -342,7 +441,7 @@ export default function PantauApp() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          areaName: repArea,
+          areaName: repArea.trim(),
           lat: repLat,
           lng: repLng,
           depth: repDepth,
@@ -354,6 +453,7 @@ export default function PantauApp() {
       setRepNote("");
       setRepBusy(false);
       setReportOpen(false);
+      setMapFocus({ lat: repLat, lng: repLng });
       await loadFloodReports();
       setTab("map");
     } catch (err: unknown) {
@@ -568,12 +668,8 @@ export default function PantauApp() {
 
                   <FloodMap
                     reports={floodReports}
-                    onSelectLocation={(area) => {
-                      setRepArea(area.areaName);
-                      setRepLat(area.lat);
-                      setRepLng(area.lng);
-                      setReportOpen(true);
-                    }}
+                    focusLocation={mapFocus}
+                    onMapClick={handleMapClick}
                   />
                 </section>
 
@@ -909,37 +1005,78 @@ export default function PantauApp() {
               </button>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <label className="font-semibold text-[#16201d] block">
-                Pilih wilayah / perumahan
+                Cari lokasi / nama perumahan
               </label>
-              <select
-                value={repArea}
-                onChange={(e) => handlePresetAreaChange(e.target.value)}
-                className="w-full rounded-lg border border-[#cbd5cf] bg-white px-3 py-2 text-xs text-[#16201d]"
-              >
-                {!FLOOD_PRESET_AREAS.some((a) => a.name === repArea) && (
-                  <option value={repArea}>{repArea}</option>
-                )}
-                {FLOOD_PRESET_AREAS.map((area) => (
-                  <option key={area.name} value={area.name}>
-                    {area.name}
-                  </option>
-                ))}
-              </select>
-              <div className="flex items-center justify-between gap-2 pt-1">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={locQuery}
+                  onChange={(e) => setLocQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleSearchLocation();
+                    }
+                  }}
+                  placeholder="Contoh: Jatiasih, Vila Nusa Indah, Bekasi"
+                  className="flex-1 rounded-lg border border-[#cbd5cf] bg-white px-3 py-2 text-xs text-[#16201d]"
+                />
+                <button
+                  type="button"
+                  onClick={handleSearchLocation}
+                  disabled={locLoading}
+                  className="px-3 py-2 rounded-lg bg-[#0d6e6e] text-white font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  {locLoading ? "..." : "Cari"}
+                </button>
+              </div>
+
+              {locResults.length > 0 && (
+                <div className="rounded-lg border border-[#dde3de] divide-y divide-[#eef2ee] max-h-40 overflow-y-auto bg-[#f8faf8]">
+                  {locResults.map((item, idx) => (
+                    <button
+                      key={`${item.lat}-${item.lng}-${idx}`}
+                      type="button"
+                      onClick={() => handlePickSearchResult(item)}
+                      className="w-full text-left px-3 py-2 hover:bg-[#eef6f6] text-xs text-[#16201d] cursor-pointer"
+                    >
+                      {item.displayName}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-2 pt-0.5">
                 <button
                   type="button"
                   onClick={handleUseGps}
-                  className="text-xs font-medium text-[#0d6e6e] hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[#0d6e6e] hover:underline cursor-pointer"
                 >
-                  Pakai koordinat GPS saya
+                  Pakai lokasi GPS saya (otomatis)
                 </button>
-                <span className="font-mono text-[#64746f]">
-                  {repLat.toFixed(4)}, {repLng.toFixed(4)}
-                </span>
+                {repLat !== null && repLng !== null && (
+                  <span className="font-mono text-[#64746f]">
+                    {repLat.toFixed(4)}, {repLng.toFixed(4)}
+                  </span>
+                )}
               </div>
               {gpsStatus && <p className="text-[#556560]">{gpsStatus}</p>}
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="font-semibold text-[#16201d] block">
+                Nama daerah (bisa diedit)
+              </label>
+              <input
+                type="text"
+                maxLength={80}
+                value={repArea}
+                onChange={(e) => setRepArea(e.target.value)}
+                placeholder="Terisi otomatis dari GPS / pencarian lokasi"
+                className="w-full rounded-lg border border-[#cbd5cf] bg-white px-3 py-2 text-xs text-[#16201d]"
+              />
             </div>
 
             <div className="space-y-1.5">

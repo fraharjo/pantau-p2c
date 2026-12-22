@@ -1,35 +1,34 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  FLOOD_DEPTH_META,
-  FLOOD_PRESET_AREAS,
-  STATION_COORDS,
-  STATION_META,
-} from "@/lib/flood";
-import type { FloodAreaReport, StationId } from "@/lib/types";
+import { FLOOD_DEPTH_META } from "@/lib/flood";
+import type { FloodAreaReport } from "@/lib/types";
 import type L from "leaflet";
 
 interface FloodMapProps {
   reports: FloodAreaReport[];
-  onSelectLocation?: (area: { areaName: string; lat: number; lng: number }) => void;
+  focusLocation?: { lat: number; lng: number } | null;
+  onMapClick?: (lat: number, lng: number) => void;
 }
 
-const DEFAULT_CENTER: [number, number] = [-6.298, 106.976];
+const DEFAULT_CENTER: [number, number] = [-6.275, 106.985];
 const DEFAULT_ZOOM = 12;
 
-export default function FloodMap({ reports, onSelectLocation }: FloodMapProps) {
+export default function FloodMap({
+  reports,
+  focusLocation,
+  onMapClick,
+}: FloodMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
-  const onSelectRef = useRef(onSelectLocation);
+  const onMapClickRef = useRef(onMapClick);
   const [selectedReport, setSelectedReport] = useState<FloodAreaReport | null>(null);
 
   useEffect(() => {
-    onSelectRef.current = onSelectLocation;
-  }, [onSelectLocation]);
+    onMapClickRef.current = onMapClick;
+  }, [onMapClick]);
 
-  // Initialize Leaflet map once on client
   useEffect(() => {
     let cancelled = false;
 
@@ -47,7 +46,6 @@ export default function FloodMap({ reports, onSelectLocation }: FloodMapProps) {
         scrollWheelZoom: true,
       });
 
-      // Free OpenStreetMap street tiles (no API key required)
       leaflet
         .tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
           attribution:
@@ -58,23 +56,17 @@ export default function FloodMap({ reports, onSelectLocation }: FloodMapProps) {
 
       const markersLayer = leaflet.layerGroup().addTo(map);
 
-      // Click anywhere on map to report flood at exact coordinate
       map.on("click", (e: L.LeafletMouseEvent) => {
-        if (!onSelectRef.current) return;
-        const lat = Number(e.latlng.lat.toFixed(5));
-        const lng = Number(e.latlng.lng.toFixed(5));
-        onSelectRef.current({
-          areaName: `Titik Peta (${lat.toFixed(4)}, ${lng.toFixed(4)})`,
-          lat,
-          lng,
-        });
+        if (!onMapClickRef.current) return;
+        const lat = Number(e.latlng.lat.toFixed(6));
+        const lng = Number(e.latlng.lng.toFixed(6));
+        onMapClickRef.current(lat, lng);
       });
 
       mapRef.current = map;
       markersLayerRef.current = markersLayer;
 
-      // Trigger immediate marker draw after map init
-      drawMarkers(leaflet, markersLayer, reports, setSelectedReport, onSelectRef);
+      drawReportMarkers(leaflet, map, markersLayer, reports, setSelectedReport);
     }
 
     initMap();
@@ -90,19 +82,18 @@ export default function FloodMap({ reports, onSelectLocation }: FloodMapProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Re-draw markers whenever reports change
   useEffect(() => {
     let cancelled = false;
     async function syncMarkers() {
-      if (!markersLayerRef.current) return;
+      if (!markersLayerRef.current || !mapRef.current) return;
       const leaflet = (await import("leaflet")).default;
-      if (cancelled || !markersLayerRef.current) return;
-      drawMarkers(
+      if (cancelled || !markersLayerRef.current || !mapRef.current) return;
+      drawReportMarkers(
         leaflet,
+        mapRef.current,
         markersLayerRef.current,
         reports,
-        setSelectedReport,
-        onSelectRef
+        setSelectedReport
       );
     }
     syncMarkers();
@@ -111,18 +102,25 @@ export default function FloodMap({ reports, onSelectLocation }: FloodMapProps) {
     };
   }, [reports]);
 
+  useEffect(() => {
+    if (!focusLocation || !mapRef.current) return;
+    mapRef.current.setView([focusLocation.lat, focusLocation.lng], 15, {
+      animate: true,
+    });
+  }, [focusLocation]);
+
   return (
     <div className="space-y-2.5">
       <div className="relative rounded-lg border border-[#dde3de] overflow-hidden bg-[#eef2ef]">
         <div
           ref={containerRef}
           className="w-full h-[380px] sm:h-[420px]"
-          aria-label="Peta interaktif wilayah banjir Cileungsi, Cikeas, P2C, dan Bekasi"
+          aria-label="Peta interaktif lokasi laporan banjir"
         />
 
         {reports.length === 0 && (
           <div className="pointer-events-none absolute top-3 left-14 z-[400] rounded-md bg-white/95 border border-[#dde3de] px-2.5 py-1.5 text-xs text-[#52605b] shadow-sm">
-            Belum ada laporan banjir aktif. Ketuk peta untuk melapor.
+            Belum ada pin banjir. Ketuk peta atau tombol <strong>+ Lapor Banjir</strong>.
           </div>
         )}
       </div>
@@ -163,9 +161,6 @@ export default function FloodMap({ reports, onSelectLocation }: FloodMapProps) {
 
       <div className="flex flex-wrap items-center gap-3 text-xs text-[#556560]">
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-sm bg-[#0d6e6e] inline-block" /> Pos KP2C
-        </span>
-        <span className="inline-flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-[#eab308] inline-block" /> Semata kaki
         </span>
         <span className="inline-flex items-center gap-1.5">
@@ -182,66 +177,26 @@ export default function FloodMap({ reports, onSelectLocation }: FloodMapProps) {
   );
 }
 
-function drawMarkers(
+function drawReportMarkers(
   leaflet: typeof L,
+  map: L.Map,
   layer: L.LayerGroup,
   reports: FloodAreaReport[],
-  onSelectReport: (r: FloodAreaReport) => void,
-  onSelectLocationRef: React.MutableRefObject<
-    ((area: { areaName: string; lat: number; lng: number }) => void) | undefined
-  >
+  onSelectReport: (r: FloodAreaReport) => void
 ) {
   layer.clearLayers();
 
-  // 1. KP2C Monitoring Stations (square teal/dark badges)
-  (["cileungsi", "cikeas", "p2c", "bekasi"] as StationId[]).forEach((id) => {
-    const coord = STATION_COORDS[id];
-    const meta = STATION_META[id];
-    const isP2c = id === "p2c";
-    const icon = leaflet.divIcon({
-      className: "kp2c-station-icon",
-      html: `<div style="display:flex;align-items:center;gap:4px;white-space:nowrap;">
-        <span style="width:${isP2c ? 14 : 11}px;height:${isP2c ? 14 : 11}px;border-radius:3px;background:${isP2c ? "#0f1f1c" : "#0d6e6e"};border:2px solid #ffffff;box-shadow:0 1px 4px rgba(0,0,0,0.3);display:inline-block;"></span>
-        <span style="background:rgba(255,255,255,0.92);color:#0f1f1c;font-size:11px;font-weight:700;padding:1px 5px;border-radius:4px;border:1px solid #cbd5cf;box-shadow:0 1px 2px rgba(0,0,0,0.12);">${meta.shortName}</span>
-      </div>`,
-      iconSize: [120, 20],
-      iconAnchor: [7, 10],
-    });
-    leaflet
-      .marker([coord.lat, coord.lng], { icon })
-      .bindTooltip(`${meta.name} (Normal ${meta.normalLimitCm} cm)`, { direction: "top" })
-      .addTo(layer);
-  });
+  if (reports.length === 0) return;
 
-  // 2. Preset residential area dots (subtle clickable hints)
-  FLOOD_PRESET_AREAS.forEach((area) => {
-    const dot = leaflet.circleMarker([area.lat, area.lng], {
-      radius: 5,
-      color: "#64746f",
-      weight: 1.5,
-      fillColor: "#ffffff",
-      fillOpacity: 0.9,
-    });
-    dot.bindTooltip(area.name, { direction: "top" });
-    dot.on("click", (e) => {
-      leaflet.DomEvent.stopPropagation(e);
-      onSelectLocationRef.current?.({
-        areaName: area.name,
-        lat: area.lat,
-        lng: area.lng,
-      });
-    });
-    dot.addTo(layer);
-  });
-
-  // 3. Active Flood Report Pins (pulsing halo + colored core)
+  const bounds: Array<[number, number]> = [];
   reports.forEach((report) => {
+    bounds.push([report.lat, report.lng]);
     const meta = FLOOD_DEPTH_META[report.depth];
     leaflet
       .circle([report.lat, report.lng], {
-        radius: 380,
+        radius: 300,
         color: meta.color,
-        weight: 1,
+        weight: 1.25,
         fillColor: meta.color,
         fillOpacity: 0.22,
       })
@@ -261,4 +216,10 @@ function drawMarkers(
     });
     pin.addTo(layer);
   });
+
+  if (bounds.length === 1) {
+    map.setView(bounds[0], 14, { animate: true });
+  } else {
+    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
+  }
 }
