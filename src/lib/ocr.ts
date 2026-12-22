@@ -57,6 +57,17 @@ Kembalikan JSON dengan format PERSIS berikut:
 }
 Ambil pembacaan TMA terbaru untuk setiap pos (cileungsi normal 100, cikeas normal 200, p2c normal 350, bekasi normal 250). Jangan tambahkan teks di luar JSON.`;
 
+const OCR_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.5-flash",
+  "gemini-flash-latest",
+];
+
+function isTransientError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /503|UNAVAILABLE|429|RESOURCE_EXHAUSTED|high demand|overloaded/i.test(msg);
+}
+
 export async function extractReportFromImage(
   imageBase64: string,
   mimeType: string,
@@ -68,26 +79,41 @@ export async function extractReportFromImage(
   }
 
   const ai = new GoogleGenAI({ apiKey });
-  const response = await ai.models.generateContent({
-    model: "gemini-3.5-flash-lite",
-    contents: [
-      {
-        inlineData: {
-          mimeType,
-          data: imageBase64,
-        },
-      },
-      { text: OCR_PROMPT },
-    ],
-    config: {
-      responseMimeType: "application/json",
-    },
-  });
+  let lastError: unknown = null;
 
-  const text = response.text;
-  if (!text) {
-    throw new Error("Gemini Flash mengembalikan respons kosong");
+  for (const model of OCR_MODELS) {
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents: [
+          {
+            inlineData: {
+              mimeType,
+              data: imageBase64,
+            },
+          },
+          { text: OCR_PROMPT },
+        ],
+        config: {
+          responseMimeType: "application/json",
+        },
+      });
+
+      const text = response.text;
+      if (!text) {
+        throw new Error(`Model ${model} mengembalikan respons kosong`);
+      }
+      const rawJson: unknown = JSON.parse(text);
+      return parseOcrPayload(rawJson, meta);
+    } catch (err: unknown) {
+      lastError = err;
+      if (!isTransientError(err)) {
+        throw err;
+      }
+      // Transient 503/429: fall back to the next model in OCR_MODELS
+    }
   }
-  const rawJson: unknown = JSON.parse(text);
-  return parseOcrPayload(rawJson, meta);
+
+  const detail = lastError instanceof Error ? lastError.message : "Server AI sedang sibuk";
+  throw new Error(`Gemini OCR sedang sibuk (503). Coba upload ulang sebentar lagi. Detail: ${detail}`);
 }
