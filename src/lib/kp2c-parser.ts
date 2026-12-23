@@ -262,7 +262,7 @@ export function parseKp2cWhatsAppReport(rawText: string): ParsedKp2cReport {
         continue;
       }
 
-      const tmaMatch = rest.match(/^(>)?\s*(\d{2,4})\s*(\+{1,2})?\s*(?:cm)?\s*(.*)$/i);
+      const tmaMatch = rest.match(/^([<>≤≥])?\s*(\d{2,4})\s*(\+{1,2})?\s*(?:cm)?\s*(.*)$/i);
       if (!tmaMatch) {
         unparsedLines.push({
           lineNumber,
@@ -274,7 +274,7 @@ export function parseKp2cWhatsAppReport(rawText: string): ParsedKp2cReport {
 
       const observedTime = `${String(hour).padStart(2, "0")}.${String(minute).padStart(2, "0")}`;
       const tmaCm = Number(tmaMatch[2]);
-      const isPlus = Boolean(tmaMatch[1] || tmaMatch[3]);
+      const isPlus = Boolean(tmaMatch[1] === ">" || tmaMatch[3]);
       let weatherRaw = (tmaMatch[4] ?? "").trim();
       const warnings: string[] = [];
 

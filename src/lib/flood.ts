@@ -112,18 +112,58 @@ export function projectP2CPeak(cileungsiCm: number, cikeasCm: number): number {
   return Math.min(720, Math.max(120, Math.round(base * 0.55 + surge + 90)));
 }
 
+export interface AnnotatedReading {
+  reading: Kp2cReport["readings"][number];
+  timeKey: string;
+  dayOffset: number;
+  effectiveMinutes: number;
+}
+
+/**
+ * Detects midnight rollover within each station's reading sequence
+ * (e.g. 22.30 -> 23.30 -> 00.30 gets dayOffset=1, effectiveMinutes=1470).
+ */
+export function annotateReadingRollover(
+  readings: Kp2cReport["readings"]
+): AnnotatedReading[] {
+  const prevByStation = new Map<StationId, number>();
+  const offsetByStation = new Map<StationId, number>();
+  const out: AnnotatedReading[] = [];
+
+  for (const r of readings) {
+    const timeKey = normalizeTimeKey(r.observedTime);
+    if (!timeKey) continue;
+    const min = parseTimeMinutes(timeKey);
+    const prevMin = prevByStation.get(r.stationId);
+    let dayOffset = offsetByStation.get(r.stationId) ?? 0;
+
+    if (prevMin !== undefined && min < prevMin - 360) {
+      dayOffset += 1;
+      offsetByStation.set(r.stationId, dayOffset);
+    }
+    prevByStation.set(r.stationId, min);
+
+    out.push({
+      reading: { ...r, observedTime: timeKey },
+      timeKey,
+      dayOffset,
+      effectiveMinutes: dayOffset * 1440 + min,
+    });
+  }
+
+  return out;
+}
+
 export function sortStationReadingsChronological(
   readings: Kp2cReport["readings"]
 ): Kp2cReport["readings"] {
-  const byTime = new Map<string, Kp2cReport["readings"][number]>();
-  for (const r of readings) {
-    const key = normalizeTimeKey(r.observedTime);
-    if (!key) continue;
-    byTime.set(key, { ...r, observedTime: key });
+  const byKey = new Map<string, AnnotatedReading>();
+  for (const item of annotateReadingRollover(readings)) {
+    byKey.set(`${item.dayOffset}:${item.timeKey}`, item);
   }
-  return [...byTime.values()].sort(
-    (a, b) => parseTimeMinutes(a.observedTime) - parseTimeMinutes(b.observedTime)
-  );
+  return [...byKey.values()]
+    .sort((a, b) => a.effectiveMinutes - b.effectiveMinutes)
+    .map((item) => item.reading);
 }
 
 export function getLatestStationReading(
@@ -245,16 +285,20 @@ export function formatReportHeaderTime(report: Kp2cReport): string {
     "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
   ];
   const readings = getEffectiveReadings(report);
-  const times = readings
-    .map((r) => normalizeTimeKey(r.observedTime))
-    .filter(Boolean)
-    .sort((a, b) => parseTimeMinutes(a) - parseTimeMinutes(b));
-  const latestTime = times[times.length - 1] ?? "";
+  const annotated = annotateReadingRollover(readings).sort(
+    (a, b) => a.effectiveMinutes - b.effectiveMinutes
+  );
+  const latestItem = annotated[annotated.length - 1] ?? null;
+  const latestTime = latestItem?.timeKey ?? "";
+  const dayOffset = latestItem?.dayOffset ?? 0;
 
   if (dateMatch) {
-    const day = Number(dateMatch[1]);
-    const monthIdx = Number(dateMatch[2]) - 1;
-    const year = Number(dateMatch[3]);
+    const baseKey = `${dateMatch[3]}-${String(Number(dateMatch[2])).padStart(2, "0")}-${String(Number(dateMatch[1])).padStart(2, "0")}`;
+    const shiftedKey = dayOffset > 0 ? addDaysToDateKey(baseKey, dayOffset) : baseKey;
+    const [yStr, mStr, dStr] = shiftedKey.split("-");
+    const year = Number(yStr);
+    const monthIdx = Number(mStr) - 1;
+    const day = Number(dStr);
     const d = new Date(year, monthIdx, day);
     const dayNames = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
     const dayLabel = dayNames[d.getDay()] ?? "";
@@ -515,7 +559,7 @@ export function parseReadingsFromRawText(rawText: string) {
 
     if (!currentStation) continue;
     const match = line.match(
-      /^jam\s+(\d{1,2})[.:,\s]+(\d{2})\s+tma\s+(\d+)(\+*)\s*(?:\(([^)]*)\)?)?/i
+      /^jam\s+(\d{1,2})[.:,\s]+(\d{2})\s+tma\s+(?:[<>≤≥]\s*)?(\d+)(\+*)\s*(?:\(([^)]*)\)?)?/i
     );
     if (!match) continue;
 
@@ -704,118 +748,94 @@ export function formatDateKeyLabel(dateKey: string): string {
  * Returned newest day first.
  */
 export function buildDailyChartGroups(history: Kp2cReport[]): DailyChartGroup[] {
-  const byDay = new Map<string, Kp2cReport[]>();
+  type TimeBucket = {
+    cileungsi: number | null;
+    cikeas: number | null;
+    p2c: number | null;
+    bekasi: number | null;
+    levels: Partial<Record<StationId, AlertLevel>>;
+    weather: Partial<Record<StationId, string>>;
+  };
 
-  for (const report of history) {
-    const key = getReportDateKey(report);
-    const list = byDay.get(key) ?? [];
-    list.push(report);
-    byDay.set(key, list);
-  }
+  const dayMap = new Map<
+    string,
+    {
+      byTime: Map<string, TimeBucket>;
+      maxLevel: AlertLevel;
+    }
+  >();
 
-  const sortedDayKeys = [...byDay.keys()].sort((a, b) => b.localeCompare(a));
+  const ensureDay = (dateKey: string) => {
+    let day = dayMap.get(dateKey);
+    if (!day) {
+      day = { byTime: new Map(), maxLevel: "NORMAL" };
+      dayMap.set(dateKey, day);
+    }
+    return day;
+  };
 
-  return sortedDayKeys.map((dateKey) => {
-    const reports = [...(byDay.get(dateKey) ?? [])].sort(
-      (a, b) => Date.parse(a.postedAt) - Date.parse(b.postedAt)
+  const sortedHistory = [...history].sort(
+    (a, b) => Date.parse(a.postedAt) - Date.parse(b.postedAt)
+  );
+
+  for (const report of sortedHistory) {
+    const baseDateKey = getReportDateKey(report);
+    const hasIsoDate = /^\d{4}-\d{2}-\d{2}$/.test(baseDateKey);
+    const baseDay = ensureDay(baseDateKey);
+
+    if (report.summaryLevel && ALERT_RANK[report.summaryLevel] > ALERT_RANK[baseDay.maxLevel]) {
+      baseDay.maxLevel = report.summaryLevel;
+    }
+
+    const explicitLevels = report.rawText
+      ? parseExplicitStationLevels(report.rawText)
+      : {};
+    for (const lvl of Object.values(explicitLevels)) {
+      if (lvl && ALERT_RANK[lvl] > ALERT_RANK[baseDay.maxLevel]) {
+        baseDay.maxLevel = lvl;
+      }
+    }
+
+    let sourceReadings = report.readings;
+    const uniqueFromReadings = new Set(
+      sourceReadings.map((r) => normalizeTimeKey(r.observedTime)).filter(Boolean)
     );
-
-    const byTime = new Map<
-      string,
-      {
-        cileungsi: number | null;
-        cikeas: number | null;
-        p2c: number | null;
-        bekasi: number | null;
-        levels: Partial<Record<StationId, AlertLevel>>;
-        weather: Partial<Record<StationId, string>>;
-      }
-    >();
-    let maxLevel: AlertLevel = "NORMAL";
-
-    for (const report of reports) {
-      if (report.summaryLevel && ALERT_RANK[report.summaryLevel] > ALERT_RANK[maxLevel]) {
-        maxLevel = report.summaryLevel;
-      }
-
-      const explicitLevels = report.rawText
-        ? parseExplicitStationLevels(report.rawText)
-        : {};
-      for (const lvl of Object.values(explicitLevels)) {
-        if (lvl && ALERT_RANK[lvl] > ALERT_RANK[maxLevel]) {
-          maxLevel = lvl;
-        }
-      }
-
-      let sourceReadings = report.readings;
-      const uniqueFromReadings = new Set(
-        sourceReadings.map((r) => normalizeTimeKey(r.observedTime)).filter(Boolean)
-      );
-      if (uniqueFromReadings.size < 2 && report.rawText) {
-        const fromRaw = parseReadingsFromRawText(report.rawText);
-        if (fromRaw.length > 0) {
-          const uniqueFromRaw = new Set(
-            fromRaw.map((r) => normalizeTimeKey(r.observedTime)).filter(Boolean)
-          );
-          if (uniqueFromRaw.size >= uniqueFromReadings.size) {
-            sourceReadings = fromRaw;
-          }
-        }
-      }
-
-      const reportTimes: string[] = [];
-      for (const r of sourceReadings) {
-        if (
-          r.stationId !== "cileungsi" &&
-          r.stationId !== "cikeas" &&
-          r.stationId !== "p2c" &&
-          r.stationId !== "bekasi"
-        ) {
-          continue;
-        }
-        const timeKey = normalizeTimeKey(r.observedTime);
-        if (!timeKey) continue;
-        reportTimes.push(timeKey);
-        const entry = byTime.get(timeKey) ?? {
-          cileungsi: null,
-          cikeas: null,
-          p2c: null,
-          bekasi: null,
-          levels: {},
-          weather: {},
-        };
-        if (typeof r.tmaCm === "number" && Number.isFinite(r.tmaCm)) {
-          entry[r.stationId] = r.tmaCm;
-        }
-        if (r.weather && r.weather.trim()) {
-          entry.weather[r.stationId] = r.weather.trim();
-        }
-        byTime.set(timeKey, entry);
-      }
-
-      // Attach explicit "Level Siaga" from this report ONLY to its latest hour
-      if (reportTimes.length > 0 && Object.keys(explicitLevels).length > 0) {
-        const reportLatestTime = [...new Set(reportTimes)].sort(
-          (a, b) => parseTimeMinutes(a) - parseTimeMinutes(b)
-        ).pop();
-        if (reportLatestTime) {
-          const latestEntry = byTime.get(reportLatestTime);
-          if (latestEntry) {
-            if (explicitLevels.cileungsi) latestEntry.levels.cileungsi = explicitLevels.cileungsi;
-            if (explicitLevels.cikeas) latestEntry.levels.cikeas = explicitLevels.cikeas;
-            if (explicitLevels.p2c) latestEntry.levels.p2c = explicitLevels.p2c;
-            if (explicitLevels.bekasi) latestEntry.levels.bekasi = explicitLevels.bekasi;
-          }
+    if (uniqueFromReadings.size < 2 && report.rawText) {
+      const fromRaw = parseReadingsFromRawText(report.rawText);
+      if (fromRaw.length > 0) {
+        const uniqueFromRaw = new Set(
+          fromRaw.map((r) => normalizeTimeKey(r.observedTime)).filter(Boolean)
+        );
+        if (uniqueFromRaw.size >= uniqueFromReadings.size) {
+          sourceReadings = fromRaw;
         }
       }
     }
 
-    const sortedTimes = [...byTime.keys()].sort(
-      (a, b) => parseTimeMinutes(a) - parseTimeMinutes(b)
-    );
+    const annotated = annotateReadingRollover(sourceReadings);
+    let latestItem: AnnotatedReading | null = null;
 
-    const points: DailyChartPoint[] = sortedTimes.map((timeKey) => {
-      const entry = byTime.get(timeKey) ?? {
+    for (const item of annotated) {
+      const r = item.reading;
+      if (
+        r.stationId !== "cileungsi" &&
+        r.stationId !== "cikeas" &&
+        r.stationId !== "p2c" &&
+        r.stationId !== "bekasi"
+      ) {
+        continue;
+      }
+      if (!latestItem || item.effectiveMinutes > latestItem.effectiveMinutes) {
+        latestItem = item;
+      }
+
+      const targetDateKey =
+        hasIsoDate && item.dayOffset > 0
+          ? addDaysToDateKey(baseDateKey, item.dayOffset)
+          : baseDateKey;
+      const day = ensureDay(targetDateKey);
+
+      const entry: TimeBucket = day.byTime.get(item.timeKey) ?? {
         cileungsi: null,
         cikeas: null,
         p2c: null,
@@ -823,6 +843,48 @@ export function buildDailyChartGroups(history: Kp2cReport[]): DailyChartGroup[] 
         levels: {},
         weather: {},
       };
+      if (typeof r.tmaCm === "number" && Number.isFinite(r.tmaCm)) {
+        entry[r.stationId] = r.tmaCm;
+      }
+      if (r.weather && r.weather.trim()) {
+        entry.weather[r.stationId] = r.weather.trim();
+      }
+      day.byTime.set(item.timeKey, entry);
+    }
+
+    // Attach explicit "Level Siaga" ONLY to the chronologically latest hour (accounting for midnight rollover)
+    if (latestItem && Object.keys(explicitLevels).length > 0) {
+      const targetDateKey =
+        hasIsoDate && latestItem.dayOffset > 0
+          ? addDaysToDateKey(baseDateKey, latestItem.dayOffset)
+          : baseDateKey;
+      const targetDay = ensureDay(targetDateKey);
+      for (const lvl of Object.values(explicitLevels)) {
+        if (lvl && ALERT_RANK[lvl] > ALERT_RANK[targetDay.maxLevel]) {
+          targetDay.maxLevel = lvl;
+        }
+      }
+      const latestEntry = targetDay.byTime.get(latestItem.timeKey);
+      if (latestEntry) {
+        if (explicitLevels.cileungsi) latestEntry.levels.cileungsi = explicitLevels.cileungsi;
+        if (explicitLevels.cikeas) latestEntry.levels.cikeas = explicitLevels.cikeas;
+        if (explicitLevels.p2c) latestEntry.levels.p2c = explicitLevels.p2c;
+        if (explicitLevels.bekasi) latestEntry.levels.bekasi = explicitLevels.bekasi;
+      }
+    }
+  }
+
+  const sortedDayKeys = [...dayMap.keys()].sort((a, b) => b.localeCompare(a));
+
+  return sortedDayKeys.map((dateKey) => {
+    const day = dayMap.get(dateKey)!;
+    const sortedTimes = [...day.byTime.keys()].sort(
+      (a, b) => parseTimeMinutes(a) - parseTimeMinutes(b)
+    );
+
+    let maxLevel = day.maxLevel;
+    const points: DailyChartPoint[] = sortedTimes.map((timeKey) => {
+      const entry = day.byTime.get(timeKey)!;
       if (entry.p2c !== null) {
         const p2cLevel = classifyP2CLevel(entry.p2c);
         if (ALERT_RANK[p2cLevel] > ALERT_RANK[maxLevel]) maxLevel = p2cLevel;
