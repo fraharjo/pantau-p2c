@@ -435,88 +435,62 @@ export default function ImpactChart({
               </>
             )}
 
-            {/* Highlight dots ONLY on active/selected hour (and skip null values!) */}
-            {inspected && !inspected.isFuture && (
-              <g>
-                {inspected.cileungsi !== null && (
-                  <circle
-                    cx={xAt(inspectedIdx)}
-                    cy={yAt(inspected.cileungsi)}
-                    r={6.5}
-                    fill="#ffffff"
-                    stroke="#0d6e6e"
-                    strokeWidth={3}
-                  />
-                )}
-                {inspected.cikeas !== null && (
-                  <circle
-                    cx={xAt(inspectedIdx)}
-                    cy={yAt(inspected.cikeas)}
-                    r={6.5}
-                    fill="#ffffff"
-                    stroke="#3b5b92"
-                    strokeWidth={3}
-                  />
-                )}
-                {inspected.p2c !== null && (
-                  <circle
-                    cx={xAt(inspectedIdx)}
-                    cy={yAt(inspected.p2c)}
-                    r={6.5}
-                    fill="#ffffff"
-                    stroke="#c2410c"
-                    strokeWidth={3}
-                  />
-                )}
-              </g>
-            )}
+            {/* Dots on EVERY non-null actual hour (larger ring on selected hour) */}
+            {safePoints.map((p, i) => {
+              const active = i === inspectedIdx;
+              return (
+                <g key={`dot-${i}`}>
+                  {p.cileungsi !== null && (
+                    <circle
+                      cx={xAt(i)}
+                      cy={yAt(p.cileungsi)}
+                      r={active ? 6 : 3}
+                      fill="#ffffff"
+                      stroke="#0d6e6e"
+                      strokeWidth={active ? 2.8 : 1.8}
+                    />
+                  )}
+                  {p.cikeas !== null && (
+                    <circle
+                      cx={xAt(i)}
+                      cy={yAt(p.cikeas)}
+                      r={active ? 6 : 3}
+                      fill="#ffffff"
+                      stroke="#3b5b92"
+                      strokeWidth={active ? 2.8 : 1.8}
+                    />
+                  )}
+                  {p.p2c !== null && (
+                    <circle
+                      cx={xAt(i)}
+                      cy={yAt(p.p2c)}
+                      r={active ? 6 : 3.2}
+                      fill={active ? "#ffffff" : "#c2410c"}
+                      stroke="#c2410c"
+                      strokeWidth={active ? 2.8 : 0}
+                    />
+                  )}
+                </g>
+              );
+            })}
 
-            {inspected && inspected.isFuture && inspected.p2c !== null && (
-              <circle
-                cx={xAt(inspectedIdx)}
-                cy={yAt(inspected.p2c)}
-                r={6.5}
-                fill="#ffffff"
-                stroke={inspected.p2c > 550 ? "#b91c1c" : "#c2410c"}
-                strokeWidth={3}
-              />
-            )}
-
-            {/* Single-point visual dots when a day only has 1 timestamp */}
-            {safePoints.length === 1 && !inspected?.isFuture && (
-              <g>
-                {safePoints[0].cileungsi !== null && (
-                  <circle
-                    cx={xAt(0)}
-                    cy={yAt(safePoints[0].cileungsi)}
-                    r={6.5}
-                    fill="#ffffff"
-                    stroke="#0d6e6e"
-                    strokeWidth={3}
-                  />
-                )}
-                {safePoints[0].cikeas !== null && (
-                  <circle
-                    cx={xAt(0)}
-                    cy={yAt(safePoints[0].cikeas)}
-                    r={6.5}
-                    fill="#ffffff"
-                    stroke="#3b5b92"
-                    strokeWidth={3}
-                  />
-                )}
-                {safePoints[0].p2c !== null && (
-                  <circle
-                    cx={xAt(0)}
-                    cy={yAt(safePoints[0].p2c)}
-                    r={6.5}
-                    fill="#ffffff"
-                    stroke="#c2410c"
-                    strokeWidth={3}
-                  />
-                )}
-              </g>
-            )}
+            {/* Dots on EVERY projected hour */}
+            {futurePoints.map((fp, idx) => {
+              const slotIdx = nowIdx + idx + 1;
+              const active = slotIdx === inspectedIdx;
+              const strokeColor = fp.p2c > 550 ? "#b91c1c" : "#c2410c";
+              return (
+                <circle
+                  key={`fp-${idx}`}
+                  cx={xAt(slotIdx)}
+                  cy={yAt(fp.p2c)}
+                  r={active ? 6 : 3.4}
+                  fill={active ? "#ffffff" : strokeColor}
+                  stroke={active ? strokeColor : "#ffffff"}
+                  strokeWidth={active ? 2.8 : 1.4}
+                />
+              );
+            })}
           </svg>
         </div>
 

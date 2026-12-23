@@ -633,19 +633,6 @@ function getDatePartsId(dateKey: string): { weekday: string; dayNum: string } {
   return { weekday, dayNum };
 }
 
-function getTodayWibDateKey(): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Jakarta",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-  const y = parts.find((p) => p.type === "year")?.value ?? "2026";
-  const m = parts.find((p) => p.type === "month")?.value ?? "01";
-  const d = parts.find((p) => p.type === "day")?.value ?? "01";
-  return `${y}-${m}-${d}`;
-}
-
 export function getReportDateKey(report: Kp2cReport): string {
   // Prefer explicit DD/MM/YYYY date inside rawText if present (e.g. "Rabu, 23/12/2026")
   const match = report.rawText?.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\b/);
@@ -822,46 +809,85 @@ export function buildDailyChartGroups(history: Kp2cReport[]): DailyChartGroup[] 
   });
 }
 
+export function getTodayWibDateKey(): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const y = parts.find((p) => p.type === "year")?.value ?? "2026";
+  const m = parts.find((p) => p.type === "month")?.value ?? "01";
+  const d = parts.find((p) => p.type === "day")?.value ?? "01";
+  return `${y}-${m}-${d}`;
+}
+
+export function addDaysToDateKey(dateKey: string, deltaDays: number): string {
+  const match = dateKey.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return dateKey;
+  const dt = new Date(
+    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + deltaDays, 12, 0, 0)
+  );
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}-${String(
+    dt.getUTCDate()
+  ).padStart(2, "0")}`;
+}
+
+export function getDefaultStripStart(groups: DailyChartGroup[], count = 5): string {
+  const newestKey =
+    groups.find((g) => /^\d{4}-\d{2}-\d{2}$/.test(g.dateKey))?.dateKey ??
+    getTodayWibDateKey();
+  return addDaysToDateKey(newestKey, -(count - 1));
+}
+
+export function isDateInStrip(dateKey: string, stripStart: string, count = 5): boolean {
+  const endKey = addDaysToDateKey(stripStart, count - 1);
+  return dateKey >= stripStart && dateKey <= endKey;
+}
+
+export function shiftStripStart(
+  currentStart: string,
+  deltaDays: number,
+  maxEndKey: string,
+  count = 5
+): string {
+  const candidate = addDaysToDateKey(currentStart, deltaDays);
+  const maxStart = addDaysToDateKey(maxEndKey, -(count - 1));
+  return candidate > maxStart ? maxStart : candidate;
+}
+
+export function formatSelectedDateHeader(dateKey: string, latestTime?: string): string {
+  const match = dateKey.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return latestTime ? `pukul ${latestTime}` : "";
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0));
+  const dayLabel = new Intl.DateTimeFormat("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+    timeZone: "Asia/Jakarta",
+  }).format(date);
+  return latestTime ? `${dayLabel}, pukul ${latestTime}` : dayLabel;
+}
+
 /**
- * Builds a fixed N-day horizontal strip (oldest left -> newest right).
- * By default it ends on the newest available report date (or today in WIB / Asia/Jakarta).
- * If `anchorDateKey` falls outside that window (e.g. picked via "Kalender"),
- * the strip shifts so the selected date is always visible and highlighted.
+ * Builds a fixed N-day horizontal strip starting strictly at `stripStartDateKey`
+ * (oldest left -> newest right). Never derived from `selectedDate` so clicking
+ * dates inside the strip never shifts it.
  */
 export function buildDateStripSlots(
   groups: DailyChartGroup[],
   count = 5,
-  anchorDateKey?: string | null
+  stripStartDateKey?: string | null
 ): DateStripSlot[] {
   const byKey = new Map(groups.map((g) => [g.dateKey, g]));
-  const newestKey =
-    groups.find((g) => /^\d{4}-\d{2}-\d{2}$/.test(g.dateKey))?.dateKey ??
-    getTodayWibDateKey();
+  const startKey =
+    stripStartDateKey && /^\d{4}-\d{2}-\d{2}$/.test(stripStartDateKey)
+      ? stripStartDateKey
+      : getDefaultStripStart(groups, count);
 
-  let endKey = newestKey;
-
-  if (anchorDateKey && /^\d{4}-\d{2}-\d{2}$/.test(anchorDateKey)) {
-    const [ny, nm, nd] = newestKey.split("-").map(Number);
-    const [ay, am, ad] = anchorDateKey.split("-").map(Number);
-    const newestUtc = Date.UTC(ny, nm - 1, nd, 12, 0, 0);
-    const anchorUtc = Date.UTC(ay, am - 1, ad, 12, 0, 0);
-    const diffDays = Math.round((newestUtc - anchorUtc) / 86_400_000);
-
-    if (diffDays >= count) {
-      const targetEndUtc = Math.min(newestUtc, anchorUtc + Math.floor(count / 2) * 86_400_000);
-      const endDt = new Date(targetEndUtc);
-      endKey = `${endDt.getUTCFullYear()}-${String(endDt.getUTCMonth() + 1).padStart(2, "0")}-${String(endDt.getUTCDate()).padStart(2, "0")}`;
-    } else if (diffDays < 0) {
-      endKey = anchorDateKey;
-    }
-  }
-
-  const [y, m, d] = endKey.split("-").map(Number);
   const slots: DateStripSlot[] = [];
-
-  for (let offset = count - 1; offset >= 0; offset--) {
-    const dt = new Date(Date.UTC(y, m - 1, d - offset, 12, 0, 0));
-    const dateKey = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}-${String(dt.getUTCDate()).padStart(2, "0")}`;
+  for (let offset = 0; offset < count; offset++) {
+    const dateKey = addDaysToDateKey(startKey, offset);
     const group = byKey.get(dateKey);
     const { weekday, dayNum } = getDatePartsId(dateKey);
     slots.push({
