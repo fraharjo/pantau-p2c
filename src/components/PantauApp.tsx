@@ -11,6 +11,7 @@ import {
   buildDailyChartGroups,
   buildDateStripSlots,
   classifyP2CLevel,
+  formatDateKeyLabel,
   formatReportHeaderTime,
   formatTma,
   getArrivalWindowText,
@@ -312,21 +313,19 @@ export default function PantauApp() {
   }, [status?.history, status?.latestReport]);
 
   const dateStripSlots = useMemo(
-    () => buildDateStripSlots(dailyChartGroups, 6),
-    [dailyChartGroups]
+    () => buildDateStripSlots(dailyChartGroups, 6, selectedDateKey),
+    [dailyChartGroups, selectedDateKey]
   );
 
+  const effectiveDateKey = selectedDateKey ?? dailyChartGroups[0]?.dateKey ?? null;
+
   const activeDayGroup = useMemo(() => {
-    if (dailyChartGroups.length === 0) return null;
-    if (selectedDateKey) {
-      const found = dailyChartGroups.find((g) => g.dateKey === selectedDateKey);
-      if (found) return found;
-    }
-    return dailyChartGroups[0];
-  }, [dailyChartGroups, selectedDateKey]);
+    if (!effectiveDateKey) return null;
+    return dailyChartGroups.find((g) => g.dateKey === effectiveDateKey) ?? null;
+  }, [dailyChartGroups, effectiveDateKey]);
 
   const isViewingLatestDay =
-    !activeDayGroup || activeDayGroup.dateKey === dailyChartGroups[0]?.dateKey;
+    Boolean(activeDayGroup) && activeDayGroup?.dateKey === dailyChartGroups[0]?.dateKey;
 
   const chartPoints: ChartPoint[] = useMemo(() => {
     const base = activeDayGroup?.points ?? [];
@@ -963,7 +962,7 @@ export default function PantauApp() {
 
                   <div className="grid grid-cols-7 gap-2 overflow-x-auto pb-1">
                     {dateStripSlots.map((slot) => {
-                      const active = activeDayGroup?.dateKey === slot.dateKey;
+                      const active = effectiveDateKey === slot.dateKey;
                       const levelLabel = slot.level ? ALERT_LABEL[slot.level] : "-";
                       const levelTextColor = active
                         ? "text-white"
@@ -981,14 +980,13 @@ export default function PantauApp() {
                         <button
                           key={slot.dateKey}
                           type="button"
-                          disabled={!slot.hasData}
                           onClick={() => setSelectedDateKey(slot.dateKey)}
-                          className={`flex flex-col items-center justify-center rounded-xl border px-1.5 py-2.5 min-w-[54px] transition ${
+                          className={`flex flex-col items-center justify-center rounded-xl border px-1.5 py-2.5 min-w-[54px] transition cursor-pointer ${
                             active
-                              ? "bg-[#2F6B66] border-[#2F6B66] text-white shadow-sm cursor-pointer"
+                              ? "bg-[#2F6B66] border-[#2F6B66] text-white shadow-sm"
                               : slot.hasData
-                              ? "bg-white border-[#dde3de] text-[#16201d] hover:border-[#2F6B66] cursor-pointer"
-                              : "bg-white border-[#e6ebe7] text-[#6b7b76] cursor-default opacity-85"
+                              ? "bg-white border-[#dde3de] text-[#16201d] hover:border-[#2F6B66]"
+                              : "bg-white border-[#e6ebe7] text-[#6b7b76] hover:border-[#cbd5cf] opacity-85"
                           }`}
                         >
                           <span
@@ -1015,7 +1013,7 @@ export default function PantauApp() {
                         ref={datePickerRef}
                         type="date"
                         aria-label="Pilih tanggal lain"
-                        value={activeDayGroup?.dateKey ?? ""}
+                        value={effectiveDateKey ?? ""}
                         onChange={(e) => {
                           if (e.target.value) setSelectedDateKey(e.target.value);
                         }}
@@ -1058,14 +1056,34 @@ export default function PantauApp() {
                     </div>
                   </div>
 
-                  <ImpactChart
-                    points={chartPoints}
-                    projectedP2CPeakCm={
-                      isViewingLatestDay
-                        ? projectedPeak
-                        : chartPoints[chartPoints.length - 1]?.p2c ?? 0
-                    }
-                  />
+                  {!activeDayGroup && effectiveDateKey ? (
+                    <div className="rounded-xl border border-dashed border-[#cbd5cf] bg-[#f8faf8] px-4 py-8 text-center space-y-2.5">
+                      <p className="text-sm font-semibold text-[#16201d]">
+                        Belum ada data laporan KP2C pada {formatDateKeyLabel(effectiveDateKey)}
+                      </p>
+                      <p className="text-xs text-[#556560]">
+                        Pilih tanggal lain pada date strip atau kembali ke laporan terbaru.
+                      </p>
+                      {dailyChartGroups[0] && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedDateKey(null)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2F6B66] hover:bg-[#245652] text-white text-xs font-semibold cursor-pointer transition"
+                        >
+                          Kembali ke terbaru ({dailyChartGroups[0].label})
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <ImpactChart
+                      points={chartPoints}
+                      projectedP2CPeakCm={
+                        isViewingLatestDay
+                          ? projectedPeak
+                          : chartPoints[chartPoints.length - 1]?.p2c ?? 0
+                      }
+                    />
+                  )}
 
                   <div className="flex flex-wrap gap-4 text-xs text-[#556560] pt-2.5 border-t border-[#eef2ee]">
                     <span className="inline-flex items-center gap-1.5">
