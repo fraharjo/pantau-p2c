@@ -954,13 +954,13 @@ export default function PantauApp() {
         {/* TAB 2: GRAFIK */}
         {tab === "chart" && (
           <div className="space-y-4">
-            {/* Date Strip Card */}
-            <section className="bg-white rounded-2xl border border-[#E5EAE8] p-3.5 shadow-sm space-y-3">
+            {/* Selector Tanggal (sesuai desain HTML) */}
+            <section className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[#181D1B]">
+                <h2 className="text-[16px] font-bold text-[#181D1B]">
                   {activeMonthLabel || "Riwayat Harian"}
-                </span>
-                <div className="flex items-center gap-2">
+                </h2>
+                <div className="flex items-center gap-1.5">
                   {!isViewingLatestDay && (
                     <button
                       type="button"
@@ -969,11 +969,50 @@ export default function PantauApp() {
                         setStripStartDateKey(null);
                         setSimMode(false);
                       }}
-                      className="min-h-[44px] px-2.5 text-[11px] font-semibold text-[#1F655E] hover:underline"
+                      className="h-8 px-2.5 rounded-full bg-[#EEF6F4] border border-[#CDE3DE] text-[11px] font-semibold text-[#1F655E] hover:bg-[#E1EFEA] active:scale-95 transition whitespace-nowrap"
                     >
-                      Kembali ke terbaru
+                      Terbaru
                     </button>
                   )}
+                  <button
+                    type="button"
+                    aria-label="5 hari sebelumnya"
+                    onClick={() => handleShiftStrip(-5)}
+                    className="w-8 h-8 rounded-full bg-white border border-[#E5E9E7] flex items-center justify-center text-[#1F655E] hover:bg-[#EEF2F0] active:scale-95 transition"
+                  >
+                    <svg
+                      width="15"
+                      height="15"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="m15 18-6-6 6-6" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="5 hari berikutnya"
+                    disabled={!canShiftNext}
+                    onClick={() => handleShiftStrip(5)}
+                    className="w-8 h-8 rounded-full bg-white border border-[#E5E9E7] flex items-center justify-center text-[#1F655E] disabled:text-[#94A39E] hover:bg-[#EEF2F0] active:scale-95 transition disabled:pointer-events-none"
+                  >
+                    <svg
+                      width="15"
+                      height="15"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="m9 18 6-6-6-6" />
+                    </svg>
+                  </button>
                   <div className="relative">
                     <button
                       type="button"
@@ -990,9 +1029,9 @@ export default function PantauApp() {
                           el.click();
                         }
                       }}
-                      className="min-h-[44px] px-3 py-1.5 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-xs font-semibold text-[#181D1B] flex items-center gap-1.5 hover:border-[#1F655E]"
+                      className="h-8 px-3 rounded-full bg-white border border-[#E5E9E7] text-[12px] font-semibold text-[#1F655E] hover:bg-[#EEF2F0] active:scale-95 transition"
                     >
-                      <span>Kalender</span>
+                      Kalender
                     </button>
                     <input
                       ref={datePickerRef}
@@ -1009,61 +1048,60 @@ export default function PantauApp() {
               </div>
 
               {/* 5-day Date Strip */}
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  aria-label="5 hari sebelumnya"
-                  onClick={() => handleShiftStrip(-5)}
-                  className="min-w-[36px] min-h-[44px] flex items-center justify-center rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-sm font-bold text-[#181D1B] hover:border-[#1F655E] shrink-0"
-                >
-                  ‹
-                </button>
+              <div className="grid grid-cols-5 gap-2">
+                {dateStripSlots.map((slot) => {
+                  const isSelected = slot.dateKey === effectiveDateKey;
+                  const statusColorClass = isSelected
+                    ? slot.level === "SIAGA_1"
+                      ? "text-red-200"
+                      : slot.level === "SIAGA_2" || slot.level === "SIAGA_3"
+                        ? "text-amber-300"
+                        : slot.level === "NORMAL"
+                          ? "text-emerald-200"
+                          : "text-white/75"
+                    : slot.level === "SIAGA_1"
+                      ? "text-[#B91C1C]"
+                      : slot.level === "SIAGA_2"
+                        ? "text-[#E66E00]"
+                        : slot.level === "SIAGA_3"
+                          ? "text-[#CA8A04]"
+                          : slot.level === "NORMAL"
+                            ? "text-[#15803D]"
+                            : "text-[#94A39E]";
 
-                <div className="flex-1 grid grid-cols-5 gap-1 min-w-0">
-                  {dateStripSlots.map((slot) => {
-                    const isSelected = slot.dateKey === effectiveDateKey;
-                    return (
-                      <button
-                        key={slot.dateKey}
-                        type="button"
-                        onClick={() => handleSelectDateFromStrip(slot.dateKey)}
-                        className={`min-h-[56px] rounded-xl border px-1 py-1.5 flex flex-col items-center justify-center transition-colors min-w-0 ${
-                          isSelected
-                            ? "bg-[#1F655E] text-white border-[#1F655E]"
-                            : "bg-[#F4F6F5] text-[#181D1B] border-[#E5EAE8] hover:border-[#1F655E]"
+                  return (
+                    <button
+                      key={slot.dateKey}
+                      type="button"
+                      onClick={() => handleSelectDateFromStrip(slot.dateKey)}
+                      className={`rounded-2xl border py-2.5 px-1 flex flex-col items-center justify-center transition active:scale-95 min-w-0 ${
+                        isSelected
+                          ? "bg-[#1F655E] border-[#1F655E] shadow-sm"
+                          : "bg-white border-[#E5E9E7] hover:border-[#1F655E]"
+                      }`}
+                    >
+                      <span
+                        className={`text-[11px] font-medium leading-none ${
+                          isSelected ? "text-white/80" : "text-[#5F6B66]"
                         }`}
                       >
-                        <span
-                          className={`text-[10px] font-medium leading-none ${
-                            isSelected ? "text-white/85" : "text-[#6B7772]"
-                          }`}
-                        >
-                          {slot.weekday}
-                        </span>
-                        <span className="text-sm font-bold tabular-nums leading-tight mt-0.5">
-                          {slot.dayNum}
-                        </span>
-                        <span
-                          className={`text-[9px] font-semibold truncate max-w-full leading-none mt-0.5 ${
-                            isSelected ? "text-white/90" : "text-[#6B7772]"
-                          }`}
-                        >
-                          {slot.level ? ALERT_LABEL[slot.level] : "–"}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <button
-                  type="button"
-                  aria-label="5 hari berikutnya"
-                  disabled={!canShiftNext}
-                  onClick={() => handleShiftStrip(5)}
-                  className="min-w-[36px] min-h-[44px] flex items-center justify-center rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-sm font-bold text-[#181D1B] hover:border-[#1F655E] disabled:opacity-40 disabled:pointer-events-none shrink-0"
-                >
-                  ›
-                </button>
+                        {slot.weekday}
+                      </span>
+                      <span
+                        className={`text-[17px] tabular-nums leading-snug mt-0.5 ${
+                          isSelected ? "font-extrabold text-white" : "font-bold text-[#181D1B]"
+                        }`}
+                      >
+                        {slot.dayNum}
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold truncate max-w-full leading-none mt-0.5 ${statusColorClass}`}
+                      >
+                        {slot.level ? ALERT_LABEL[slot.level] : "–"}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </section>
 
@@ -1485,7 +1523,7 @@ export default function PantauApp() {
       {/* Bottom-Sheet Modal: Simulasi TMA P2C */}
       {simOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/45 flex items-end justify-center"
+          className="fixed inset-0 z-[1100] bg-black/45 flex items-end justify-center"
           onClick={() => setSimOpen(false)}
         >
           <div
@@ -1586,7 +1624,7 @@ export default function PantauApp() {
       {/* Modal: Lapor Lokasi Terkena Banjir */}
       {reportOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-[1100] bg-black/45 flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setReportOpen(false)}
         >
           <div
