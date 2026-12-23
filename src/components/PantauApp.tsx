@@ -21,6 +21,7 @@ import {
   getDefaultStripStart,
   getEffectiveReadings,
   getHighestStationStatus,
+  getLatestStationReading,
   getLatestStationTma,
   getPrimaryStation,
   getStationBarSeverity,
@@ -308,10 +309,8 @@ export default function PantauApp() {
     [status?.lastCheckedAt, status?.latestLogStatus, primary.level]
   );
 
-  const latestReadingByStation = (id: StationId) => {
-    const matches = effectiveReadings.filter((r) => r.stationId === id);
-    return matches.length > 0 ? matches[matches.length - 1] : null;
-  };
+  const latestReadingByStation = (id: StationId) =>
+    latest ? getLatestStationReading(latest, id) : null;
 
   const actualCil = latest ? (getLatestStationTma(latest, "cileungsi") ?? 50) : 50;
   const actualCik = latest ? (getLatestStationTma(latest, "cikeas") ?? 140) : 140;

@@ -112,10 +112,33 @@ export function projectP2CPeak(cileungsiCm: number, cikeasCm: number): number {
   return Math.min(720, Math.max(120, Math.round(base * 0.55 + surge + 90)));
 }
 
-export function getLatestStationTma(report: Kp2cReport, stationId: StationId): number | null {
-  const matches = report.readings.filter((r) => r.stationId === stationId);
+export function sortStationReadingsChronological(
+  readings: Kp2cReport["readings"]
+): Kp2cReport["readings"] {
+  const byTime = new Map<string, Kp2cReport["readings"][number]>();
+  for (const r of readings) {
+    const key = normalizeTimeKey(r.observedTime);
+    if (!key) continue;
+    byTime.set(key, { ...r, observedTime: key });
+  }
+  return [...byTime.values()].sort(
+    (a, b) => parseTimeMinutes(a.observedTime) - parseTimeMinutes(b.observedTime)
+  );
+}
+
+export function getLatestStationReading(
+  report: Kp2cReport,
+  stationId: StationId
+): Kp2cReport["readings"][number] | null {
+  const matches = sortStationReadingsChronological(
+    getEffectiveReadings(report).filter((r) => r.stationId === stationId)
+  );
   if (matches.length === 0) return null;
-  return matches[matches.length - 1].tmaCm;
+  return matches[matches.length - 1];
+}
+
+export function getLatestStationTma(report: Kp2cReport, stationId: StationId): number | null {
+  return getLatestStationReading(report, stationId)?.tmaCm ?? null;
 }
 
 export function evaluateAlertTrigger(
