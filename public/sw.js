@@ -1,7 +1,15 @@
+self.addEventListener("install", () => {
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
 self.addEventListener("push", (event) => {
   if (!event.data) return;
   let payload = {
-    title: "Pantau P2C — Peringatan Banjir",
+    title: "Siaga P2C — Peringatan Banjir",
     body: "Ada update status TMA terbaru dari KP2C.",
     url: "/",
   };
@@ -14,8 +22,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: "/icon.svg",
-      badge: "/icon.svg",
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
       data: { url: payload.url || "/" },
       vibrate: [200, 100, 200, 100, 300],
       requireInteraction: true,
