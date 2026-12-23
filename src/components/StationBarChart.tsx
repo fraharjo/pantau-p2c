@@ -124,22 +124,22 @@ export default function StationBarChart({
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-2 border-t border-[#eef2ef] text-[10px] text-[#55645E]">
             <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-sm bg-[#2F6B66]" /> Normal
+              <span className="w-2 h-2 rounded-sm bg-[#1B7F4B]" /> Normal
             </span>
             {stationId !== "p2c" && (
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-sm bg-[#3B5B92]" /> Siaga 4
+                <span className="w-2 h-2 rounded-sm bg-[#1D6FB8]" /> Siaga 4
               </span>
             )}
             <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-sm bg-[#B7791F]" />{" "}
+              <span className="w-2 h-2 rounded-sm bg-[#F2C200]" />{" "}
               {stationId === "p2c" ? "Siaga 3" : "Siaga 3 / Di atas normal"}
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-sm bg-[#C25614]" /> Siaga 2
+              <span className="w-2 h-2 rounded-sm bg-[#E8710A]" /> Siaga 2
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-sm bg-[#A92E27]" /> Siaga 1
+              <span className="w-2 h-2 rounded-sm bg-[#B3201B]" /> Siaga 1
             </span>
           </div>
         </>

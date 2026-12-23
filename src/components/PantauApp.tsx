@@ -45,33 +45,33 @@ type TabId = "home" | "chart" | "map" | "raw" | "notify";
 function prdBannerStyle(level: AlertLevel) {
   if (level === "SIAGA_1") {
     return {
-      bg: "bg-[#A92E27] text-white",
-      cardBorder: "border-[#A92E27]",
-      statusText: "text-[#A92E27]",
-      bar: "bg-[#A92E27]",
+      bg: "bg-[#B3201B] text-white",
+      cardBorder: "border-[#B3201B]",
+      statusText: "text-[#B3201B]",
+      bar: "bg-[#B3201B]",
     };
   }
   if (level === "SIAGA_2") {
     return {
-      bg: "bg-[#B25E00] text-white",
-      cardBorder: "border-[#B25E00]",
-      statusText: "text-[#B25E00]",
-      bar: "bg-[#B25E00]",
+      bg: "bg-[#E8710A] text-[#14201C]",
+      cardBorder: "border-[#E8710A]",
+      statusText: "text-[#C25B00]",
+      bar: "bg-[#E8710A]",
     };
   }
   if (level === "SIAGA_3") {
     return {
-      bg: "bg-[#F2C230] text-[#14201C]",
-      cardBorder: "border-[#F2C230]",
-      statusText: "text-[#8C6D00]",
-      bar: "bg-[#F2C230]",
+      bg: "bg-[#F2C200] text-[#14201C]",
+      cardBorder: "border-[#F2C200]",
+      statusText: "text-[#9A7B00]",
+      bar: "bg-[#F2C200]",
     };
   }
   return {
-    bg: "bg-[#2F6B66] text-white",
+    bg: "bg-[#1B7F4B] text-white",
     cardBorder: "border-[#DDE3E0]",
-    statusText: "text-[#2F6B66]",
-    bar: "bg-[#2F6B66]",
+    statusText: "text-[#1B7F4B]",
+    bar: "bg-[#1B7F4B]",
   };
 }
 
@@ -1084,13 +1084,13 @@ export default function PantauApp() {
                     const levelTextColor = active
                       ? "text-white"
                       : slot.level === "SIAGA_1"
-                      ? "text-[#b91c1c]"
+                      ? "text-[#B3201B]"
                       : slot.level === "SIAGA_2"
-                      ? "text-[#c2410c]"
+                      ? "text-[#C25B00]"
                       : slot.level === "SIAGA_3"
-                      ? "text-[#b45309]"
+                      ? "text-[#9A7B00]"
                       : slot.level === "NORMAL"
-                      ? "text-[#2F6B66]"
+                      ? "text-[#1B7F4B]"
                       : "text-[#64746f]";
 
                     return (
@@ -1212,21 +1212,21 @@ export default function PantauApp() {
                 )}
 
                 <section className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                  <div className="rounded-lg border border-[#dde3de] bg-white p-3">
-                    <div className="font-semibold text-[#166534]">Normal</div>
+                  <div className="rounded-lg border border-[#1B7F4B]/30 bg-white p-3">
+                    <div className="font-semibold text-[#1B7F4B]">Normal</div>
                     <div className="font-mono text-[#556560] mt-0.5">&le; 350 cm</div>
                   </div>
-                  <div className="rounded-lg border border-[#dde3de] bg-white p-3">
-                    <div className="font-semibold text-[#92400e]">Siaga 3</div>
+                  <div className="rounded-lg border border-[#F2C200]/70 bg-white p-3">
+                    <div className="font-semibold text-[#9A7B00]">Siaga 3</div>
                     <div className="font-mono text-[#556560] mt-0.5">351–450 cm</div>
                   </div>
-                  <div className="rounded-lg border border-[#dde3de] bg-white p-3">
-                    <div className="font-semibold text-[#b45309]">Siaga 2</div>
+                  <div className="rounded-lg border border-[#E8710A]/50 bg-white p-3">
+                    <div className="font-semibold text-[#C25B00]">Siaga 2</div>
                     <div className="font-mono text-[#556560] mt-0.5">451–550 cm</div>
                   </div>
-                  <div className="rounded-lg border border-[#fecaca] bg-[#fef2f2] p-3">
-                    <div className="font-semibold text-[#991b1b]">Siaga 1</div>
-                    <div className="font-mono text-[#991b1b] mt-0.5">&gt; 550 cm</div>
+                  <div className="rounded-lg border border-[#B3201B]/40 bg-[#fef2f2] p-3">
+                    <div className="font-semibold text-[#B3201B]">Siaga 1</div>
+                    <div className="font-mono text-[#B3201B] mt-0.5">&gt; 550 cm</div>
                   </div>
                 </section>
               </div>
