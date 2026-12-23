@@ -27,11 +27,11 @@ const P2C_RANGE_LABEL: Record<AlertLevel, string> = {
 };
 
 function levelTextColor(level: AlertLevel | null, isAboveNormal: boolean): string {
-  if (level === "SIAGA_1") return "text-[#b91c1c]";
-  if (level === "SIAGA_2") return "text-[#c2410c]";
-  if (level === "SIAGA_3") return "text-[#b45309]";
-  if (level === "NORMAL") return "text-[#2F6B66]";
-  return isAboveNormal ? "text-[#b45309]" : "text-[#556560]";
+  if (level === "SIAGA_1") return "text-[#B3201B]";
+  if (level === "SIAGA_2") return "text-[#C25B00]";
+  if (level === "SIAGA_3") return "text-[#9A7B00]";
+  if (level === "NORMAL") return "text-[#1B7F4B]";
+  return isAboveNormal ? "text-[#9A7B00]" : "text-[#556560]";
 }
 
 function getStationStatusInfo(
@@ -56,7 +56,7 @@ function getStationStatusInfo(
       detailSubtext: isAbove
         ? `Di atas batas normal · batas ${limit} cm`
         : `Di bawah batas normal · batas ${limit} cm`,
-      colorClass: isAbove ? "text-[#c2410c]" : "text-[#2F6B66]",
+      colorClass: isAbove ? "text-[#C25B00]" : "text-[#1B7F4B]",
     };
   }
 
@@ -418,7 +418,7 @@ export default function ImpactChart({
                 <path
                   d={projPath}
                   fill="none"
-                  stroke={projectedP2CPeakCm > 550 ? "#b91c1c" : "#c2410c"}
+                  stroke={projectedP2CPeakCm > 550 ? "#B3201B" : "#E8710A"}
                   strokeWidth="2.6"
                   strokeDasharray="5 4"
                   strokeLinecap="round"
@@ -478,7 +478,7 @@ export default function ImpactChart({
             {futurePoints.map((fp, idx) => {
               const slotIdx = nowIdx + idx + 1;
               const active = slotIdx === inspectedIdx;
-              const strokeColor = fp.p2c > 550 ? "#b91c1c" : "#c2410c";
+              const strokeColor = fp.p2c > 550 ? "#B3201B" : "#E8710A";
               return (
                 <circle
                   key={`fp-${idx}`}
