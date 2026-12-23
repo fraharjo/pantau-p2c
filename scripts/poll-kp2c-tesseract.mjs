@@ -5,6 +5,12 @@ import { join } from "node:path";
 
 const APP_URL = (process.env.APP_URL || "").replace(/\/+$/, "");
 const CRON_SECRET = process.env.CRON_SECRET || "";
+const JSON_API_URLS = [
+  "https://api.fxtwitter.com/2/profile/kp2c_info/media?count=15",
+  "https://api.fxtwitter.com/2/profile/kp2c_info/statuses?with_replies=1&count=15",
+  "https://api.fxtwitter.com/2/profile/kp2c_info/statuses?count=15",
+];
+
 const RSS_URLS = [
   process.env.TWEET_RSS_URL?.trim(),
   "https://fxtwitter.com/kp2c_info/feed.xml",
@@ -164,6 +170,119 @@ export function parseReadingsFromText(rawText) {
   return results;
 }
 
+function normalizeOrigImageUrl(url) {
+  if (/pbs\.twimg\.com\/media\//i.test(url) && !/[?&]name=/i.test(url)) {
+    return `${url}${url.includes("?") ? "&" : "?"}name=orig`;
+  }
+  return url;
+}
+
+export function parseFxTwitterV2Json(payload, expectedHandle = "kp2c_info") {
+  if (!payload || typeof payload !== "object") return [];
+  const rawList = Array.isArray(payload.results)
+    ? payload.results
+    : Array.isArray(payload.statuses)
+    ? payload.statuses
+    : Array.isArray(payload.tweets)
+    ? payload.tweets
+    : Array.isArray(payload.data)
+    ? payload.data
+    : [];
+
+  const results = [];
+  for (const post of rawList) {
+    if (!post || typeof post !== "object") continue;
+    if (post.type === "tombstone") continue;
+    if (post.reposted_by) continue;
+
+    const screenName = String(post.author?.screen_name ?? "").replace(/^@/, "");
+    if (expectedHandle && screenName && screenName.toLowerCase() !== expectedHandle.toLowerCase()) {
+      continue;
+    }
+
+    const tweetId = String(post.id ?? "").trim();
+    if (!/^\d+$/.test(tweetId)) continue;
+
+    const tweetUrl =
+      typeof post.url === "string" && post.url.trim()
+        ? post.url.trim()
+        : `https://x.com/${screenName || expectedHandle}/status/${tweetId}`;
+
+    const parsedTime = post.created_at ? Date.parse(post.created_at) : NaN;
+    const postedAt = Number.isNaN(parsedTime)
+      ? new Date().toISOString()
+      : new Date(parsedTime).toISOString();
+
+    const imageSet = new Set();
+    const photoSources = [
+      ...(Array.isArray(post.media?.photos) ? post.media.photos : []),
+      ...(Array.isArray(post.media?.all) ? post.media.all : []),
+      ...(Array.isArray(post.photos) ? post.photos : []),
+    ];
+    for (const m of photoSources) {
+      if (!m || typeof m !== "object") continue;
+      const type = String(m.type ?? "").toLowerCase();
+      if (type && type !== "photo" && type !== "image") continue;
+      const url = typeof m.url === "string" ? m.url.trim() : "";
+      if (url && !/\.mp4(\?|$)/i.test(url)) {
+        imageSet.add(normalizeOrigImageUrl(url));
+      }
+    }
+
+    results.push({
+      tweetId,
+      tweetUrl,
+      postedAt,
+      text: String(post.text ?? "").trim(),
+      imageUrls: [...imageSet],
+    });
+  }
+
+  return results;
+}
+
+async function fetchViaJsonApi() {
+  const errors = [];
+  for (const url of JSON_API_URLS) {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const res = await fetch(url, {
+          headers: {
+            "User-Agent": "pantau-p2c/1.0 (+https://github.com/fraharjo/pantau-p2c)",
+            Accept: "application/json",
+          },
+        });
+        if (!res.ok) {
+          if ((res.status === 404 || res.status >= 500) && attempt < 2) {
+            await new Promise((r) => setTimeout(r, 1200));
+            continue;
+          }
+          errors.push(`${url} -> HTTP ${res.status}`);
+          break;
+        }
+        const data = await res.json();
+        const code = typeof data?.code === "number" ? data.code : 200;
+        if (code !== 200) {
+          if ((code === 404 || code >= 500) && attempt < 2) {
+            await new Promise((r) => setTimeout(r, 1200));
+            continue;
+          }
+          errors.push(`${url} -> JSON code ${code}`);
+          break;
+        }
+        const parsed = parseFxTwitterV2Json(data, "kp2c_info");
+        if (parsed.length > 0) return parsed;
+        errors.push(`${url} -> 0 item valid`);
+        break;
+      } catch (err) {
+        errors.push(`${url} -> ${err instanceof Error ? err.message : String(err)}`);
+        break;
+      }
+    }
+  }
+  throw new Error(`FxTwitter JSON API v2 gagal: ${errors.join(" | ")}`);
+}
+
 async function fetchRssXml() {
   const errors = [];
   for (const url of RSS_URLS) {
@@ -234,13 +353,19 @@ async function main() {
 
   let items;
   try {
-    const xml = await fetchRssXml();
-    items = parseRssItems(xml);
-    console.log(`RSS langsung berhasil (${items.length} item).`);
-  } catch (err) {
-    console.log(`RSS langsung gagal (${err instanceof Error ? err.message : err}). Mencoba relay Vercel /api/ingest/feed...`);
-    items = await fetchTweetsViaRelay();
-    console.log(`Relay /api/ingest/feed berhasil (${items.length} item).`);
+    items = await fetchViaJsonApi();
+    console.log(`FxTwitter JSON API v2 berhasil (${items.length} item).`);
+  } catch (apiErr) {
+    console.log(`JSON API v2 gagal (${apiErr instanceof Error ? apiErr.message : apiErr}). Mencoba RSS langsung...`);
+    try {
+      const xml = await fetchRssXml();
+      items = parseRssItems(xml);
+      console.log(`RSS langsung berhasil (${items.length} item).`);
+    } catch (rssErr) {
+      console.log(`RSS langsung gagal (${rssErr instanceof Error ? rssErr.message : rssErr}). Mencoba relay Vercel /api/ingest/feed...`);
+      items = await fetchTweetsViaRelay();
+      console.log(`Relay /api/ingest/feed berhasil (${items.length} item).`);
+    }
   }
 
   // Filter hanya postingan resmi @kp2c_info (bukan retweet akun lain) yang punya gambar laporan TMA
