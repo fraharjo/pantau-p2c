@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 const APP_URL = (process.env.APP_URL || "").replace(/\/+$/, "");
 const CRON_SECRET = process.env.CRON_SECRET || "";
+const WEIR_API_KEY = (process.env.WEIR_API_KEY || "").trim();
 const JSON_API_URLS = [
   "https://api.fxtwitter.com/2/profile/kp2c_info/media?count=15",
   "https://api.fxtwitter.com/2/profile/kp2c_info/statuses?with_replies=1&count=15",
@@ -283,6 +284,101 @@ async function fetchViaJsonApi() {
   throw new Error(`FxTwitter JSON API v2 gagal: ${errors.join(" | ")}`);
 }
 
+export function parseWeirResponse(payload, expectedHandle = "kp2c_info") {
+  if (!payload || typeof payload !== "object") return [];
+  const rawList = Array.isArray(payload.data)
+    ? payload.data
+    : Array.isArray(payload.results)
+    ? payload.results
+    : Array.isArray(payload.posts)
+    ? payload.posts
+    : Array.isArray(payload.tweets)
+    ? payload.tweets
+    : [];
+
+  const results = [];
+  for (const post of rawList) {
+    if (!post || typeof post !== "object") continue;
+    if (post.retweetedPost) continue;
+
+    const screenName = String(post.author?.username ?? post.author?.userName ?? "").replace(/^@/, "");
+    if (expectedHandle && screenName && screenName.toLowerCase() !== expectedHandle.toLowerCase()) {
+      continue;
+    }
+
+    const tweetId = String(post.id ?? "").trim();
+    if (!/^\d+$/.test(tweetId)) continue;
+
+    const tweetUrl =
+      typeof post.url === "string" && post.url.trim()
+        ? post.url.trim()
+        : `https://x.com/${screenName || expectedHandle}/status/${tweetId}`;
+
+    const rawCreated = post.createdAt || post.created_at || "";
+    const parsedTime = rawCreated ? Date.parse(rawCreated) : NaN;
+    const postedAt = Number.isNaN(parsedTime)
+      ? new Date().toISOString()
+      : new Date(parsedTime).toISOString();
+
+    const imageSet = new Set();
+    const mediaList = Array.isArray(post.media)
+      ? post.media
+      : [
+          ...(Array.isArray(post.media?.photos) ? post.media.photos : []),
+          ...(Array.isArray(post.media?.all) ? post.media.all : []),
+        ];
+
+    for (const m of mediaList) {
+      if (!m || typeof m !== "object") continue;
+      const type = String(m.type ?? "").toLowerCase();
+      if (type && type !== "photo" && type !== "image") continue;
+      const url = typeof m.url === "string" ? m.url.trim() : "";
+      if (url && !/\.mp4(\?|$)/i.test(url)) {
+        imageSet.add(normalizeOrigImageUrl(url));
+      }
+    }
+
+    results.push({
+      tweetId,
+      tweetUrl,
+      postedAt,
+      text: String(post.text ?? "").trim(),
+      imageUrls: [...imageSet],
+    });
+  }
+
+  return results;
+}
+
+async function fetchViaWeir(sinceId) {
+  const body = {
+    query: "from:kp2c_info -filter:nativeretweets filter:images",
+    sort: "latest",
+    limit: 5,
+    ...(sinceId && /^\d+$/.test(sinceId) ? { sinceId } : {}),
+  };
+
+  const res = await fetch("https://api.weirapp.io/v1/x/search", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${WEIR_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+
+  const text = await res.text();
+  const charged = res.headers.get("x-credits-charged") || "?";
+  if (!res.ok) {
+    throw new Error(`Weir HTTP ${res.status}: ${text.slice(0, 200)}`);
+  }
+
+  const data = JSON.parse(text);
+  const items = parseWeirResponse(data, "kp2c_info");
+  console.log(`Weir API berhasil (${items.length} item, credits charged: ${charged}).`);
+  return items;
+}
+
 async function fetchRssXml() {
   const errors = [];
   for (const url of RSS_URLS) {
@@ -351,20 +447,36 @@ async function main() {
     throw new Error("Secret APP_URL belum diset di GitHub repository secrets.");
   }
 
+  const storedTweetId = await getLatestStoredTweetId();
   let items;
-  try {
-    items = await fetchViaJsonApi();
-    console.log(`FxTwitter JSON API v2 berhasil (${items.length} item).`);
-  } catch (apiErr) {
-    console.log(`JSON API v2 gagal (${apiErr instanceof Error ? apiErr.message : apiErr}). Mencoba RSS langsung...`);
+
+  if (WEIR_API_KEY) {
     try {
-      const xml = await fetchRssXml();
-      items = parseRssItems(xml);
-      console.log(`RSS langsung berhasil (${items.length} item).`);
-    } catch (rssErr) {
-      console.log(`RSS langsung gagal (${rssErr instanceof Error ? rssErr.message : rssErr}). Mencoba relay Vercel /api/ingest/feed...`);
-      items = await fetchTweetsViaRelay();
-      console.log(`Relay /api/ingest/feed berhasil (${items.length} item).`);
+      items = await fetchViaWeir(storedTweetId);
+      if (items.length === 0) {
+        console.log(`Tidak ada post baru setelah tweetId ${storedTweetId ?? "(kosong)"}.`);
+        return;
+      }
+    } catch (weirErr) {
+      console.log(`Weir API gagal (${weirErr instanceof Error ? weirErr.message : weirErr}). Mencoba fallback FxTwitter...`);
+    }
+  }
+
+  if (!items) {
+    try {
+      items = await fetchViaJsonApi();
+      console.log(`FxTwitter JSON API v2 berhasil (${items.length} item).`);
+    } catch (apiErr) {
+      console.log(`JSON API v2 gagal (${apiErr instanceof Error ? apiErr.message : apiErr}). Mencoba RSS langsung...`);
+      try {
+        const xml = await fetchRssXml();
+        items = parseRssItems(xml);
+        console.log(`RSS langsung berhasil (${items.length} item).`);
+      } catch (rssErr) {
+        console.log(`RSS langsung gagal (${rssErr instanceof Error ? rssErr.message : rssErr}). Mencoba relay Vercel /api/ingest/feed...`);
+        items = await fetchTweetsViaRelay();
+        console.log(`Relay /api/ingest/feed berhasil (${items.length} item).`);
+      }
     }
   }
 
@@ -377,14 +489,13 @@ async function main() {
   );
 
   if (relevant.length === 0) {
-    console.log(`Tidak ada laporan TMA bergambar resmi dari @kp2c_info (${items.length} item RSS dicek).`);
+    console.log(`Tidak ada laporan TMA bergambar resmi dari @kp2c_info (${items.length} item dicek).`);
     return;
   }
 
   const latest = relevant[0];
   console.log(`Tweet terbaru ditemukan: ${latest.tweetId} (${latest.imageUrls.length} gambar)`);
 
-  const storedTweetId = await getLatestStoredTweetId();
   if (storedTweetId === latest.tweetId) {
     console.log(`Skip duplikat: tweetId ${latest.tweetId} sudah ada di server.`);
     return;

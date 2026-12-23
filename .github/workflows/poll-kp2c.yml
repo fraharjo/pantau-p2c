@@ -32,4 +32,5 @@ jobs:
         env:
           APP_URL: ${{ secrets.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          WEIR_API_KEY: ${{ secrets.WEIR_API_KEY }}
         run: node scripts/poll-kp2c-tesseract.mjs
