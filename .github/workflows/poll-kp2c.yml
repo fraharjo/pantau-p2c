@@ -2,9 +2,14 @@ name: Poll KP2C Water Level
 
 on:
   schedule:
-    # Jalankan otomatis setiap 30 menit
-    - cron: "*/30 * * * *"
+    # Jalankan tiap 30 menit di menit :17 dan :47 (5 menit setelah pola posting ~:12)
+    # untuk menghindari antrean puncak GitHub Actions di menit :00 / :30
+    - cron: "17,47 * * * *"
   workflow_dispatch:
+
+concurrency:
+  group: poll-kp2c
+  cancel-in-progress: false
 
 jobs:
   poll:
