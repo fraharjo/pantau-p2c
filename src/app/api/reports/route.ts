@@ -42,3 +42,31 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }
+
+export async function DELETE(req: NextRequest) {
+  const { isAdminAuthorized } = await import("@/lib/admin-auth");
+  if (!isAdminAuthorized(req)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    let id = req.nextUrl.searchParams.get("id")?.trim() ?? "";
+    if (!id) {
+      const body = (await req.json().catch(() => ({}))) as { id?: string };
+      id = typeof body.id === "string" ? body.id.trim() : "";
+    }
+    if (!id) {
+      return NextResponse.json({ error: "Parameter id wajib diisi" }, { status: 400 });
+    }
+
+    const store = getStore();
+    const deleted = await store.deleteFloodReport(id);
+    if (!deleted) {
+      return NextResponse.json({ error: "Laporan tidak ditemukan" }, { status: 404 });
+    }
+    return NextResponse.json({ status: "ok", deletedId: id });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Gagal menghapus laporan banjir";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
