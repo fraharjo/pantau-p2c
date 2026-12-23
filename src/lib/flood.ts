@@ -979,7 +979,7 @@ export function parseExplicitSiagaLabels(
   for (const rawLine of rawText.split(/\r?\n/)) {
     const line = rawLine.trim();
     const m = line.match(
-      /^(pos\s+cileungsi|hulu\s+cileungsi|pos\s+cikeas|hulu\s+cikeas|p2c|bawah\s+bendung\s+bekasi)\s*:\s*(.+)$/i
+      /^(pos\s+cileungsi|hulu\s+cileungsi|cileungsi|pos\s+cikeas|hulu\s+cikeas|cikeas|p2c|bawah\s+bendung\s+bekasi|bendung\s+bekasi)\s*[:;\-–—]?\s*(.+)$/i
     );
     if (!m) continue;
     const sev = toSeverity(m[2]);
@@ -994,12 +994,21 @@ export function parseExplicitSiagaLabels(
   return result;
 }
 
+const BAR_SEVERITY_RANK: Record<StationBarSeverity, number> = {
+  NORMAL: 0,
+  OVER_NORMAL: 1,
+  SIAGA_4: 2,
+  SIAGA_3: 3,
+  SIAGA_2: 4,
+  SIAGA_1: 5,
+};
+
 /**
  * Returns bar color & label for a single reading across all 4 stations.
  * - P2C uses official KP2C thresholds (Normal <= 350, S3 351–450, S2 451–550, S1 > 550).
  * - Other stations use KP2C's explicit Level Siaga (including Siaga 4) for the latest hour.
  * - Readings above normalLimitCm without an explicit Siaga 1/2/3/4 label are colored
- *   calm amber ("Di atas normal"), NEVER alarming Siaga 1 red.
+ *   yellow ("Di atas normal"), NEVER alarming Siaga 1 red.
  */
 export function getStationBarSeverity(
   stationId: StationId,
@@ -1024,4 +1033,42 @@ export function getStationBarSeverity(
 
   return { severity: "OVER_NORMAL", ...BAR_STYLE_MAP.OVER_NORMAL };
 }
+
+/**
+ * Picks the highest-severity station across all 4 stations for the top status banner,
+ * so Siaga 4 or any station above its normal limit is NEVER hidden behind a green "Normal" banner.
+ */
+export function getHighestStationStatus(
+  report: Kp2cReport | null,
+  explicitLabels: Partial<Record<StationId, StationBarSeverity>>
+): {
+  stationId: StationId;
+  tmaCm: number | null;
+  info: StationBarStyleInfo;
+} {
+  const fallback: { stationId: StationId; tmaCm: number | null; info: StationBarStyleInfo } = {
+    stationId: "p2c",
+    tmaCm: null,
+    info: { severity: "NORMAL", ...BAR_STYLE_MAP.NORMAL },
+  };
+  if (!report) return fallback;
+
+  const order: StationId[] = ["p2c", "cileungsi", "cikeas", "bekasi"];
+  let best = fallback;
+
+  for (const id of order) {
+    const val = getLatestStationTma(report, id);
+    if (val === null) continue;
+    const info = getStationBarSeverity(id, val, explicitLabels[id], true);
+    if (
+      best.tmaCm === null ||
+      BAR_SEVERITY_RANK[info.severity] > BAR_SEVERITY_RANK[best.info.severity]
+    ) {
+      best = { stationId: id, tmaCm: val, info };
+    }
+  }
+
+  return best;
+}
+
 
