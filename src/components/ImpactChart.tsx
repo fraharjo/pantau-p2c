@@ -239,7 +239,7 @@ export default function ImpactChart({
           ? "text-[#C25B00]"
           : inspected.p2c !== null && inspected.p2c > 350
           ? "text-[#9A7B00]"
-          : "text-[#5B4B9E]";
+          : "text-[#5B3FA0]";
       return { text: `Proyeksi P2C`, color: projColor };
     }
     if (inspected.levels.p2c) {
@@ -268,24 +268,24 @@ export default function ImpactChart({
     {
       id: "cileungsi",
       name: "Hulu Cileungsi",
-      barColor: "#0d6e6e",
-      valueColor: "text-[#0d6e6e]",
+      barColor: "#B0367A",
+      valueColor: "text-[#B0367A]",
       value: inspected?.cileungsi ?? null,
       explicitLevel: inspected?.levels.cileungsi,
     },
     {
       id: "cikeas",
       name: "Hulu Cikeas",
-      barColor: "#3b5b92",
-      valueColor: "text-[#3b5b92]",
+      barColor: "#475569",
+      valueColor: "text-[#475569]",
       value: inspected?.cikeas ?? null,
       explicitLevel: inspected?.levels.cikeas,
     },
     {
       id: "p2c",
       name: "Pertemuan Cileungsi–Cikeas (P2C)",
-      barColor: "#5B4B9E",
-      valueColor: "text-[#5B4B9E]",
+      barColor: "#5B3FA0",
+      valueColor: "text-[#5B3FA0]",
       value: inspected?.p2c ?? null,
       explicitLevel: inspected?.levels.p2c,
     },
@@ -302,6 +302,28 @@ export default function ImpactChart({
           {headerAction}
         </div>
 
+        {/* Legend above chart */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-[#14201C]">
+          <span className="inline-flex items-center gap-1.5">
+            <svg width="22" height="10" aria-hidden="true">
+              <line x1="0" y1="5" x2="22" y2="5" stroke="#5B3FA0" strokeWidth="3.5" strokeLinecap="round" />
+            </svg>
+            P2C
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <svg width="22" height="10" aria-hidden="true">
+              <line x1="0" y1="5" x2="22" y2="5" stroke="#B0367A" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+            Cileungsi
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <svg width="22" height="10" aria-hidden="true">
+              <line x1="0" y1="5" x2="22" y2="5" stroke="#475569" strokeWidth="2" strokeDasharray="5 3" strokeLinecap="round" />
+            </svg>
+            Cikeas
+          </span>
+        </div>
+
         <div className="w-full">
           <svg
             viewBox={`0 0 ${width} ${height}`}
@@ -314,12 +336,24 @@ export default function ImpactChart({
               selectClosestSlot(e.clientX, e.currentTarget);
             }}
           >
-            {/* Horizontal grid & Y labels */}
+            {/* Horizontal grid, Y labels & P2C threshold labels */}
             {[0, 150, 350, 450, 550, 700].map((val) => {
               const y = yAt(val);
               const isSiaga1 = val === 550;
               const isSiaga2 = val === 450;
               const isNormal = val === 350;
+              const thresholdLabel = isSiaga1
+                ? "550 Siaga 1"
+                : isSiaga2
+                ? "450 Siaga 3"
+                : isNormal
+                ? "350 Normal"
+                : null;
+              const thresholdColor = isSiaga1
+                ? "#B3201B"
+                : isSiaga2
+                ? "#C25B00"
+                : "#1B7F4B";
               return (
                 <g key={val}>
                   <line
@@ -329,15 +363,16 @@ export default function ImpactChart({
                     y2={y}
                     stroke={
                       isSiaga1
-                        ? "#d95c5c"
+                        ? "#B3201B"
                         : isSiaga2
-                        ? "#d99b43"
+                        ? "#E8710A"
                         : isNormal
-                        ? "#6ca586"
+                        ? "#1B7F4B"
                         : "#e5eae6"
                     }
-                    strokeWidth={isSiaga1 ? 1.5 : 1}
+                    strokeWidth={isSiaga1 ? 1.4 : isSiaga2 || isNormal ? 1.1 : 1}
                     strokeDasharray={isSiaga1 || val === 0 || val === 700 ? "0" : "4 4"}
+                    opacity={isSiaga1 ? 0.85 : isSiaga2 || isNormal ? 0.8 : 1}
                   />
                   <text
                     x={padL - 8}
@@ -348,6 +383,18 @@ export default function ImpactChart({
                   >
                     {val}
                   </text>
+                  {thresholdLabel && (
+                    <text
+                      x={width - padR - 2}
+                      y={y - 5}
+                      textAnchor="end"
+                      fontSize="11"
+                      fontWeight="700"
+                      fill={thresholdColor}
+                    >
+                      {thresholdLabel}
+                    </text>
+                  )}
                 </g>
               );
             })}
@@ -388,13 +435,13 @@ export default function ImpactChart({
               />
             )}
 
-            {/* Historical lines (segmented so null values are NOT drawn as 0) */}
+            {/* Historical lines (distinct color + width + dash for accessibility) */}
             {cilPath && (
               <path
                 d={cilPath}
                 fill="none"
-                stroke="#0d6e6e"
-                strokeWidth="2.6"
+                stroke="#B0367A"
+                strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
@@ -403,8 +450,9 @@ export default function ImpactChart({
               <path
                 d={cikPath}
                 fill="none"
-                stroke="#3b5b92"
-                strokeWidth="2.6"
+                stroke="#475569"
+                strokeWidth="2"
+                strokeDasharray="5 4"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
@@ -413,8 +461,8 @@ export default function ImpactChart({
               <path
                 d={p2cPath}
                 fill="none"
-                stroke="#5B4B9E"
-                strokeWidth="2.8"
+                stroke="#5B3FA0"
+                strokeWidth="3.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
@@ -433,7 +481,7 @@ export default function ImpactChart({
                       ? "#E8710A"
                       : projectedP2CPeakCm > 350
                       ? "#F2C200"
-                      : "#5B4B9E"
+                      : "#5B3FA0"
                   }
                   strokeWidth="2.6"
                   strokeDasharray="5 4"
@@ -451,39 +499,42 @@ export default function ImpactChart({
               </>
             )}
 
-            {/* Dots on EVERY non-null actual hour (larger ring on selected hour) */}
+            {/* Distinct markers on EVERY non-null actual hour (larger on selected hour) */}
             {safePoints.map((p, i) => {
               const active = i === inspectedIdx;
+              const sqSize = active ? 10 : 6;
               return (
                 <g key={`dot-${i}`}>
                   {p.cileungsi !== null && (
                     <circle
                       cx={xAt(i)}
                       cy={yAt(p.cileungsi)}
-                      r={active ? 6 : 3}
+                      r={active ? 6 : 3.2}
                       fill="#ffffff"
-                      stroke="#0d6e6e"
+                      stroke="#B0367A"
                       strokeWidth={active ? 2.8 : 1.8}
                     />
                   )}
                   {p.cikeas !== null && (
-                    <circle
-                      cx={xAt(i)}
-                      cy={yAt(p.cikeas)}
-                      r={active ? 6 : 3}
+                    <rect
+                      x={xAt(i) - sqSize / 2}
+                      y={yAt(p.cikeas) - sqSize / 2}
+                      width={sqSize}
+                      height={sqSize}
+                      rx={1}
                       fill="#ffffff"
-                      stroke="#3b5b92"
-                      strokeWidth={active ? 2.8 : 1.8}
+                      stroke="#475569"
+                      strokeWidth={active ? 2.6 : 1.6}
                     />
                   )}
                   {p.p2c !== null && (
                     <circle
                       cx={xAt(i)}
                       cy={yAt(p.p2c)}
-                      r={active ? 6 : 3.2}
-                      fill={active ? "#ffffff" : "#5B4B9E"}
-                      stroke="#5B4B9E"
-                      strokeWidth={active ? 2.8 : 0}
+                      r={active ? 6.5 : 3.5}
+                      fill={active ? "#ffffff" : "#5B3FA0"}
+                      stroke="#5B3FA0"
+                      strokeWidth={active ? 3 : 0}
                     />
                   )}
                 </g>
@@ -501,7 +552,7 @@ export default function ImpactChart({
                   ? "#E8710A"
                   : fp.p2c > 350
                   ? "#F2C200"
-                  : "#5B4B9E";
+                  : "#5B3FA0";
               return (
                 <circle
                   key={`fp-${idx}`}
@@ -518,7 +569,7 @@ export default function ImpactChart({
         </div>
 
         <p className="text-xs text-[#64746f] leading-relaxed">
-          Ketuk grafik untuk lihat detail per jam. Garis merah: Siaga 1 P2C.
+          Ketuk grafik untuk lihat detail per jam. Garis batas berlaku untuk P2C.
         </p>
       </section>
 
