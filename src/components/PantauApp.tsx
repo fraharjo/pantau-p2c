@@ -20,6 +20,7 @@ import {
   getArrivalWindowText,
   getDefaultStripStart,
   getEffectiveReadings,
+  getHighestStationStatus,
   getLatestStationTma,
   getPrimaryStation,
   getStationBarSeverity,
@@ -274,6 +275,11 @@ export default function PantauApp() {
   const explicitSiagaLabels = useMemo(
     () => parseExplicitSiagaLabels(latest?.rawText),
     [latest?.rawText]
+  );
+
+  const highestStatus = useMemo(
+    () => getHighestStationStatus(latest, explicitSiagaLabels),
+    [latest, explicitSiagaLabels]
   );
 
   const primary = useMemo(
@@ -732,19 +738,60 @@ export default function PantauApp() {
   return (
     <div className="min-h-screen bg-[#F3F6F4] text-[#14201C] pb-24">
       <div className="max-w-2xl mx-auto px-4 pt-6 space-y-4">
-        {/* Clean PRD Header */}
-        <header className="space-y-0.5">
-          <h1 className="text-2xl font-bold tracking-tight text-[#14201C]">
-            Pantau P2C
-          </h1>
-          <p className="text-xs text-[#55645E]">
-            Laporan KP2C (@kp2c_info)
-            {displayHeaderTime ? ` · ${displayHeaderTime}` : ""}
-          </p>
+        {/* Clean Siaga P2C Header */}
+        <header className="space-y-3">
+          <div className="flex items-center gap-3.5">
+            <div
+              className="w-12 h-12 rounded-2xl bg-[#2F6B66] flex items-center justify-center shrink-0 shadow-sm"
+              aria-hidden="true"
+            >
+              <svg
+                width="28"
+                height="28"
+                viewBox="0 0 28 28"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M4 10C6.5 8 9.5 8 12 10C14.5 12 17.5 12 20 10C21.5 8.8 23 8.4 24 8.5"
+                  stroke="#FFFFFF"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M4 15C6.5 13 9.5 13 12 15C14.5 17 17.5 17 20 15C21.5 13.8 23 13.4 24 13.5"
+                  stroke="#FFFFFF"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M4 20C6.5 18 9.5 18 12 20C14.5 22 17.5 22 20 20C21.5 18.8 23 18.4 24 18.5"
+                  stroke="#FFFFFF"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-2xl font-bold tracking-tight text-[#14201C] leading-tight">
+                Siaga P2C
+              </h1>
+              <p className="text-xs sm:text-sm text-[#4A5A54] leading-snug">
+                Pertemuan Sungai Cileungsi–Cikeas
+              </p>
+            </div>
+          </div>
+
+          <div className="border-t border-[#DDE3E0] pt-2.5">
+            <p className="text-xs text-[#55645E]">
+              Data KP2C
+              {displayHeaderTime ? ` · ${displayHeaderTime}` : ""}
+            </p>
+          </div>
         </header>
 
         {error && (
-          <div className="rounded-xl border border-[#A92E27]/40 bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#A92E27] flex items-center justify-between gap-2">
+          <div className="rounded-xl border border-[#B3201B]/40 bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#B3201B] flex items-center justify-between gap-2">
             <span>Gagal mengambil data terbaru ({error}). Menampilkan data terakhir.</span>
             <a
               href="https://x.com/kp2c_info"
@@ -763,7 +810,7 @@ export default function PantauApp() {
           </div>
         ) : (
           <>
-            {/* TAB 1: BERANDA (PRD Layout) */}
+            {/* TAB 1: BERANDA */}
             {tab === "home" && (
               <div className="space-y-4">
                 {!latest ? (
@@ -788,7 +835,7 @@ export default function PantauApp() {
                   <>
                     {/* Stale data warning (PRD: >90m normal, >45m siaga) */}
                     {prdStale && (
-                      <div className="rounded-xl border border-[#F2C230] bg-[#FEFCE8] px-4 py-3 text-xs text-[#14201C] flex flex-wrap items-center justify-between gap-2">
+                      <div className="rounded-xl border border-[#F2C200] bg-[#FEFCE8] px-4 py-3 text-xs text-[#14201C] flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <span className="font-bold">Data sudah lama</span> · Terakhir
                           dicek {formatRelativeMinutes(status?.lastCheckedAt ?? null)}. Status
@@ -798,26 +845,52 @@ export default function PantauApp() {
                           href="https://x.com/kp2c_info"
                           target="_blank"
                           rel="noreferrer"
-                          className="font-semibold text-[#2F6B66] underline whitespace-nowrap"
+                          className="font-semibold text-[#1B7F4B] underline whitespace-nowrap"
                         >
                           Cek @kp2c_info
                         </a>
                       </div>
                     )}
 
-                    {/* Solid Status Banner (no cm peak prediction!) */}
-                    {!prdStale && arrivalInfo && (
-                      <section
-                        className={`rounded-2xl px-5 py-4 space-y-1.5 ${bannerStyles.bg}`}
-                      >
-                        <h2 className="text-xl font-bold tracking-tight">
-                          {arrivalInfo.headline}
-                        </h2>
-                        <p className="text-sm leading-snug opacity-95">
-                          {arrivalInfo.body}
-                        </p>
-                      </section>
-                    )}
+                    {/* Solid Status Banner driven by highest severity across ALL 4 stations (incl. Siaga 4) */}
+                    {!prdStale && (() => {
+                      const sev = highestStatus.info.severity;
+                      const stMeta = STATION_META[highestStatus.stationId];
+                      const isSubAlert = sev === "SIAGA_4" || sev === "OVER_NORMAL";
+                      const bannerBg =
+                        sev === "SIAGA_1"
+                          ? "bg-[#B3201B] text-white"
+                          : sev === "SIAGA_2"
+                          ? "bg-[#E8710A] text-[#14201C]"
+                          : sev === "SIAGA_3" || sev === "OVER_NORMAL"
+                          ? "bg-[#F2C200] text-[#14201C]"
+                          : sev === "SIAGA_4"
+                          ? "bg-[#1D6FB8] text-white"
+                          : "bg-[#1B7F4B] text-white";
+
+                      const headline = isSubAlert
+                        ? sev === "SIAGA_4"
+                          ? `Siaga 4 di ${stMeta.name}`
+                          : `Di atas batas normal di ${stMeta.name}`
+                        : arrivalInfo?.headline ?? "Semua pos dalam kondisi Normal";
+
+                      const body = isSubAlert
+                        ? highestStatus.tmaCm !== null
+                          ? `${formatTma(highestStatus.tmaCm)} cm, batas normal ${stMeta.normalLimitCm} cm`
+                          : `Batas normal ${stMeta.normalLimitCm} cm`
+                        : arrivalInfo?.body ?? "Pantau terus pembaruan terbaru dari KP2C.";
+
+                      return (
+                        <section className={`rounded-2xl px-5 py-4 space-y-1 ${bannerBg}`}>
+                          <h2 className="text-xl font-bold tracking-tight leading-snug">
+                            {headline}
+                          </h2>
+                          <p className="text-sm leading-snug opacity-95">
+                            {body}
+                          </p>
+                        </section>
+                      );
+                    })()}
 
                     {/* 2x2 Station Cards */}
                     <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
