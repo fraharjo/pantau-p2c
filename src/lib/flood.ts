@@ -737,19 +737,43 @@ export function buildDailyChartGroups(history: Kp2cReport[]): DailyChartGroup[] 
 }
 
 /**
- * Builds a fixed N-day horizontal strip (oldest left -> newest right) ending
- * on the newest available report date (or today in WIB), filling empty days with level=null.
+ * Builds a fixed N-day horizontal strip (oldest left -> newest right).
+ * By default it ends on the newest available report date (or today in WIB).
+ * If `anchorDateKey` falls outside that window (e.g. picked via "Lainnya"),
+ * the strip shifts so the selected date is always visible and highlighted.
  */
 export function buildDateStripSlots(
   groups: DailyChartGroup[],
-  count = 6
+  count = 6,
+  anchorDateKey?: string | null
 ): DateStripSlot[] {
   const byKey = new Map(groups.map((g) => [g.dateKey, g]));
   const newestKey =
     groups.find((g) => /^\d{4}-\d{2}-\d{2}$/.test(g.dateKey))?.dateKey ??
     getTodayWibDateKey();
 
-  const [y, m, d] = newestKey.split("-").map(Number);
+  let endKey = newestKey;
+
+  if (anchorDateKey && /^\d{4}-\d{2}-\d{2}$/.test(anchorDateKey)) {
+    const [ny, nm, nd] = newestKey.split("-").map(Number);
+    const [ay, am, ad] = anchorDateKey.split("-").map(Number);
+    const newestUtc = Date.UTC(ny, nm - 1, nd, 12, 0, 0);
+    const anchorUtc = Date.UTC(ay, am - 1, ad, 12, 0, 0);
+    const diffDays = Math.round((newestUtc - anchorUtc) / 86_400_000);
+
+    // If selected date is older than the default window, shift end date so
+    // the selected date sits inside the strip (with up to 2 newer days if available).
+    if (diffDays >= count) {
+      const targetEndUtc = Math.min(newestUtc, anchorUtc + 2 * 86_400_000);
+      const endDt = new Date(targetEndUtc);
+      endKey = `${endDt.getUTCFullYear()}-${String(endDt.getUTCMonth() + 1).padStart(2, "0")}-${String(endDt.getUTCDate()).padStart(2, "0")}`;
+    } else if (diffDays < 0) {
+      // Selected date is in the future relative to newest report: show ending at selected date.
+      endKey = anchorDateKey;
+    }
+  }
+
+  const [y, m, d] = endKey.split("-").map(Number);
   const slots: DateStripSlot[] = [];
 
   for (let offset = count - 1; offset >= 0; offset--) {
