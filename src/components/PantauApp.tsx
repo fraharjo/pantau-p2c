@@ -1025,8 +1025,9 @@ export default function PantauApp() {
                         onClick={() => {
                           const el = datePickerRef.current;
                           if (!el) return;
-                          if (typeof el.showPicker === "function") {
-                            el.showPicker();
+                          const maybePicker = el as HTMLInputElement & { showPicker?: () => void };
+                          if (typeof maybePicker.showPicker === "function") {
+                            maybePicker.showPicker();
                           } else {
                             el.focus();
                             el.click();
