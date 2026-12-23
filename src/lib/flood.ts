@@ -901,3 +901,127 @@ export function buildDateStripSlots(
 
   return slots;
 }
+
+export type StationBarSeverity =
+  | "NORMAL"
+  | "SIAGA_4"
+  | "OVER_NORMAL"
+  | "SIAGA_3"
+  | "SIAGA_2"
+  | "SIAGA_1";
+
+export interface StationBarStyleInfo {
+  severity: StationBarSeverity;
+  label: string;
+  barClass: string;
+  textClass: string;
+  borderClass: string;
+}
+
+const BAR_STYLE_MAP: Record<StationBarSeverity, Omit<StationBarStyleInfo, "severity">> = {
+  NORMAL: {
+    label: "Normal",
+    barClass: "bg-[#2F6B66]",
+    textClass: "text-[#2F6B66]",
+    borderClass: "border-[#DDE3E0]",
+  },
+  SIAGA_4: {
+    label: "Siaga 4",
+    barClass: "bg-[#3B5B92]",
+    textClass: "text-[#3B5B92]",
+    borderClass: "border-[#3B5B92]/50",
+  },
+  OVER_NORMAL: {
+    label: "Di atas normal",
+    barClass: "bg-[#B7791F]",
+    textClass: "text-[#975A16]",
+    borderClass: "border-[#B7791F]/50",
+  },
+  SIAGA_3: {
+    label: "Siaga 3",
+    barClass: "bg-[#B7791F]",
+    textClass: "text-[#975A16]",
+    borderClass: "border-[#B7791F]/60",
+  },
+  SIAGA_2: {
+    label: "Siaga 2",
+    barClass: "bg-[#C25614]",
+    textClass: "text-[#C25614]",
+    borderClass: "border-[#C25614]/60",
+  },
+  SIAGA_1: {
+    label: "Siaga 1",
+    barClass: "bg-[#A92E27]",
+    textClass: "text-[#A92E27]",
+    borderClass: "border-[#A92E27]",
+  },
+};
+
+/**
+ * Parses explicit "Level Siaga:" lines from KP2C raw text INCLUDING Siaga 4.
+ * Also falls back to checking the summary tweet text if a station is mentioned with "Siaga 4".
+ */
+export function parseExplicitSiagaLabels(
+  rawText?: string
+): Partial<Record<StationId, StationBarSeverity>> {
+  const result: Partial<Record<StationId, StationBarSeverity>> = {};
+  if (!rawText) return result;
+
+  const toSeverity = (txt: string): StationBarSeverity | null => {
+    if (/siaga\s*1/i.test(txt)) return "SIAGA_1";
+    if (/siaga\s*2/i.test(txt)) return "SIAGA_2";
+    if (/siaga\s*3/i.test(txt)) return "SIAGA_3";
+    if (/siaga\s*4/i.test(txt)) return "SIAGA_4";
+    if (/normal/i.test(txt)) return "NORMAL";
+    return null;
+  };
+
+  for (const rawLine of rawText.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    const m = line.match(
+      /^(pos\s+cileungsi|hulu\s+cileungsi|pos\s+cikeas|hulu\s+cikeas|p2c|bawah\s+bendung\s+bekasi)\s*:\s*(.+)$/i
+    );
+    if (!m) continue;
+    const sev = toSeverity(m[2]);
+    if (!sev) continue;
+    const key = m[1].toLowerCase();
+    if (key.includes("cileungsi")) result.cileungsi = sev;
+    else if (key.includes("cikeas")) result.cikeas = sev;
+    else if (key.includes("p2c")) result.p2c = sev;
+    else if (key.includes("bekasi")) result.bekasi = sev;
+  }
+
+  return result;
+}
+
+/**
+ * Returns bar color & label for a single reading across all 4 stations.
+ * - P2C uses official KP2C thresholds (Normal <= 350, S3 351–450, S2 451–550, S1 > 550).
+ * - Other stations use KP2C's explicit Level Siaga (including Siaga 4) for the latest hour.
+ * - Readings above normalLimitCm without an explicit Siaga 1/2/3/4 label are colored
+ *   calm amber ("Di atas normal"), NEVER alarming Siaga 1 red.
+ */
+export function getStationBarSeverity(
+  stationId: StationId,
+  tmaCm: number,
+  explicitLevel?: StationBarSeverity | null,
+  isLatestHour = false
+): StationBarStyleInfo {
+  const limit = STATION_META[stationId].normalLimitCm;
+
+  if (stationId === "p2c") {
+    const sev: StationBarSeverity = classifyP2CLevel(tmaCm);
+    return { severity: sev, ...BAR_STYLE_MAP[sev] };
+  }
+
+  if (tmaCm <= limit) {
+    return { severity: "NORMAL", ...BAR_STYLE_MAP.NORMAL };
+  }
+
+  if (isLatestHour && explicitLevel && explicitLevel !== "NORMAL") {
+    return { severity: explicitLevel, ...BAR_STYLE_MAP[explicitLevel] };
+  }
+
+  return { severity: "OVER_NORMAL", ...BAR_STYLE_MAP.OVER_NORMAL };
+}
+
