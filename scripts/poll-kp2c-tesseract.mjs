@@ -7,10 +7,12 @@ const APP_URL = (process.env.APP_URL || "").replace(/\/+$/, "");
 const CRON_SECRET = process.env.CRON_SECRET || "";
 const RSS_URLS = [
   process.env.TWEET_RSS_URL?.trim(),
+  "https://fxtwitter.com/kp2c_info/feed.xml",
+  "https://fxtwitter.com/kp2c_info/media.xml",
+  "https://fixupx.com/kp2c_info/feed.xml",
   "https://fxtwitter.com/kp2c_info/feed.xml?count=10",
-  "https://fixupx.com/kp2c_info/feed.xml?count=10",
   "https://fxtwitter.com/kp2c_info/media.xml?count=10",
-  "https://fixupx.com/kp2c_info/media.xml?count=10",
+  "https://fixupx.com/kp2c_info/feed.xml?count=10",
 ].filter((v, i, arr) => Boolean(v) && arr.indexOf(v) === i);
 
 const NORMAL_LIMIT_CM = {
@@ -213,13 +215,33 @@ async function fallbackGeminiPoll() {
   if (!res.ok) process.exit(1);
 }
 
+async function fetchTweetsViaRelay() {
+  const headers = {};
+  if (CRON_SECRET) headers.Authorization = `Bearer ${CRON_SECRET}`;
+  const res = await fetch(`${APP_URL}/api/ingest/feed`, { headers });
+  const text = await res.text();
+  if (!res.ok) {
+    throw new Error(`Relay /api/ingest/feed HTTP ${res.status}: ${text.slice(0, 200)}`);
+  }
+  const data = JSON.parse(text);
+  return Array.isArray(data?.tweets) ? data.tweets : [];
+}
+
 async function main() {
   if (!APP_URL) {
     throw new Error("Secret APP_URL belum diset di GitHub repository secrets.");
   }
 
-  const xml = await fetchRssXml();
-  const items = parseRssItems(xml);
+  let items;
+  try {
+    const xml = await fetchRssXml();
+    items = parseRssItems(xml);
+    console.log(`RSS langsung berhasil (${items.length} item).`);
+  } catch (err) {
+    console.log(`RSS langsung gagal (${err instanceof Error ? err.message : err}). Mencoba relay Vercel /api/ingest/feed...`);
+    items = await fetchTweetsViaRelay();
+    console.log(`Relay /api/ingest/feed berhasil (${items.length} item).`);
+  }
 
   // Filter hanya postingan resmi @kp2c_info (bukan retweet akun lain) yang punya gambar laporan TMA
   const relevant = items.filter(
