@@ -168,9 +168,97 @@ export function parseFxTwitterRss(xml: string, handle = "kp2c_info"): TweetItem[
   return results;
 }
 
+function normalizeOrigImageUrl(url: string): string {
+  if (/pbs\.twimg\.com\/media\//i.test(url) && !/[?&]name=/i.test(url)) {
+    return `${url}${url.includes("?") ? "&" : "?"}name=orig`;
+  }
+  return url;
+}
+
 /**
- * Free RSS adapter via FxTwitter / FxEmbed (`media.xml` & `feed.xml`).
- * Uses `count=10` (instead of heavy default 90) and falls back across FxEmbed hosts.
+ * Parse JSON response from FxTwitter API v2 (`/2/profile/{handle}/media` or `/statuses`).
+ * Filters out tombstones and reposts (`reposted_by != null`).
+ */
+export function parseFxTwitterV2Json(payload: unknown, handle?: string): TweetItem[] {
+  const root = payload as Record<string, unknown> | null;
+  if (!root) return [];
+
+  const rawList = Array.isArray(root.results)
+    ? root.results
+    : Array.isArray(root.statuses)
+    ? root.statuses
+    : Array.isArray(root.tweets)
+    ? root.tweets
+    : Array.isArray(root.data)
+    ? root.data
+    : [];
+
+  const expectedHandle = handle?.replace(/^@/, "").toLowerCase();
+  const items: TweetItem[] = [];
+
+  for (const entry of rawList) {
+    if (!entry || typeof entry !== "object") continue;
+    const post = entry as Record<string, unknown>;
+    if (post.type === "tombstone") continue;
+    if (post.reposted_by) continue;
+
+    const author = (post.author ?? {}) as Record<string, unknown>;
+    const screenName = String(author.screen_name ?? "").replace(/^@/, "");
+    if (expectedHandle && screenName && screenName.toLowerCase() !== expectedHandle) {
+      continue;
+    }
+
+    const tweetId = String(post.id ?? "").trim();
+    if (!/^\d+$/.test(tweetId)) continue;
+
+    const tweetUrl =
+      typeof post.url === "string" && post.url.trim()
+        ? post.url.trim()
+        : `https://x.com/${screenName || expectedHandle || "kp2c_info"}/status/${tweetId}`;
+
+    const rawCreated = typeof post.created_at === "string" ? post.created_at : "";
+    const parsedTime = rawCreated ? Date.parse(rawCreated) : NaN;
+    const postedAt = Number.isNaN(parsedTime)
+      ? new Date().toISOString()
+      : new Date(parsedTime).toISOString();
+
+    const text = String(post.text ?? "").trim();
+    const imageSet = new Set<string>();
+    const media = (post.media ?? {}) as Record<string, unknown>;
+    const photoSources = [
+      ...(Array.isArray(media.photos) ? media.photos : []),
+      ...(Array.isArray(media.all) ? media.all : []),
+      ...(Array.isArray(post.photos) ? post.photos : []),
+    ];
+
+    for (const m of photoSources) {
+      if (!m || typeof m !== "object") continue;
+      const obj = m as Record<string, unknown>;
+      const type = String(obj.type ?? "").toLowerCase();
+      if (type && type !== "photo" && type !== "image") continue;
+      const url = typeof obj.url === "string" ? obj.url.trim() : "";
+      if (url && !/\.mp4(\?|$)/i.test(url)) {
+        imageSet.add(normalizeOrigImageUrl(url));
+      }
+    }
+
+    items.push({
+      tweetId,
+      tweetUrl,
+      postedAt,
+      text,
+      imageUrls: [...imageSet],
+    });
+  }
+
+  return items;
+}
+
+/**
+ * Free adapter via FxTwitter / FxEmbed:
+ * 1) Tries JSON API v2 (`/2/profile/{handle}/media` & `/statuses?with_replies=1`)
+ * 2) Falls back to RSS (`feed.xml` / `media.xml`) across FxEmbed hosts
+ * Includes a short retry per transient 404/500 since FxEmbed upstream errors are often brief.
  */
 export function createFxTwitterRssSource(rssUrl?: string, count = 10): TweetSource {
   const safeCount = Math.min(100, Math.max(1, Math.round(count)));
@@ -179,7 +267,13 @@ export function createFxTwitterRssSource(rssUrl?: string, count = 10): TweetSour
       const cleanHandle = handle.replace(/^@/, "");
       const configuredUrl = rssUrl ?? process.env.TWEET_RSS_URL?.trim();
 
-      const candidates = [
+      const jsonCandidates = [
+        `https://api.fxtwitter.com/2/profile/${cleanHandle}/media?count=${safeCount}`,
+        `https://api.fxtwitter.com/2/profile/${cleanHandle}/statuses?with_replies=1&count=${safeCount}`,
+        `https://api.fxtwitter.com/2/profile/${cleanHandle}/statuses?count=${safeCount}`,
+      ];
+
+      const rssCandidates = [
         ...(configuredUrl ? [configuredUrl] : []),
         `https://fxtwitter.com/${cleanHandle}/feed.xml?count=${safeCount}`,
         `https://fxtwitter.com/${cleanHandle}/media.xml?count=${safeCount}`,
@@ -191,7 +285,52 @@ export function createFxTwitterRssSource(rssUrl?: string, count = 10): TweetSour
 
       const errors: string[] = [];
 
-      for (const targetUrl of candidates) {
+      // 1) Try FxTwitter JSON API v2 first (free, no key)
+      for (const targetUrl of jsonCandidates) {
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          try {
+            const res = await fetch(targetUrl, {
+              headers: {
+                "User-Agent": "pantau-p2c/1.0 (+https://github.com/fraharjo/pantau-p2c)",
+                Accept: "application/json",
+              },
+              cache: "no-store",
+            });
+
+            if (!res.ok) {
+              if ((res.status === 404 || res.status >= 500) && attempt < 2) {
+                await new Promise((r) => setTimeout(r, 1200));
+                continue;
+              }
+              errors.push(`${targetUrl} -> HTTP ${res.status}`);
+              break;
+            }
+
+            const data = (await res.json()) as Record<string, unknown>;
+            const code = typeof data?.code === "number" ? data.code : 200;
+            if (code !== 200) {
+              if ((code === 404 || code >= 500) && attempt < 2) {
+                await new Promise((r) => setTimeout(r, 1200));
+                continue;
+              }
+              errors.push(`${targetUrl} -> JSON code ${code}`);
+              break;
+            }
+
+            const parsed = parseFxTwitterV2Json(data, cleanHandle);
+            if (parsed.length > 0) return parsed;
+            errors.push(`${targetUrl} -> 0 item valid`);
+            break;
+          } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : String(err);
+            errors.push(`${targetUrl} -> ${msg}`);
+            break;
+          }
+        }
+      }
+
+      // 2) Fallback to RSS feeds
+      for (const targetUrl of rssCandidates) {
         try {
           const res = await fetch(targetUrl, {
             headers: {
@@ -205,7 +344,7 @@ export function createFxTwitterRssSource(rssUrl?: string, count = 10): TweetSour
             const snippet = (await res.text().catch(() => ""))
               .replace(/\s+/g, " ")
               .trim()
-              .slice(0, 160);
+              .slice(0, 120);
             errors.push(`${targetUrl} -> HTTP ${res.status}${snippet ? ` (${snippet})` : ""}`);
             continue;
           }
@@ -219,7 +358,7 @@ export function createFxTwitterRssSource(rssUrl?: string, count = 10): TweetSour
       }
 
       throw new Error(
-        `FxTwitter RSS gagal untuk @${cleanHandle}: ${errors.join(" | ")}`
+        `FxTwitter API/RSS gagal untuk @${cleanHandle}: ${errors.join(" | ")}`
       );
     },
   };
