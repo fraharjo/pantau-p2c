@@ -232,7 +232,15 @@ export default function ImpactChart({
   const panelHeaderRight = (() => {
     if (!inspected || !p2cSummary) return { text: "–", color: "text-[#64746f]" };
     if (inspected.isFuture) {
-      return { text: `Proyeksi P2C`, color: "text-[#c2410c]" };
+      const projColor =
+        inspected.p2c !== null && inspected.p2c > 550
+          ? "text-[#B3201B]"
+          : inspected.p2c !== null && inspected.p2c > 450
+          ? "text-[#C25B00]"
+          : inspected.p2c !== null && inspected.p2c > 350
+          ? "text-[#9A7B00]"
+          : "text-[#5B4B9E]";
+      return { text: `Proyeksi P2C`, color: projColor };
     }
     if (inspected.levels.p2c) {
       return {
@@ -276,8 +284,8 @@ export default function ImpactChart({
     {
       id: "p2c",
       name: "Pertemuan Cileungsi–Cikeas (P2C)",
-      barColor: "#c2410c",
-      valueColor: "text-[#c2410c]",
+      barColor: "#5B4B9E",
+      valueColor: "text-[#5B4B9E]",
       value: inspected?.p2c ?? null,
       explicitLevel: inspected?.levels.p2c,
     },
@@ -405,7 +413,7 @@ export default function ImpactChart({
               <path
                 d={p2cPath}
                 fill="none"
-                stroke="#c2410c"
+                stroke="#5B4B9E"
                 strokeWidth="2.8"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -418,7 +426,15 @@ export default function ImpactChart({
                 <path
                   d={projPath}
                   fill="none"
-                  stroke={projectedP2CPeakCm > 550 ? "#B3201B" : "#E8710A"}
+                  stroke={
+                    projectedP2CPeakCm > 550
+                      ? "#B3201B"
+                      : projectedP2CPeakCm > 450
+                      ? "#E8710A"
+                      : projectedP2CPeakCm > 350
+                      ? "#F2C200"
+                      : "#5B4B9E"
+                  }
                   strokeWidth="2.6"
                   strokeDasharray="5 4"
                   strokeLinecap="round"
@@ -465,8 +481,8 @@ export default function ImpactChart({
                       cx={xAt(i)}
                       cy={yAt(p.p2c)}
                       r={active ? 6 : 3.2}
-                      fill={active ? "#ffffff" : "#c2410c"}
-                      stroke="#c2410c"
+                      fill={active ? "#ffffff" : "#5B4B9E"}
+                      stroke="#5B4B9E"
                       strokeWidth={active ? 2.8 : 0}
                     />
                   )}
@@ -478,7 +494,14 @@ export default function ImpactChart({
             {futurePoints.map((fp, idx) => {
               const slotIdx = nowIdx + idx + 1;
               const active = slotIdx === inspectedIdx;
-              const strokeColor = fp.p2c > 550 ? "#B3201B" : "#E8710A";
+              const strokeColor =
+                fp.p2c > 550
+                  ? "#B3201B"
+                  : fp.p2c > 450
+                  ? "#E8710A"
+                  : fp.p2c > 350
+                  ? "#F2C200"
+                  : "#5B4B9E";
               return (
                 <circle
                   key={`fp-${idx}`}
