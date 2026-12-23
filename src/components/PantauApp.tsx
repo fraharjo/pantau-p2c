@@ -41,11 +41,20 @@ import type {
 
 type TabId = "home" | "chart" | "map" | "raw" | "notify";
 type MapDateFilter = "all" | "today" | "yesterday";
+type BarSeverity = AlertLevel | "SIAGA_4";
+
+const SEVERITY_LABEL: Record<BarSeverity, string> = {
+  NORMAL: "Normal",
+  SIAGA_4: "Siaga 4",
+  SIAGA_3: "Siaga 3",
+  SIAGA_2: "Siaga 2",
+  SIAGA_1: "Siaga 1",
+};
 
 const STATION_ORDER: StationId[] = ["cileungsi", "cikeas", "p2c", "bekasi"];
 const MAP_REPORTS_PER_PAGE = 3;
 
-function prdBannerStyle(level: AlertLevel) {
+function prdBannerStyle(level: BarSeverity) {
   if (level === "SIAGA_1") {
     return {
       bg: "bg-[#C81E1E] text-white",
@@ -76,7 +85,7 @@ function prdBannerStyle(level: AlertLevel) {
   };
 }
 
-function levelBadgeClass(level: AlertLevel) {
+function levelBadgeClass(level: BarSeverity) {
   switch (level) {
     case "SIAGA_1":
       return "bg-[#FEF2F2] text-[#C81E1E] border-[#FECACA]";
@@ -222,7 +231,7 @@ export default function PantauApp() {
     "idle"
   );
   const [pushMsg, setPushMsg] = useState("");
-  const [minLevel, setMinLevel] = useState<AlertLevel>("SIAGA_4");
+  const [minLevel, setMinLevel] = useState<AlertLevel>("SIAGA_3");
   const [stations, setStations] = useState<StationId[]>(["cileungsi", "cikeas", "p2c", "bekasi"]);
   const [testPushBusy, setTestPushBusy] = useState(false);
 
@@ -392,7 +401,7 @@ export default function PantauApp() {
   const displayCik = simMode ? simCikeas : actualCik;
   const projectedPeak = projectP2CPeak(displayCil, displayCik);
   const displayP2c = simMode ? Math.round(projectedPeak * 0.82) : actualP2c;
-  const bannerStyles = prdBannerStyle(highestStatus.level);
+  const bannerStyles = prdBannerStyle(highestStatus.info.severity);
   const activeBarStation: StationId = selectedBarStation ?? primary.stationId;
   const headerTime = latest ? formatReportHeaderTime(latest) : "";
 
@@ -835,10 +844,12 @@ export default function PantauApp() {
                   <span
                     className={`inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${bannerStyles.badge}`}
                   >
-                    {ALERT_LABEL[highestStatus.level]}
+                    {highestStatus.info.label}
                   </span>
                   <h2 className="text-base font-bold mt-1.5 leading-snug">
-                    {highestStatus.headline}
+                    {highestStatus.info.severity === "NORMAL"
+                      ? "Semua Pos Normal"
+                      : `${highestStatus.info.label} di ${STATION_META[highestStatus.stationId].name}`}
                   </h2>
                 </div>
                 {prdStale && (
@@ -848,7 +859,7 @@ export default function PantauApp() {
                 )}
               </div>
               <p className="text-xs opacity-95 mt-1.5 leading-relaxed">
-                {arrivalInfo ??
+                {arrivalInfo?.body ??
                   "Pantauan otomatis aktif setiap 30 menit dari @kp2c_info. Tetap waspada saat hujan deras di hulu."}
               </p>
             </section>
@@ -865,7 +876,7 @@ export default function PantauApp() {
               {STATION_ORDER.map((id) => {
                 const meta = STATION_META[id];
                 const reading = latestReadingByStation(id);
-                const explicitLevel = explicitSiagaLabels[id] ?? stationLevels[id];
+                const explicitLevel: BarSeverity = explicitSiagaLabels[id] ?? stationLevels[id];
                 const tmaVal = reading?.tmaCm ?? null;
                 const badgeCls = levelBadgeClass(explicitLevel);
 
@@ -879,16 +890,16 @@ export default function PantauApp() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-sm font-bold text-[#181D1B]">
-                          {meta.label}
+                          {meta.name}
                         </span>
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeCls}`}
                         >
-                          {ALERT_LABEL[explicitLevel]}
+                          {SEVERITY_LABEL[explicitLevel]}
                         </span>
                       </div>
                       <p className="text-[11px] text-[#6B7772] mt-1">
-                        {meta.shortDesc} · Normal &lt; {meta.normalMaxCm} cm
+                        {meta.etaLabel} · Normal &lt; {meta.normalLimitCm} cm
                         {reading?.weather ? ` · ${reading.weather}` : ""}
                       </p>
                     </div>
@@ -1025,17 +1036,17 @@ export default function PantauApp() {
                             isSelected ? "text-white/85" : "text-[#6B7772]"
                           }`}
                         >
-                          {slot.dayName}
+                          {slot.weekday}
                         </span>
                         <span className="text-sm font-bold tabular-nums leading-tight mt-0.5">
-                          {slot.dayNumber}
+                          {slot.dayNum}
                         </span>
                         <span
                           className={`text-[9px] font-semibold truncate max-w-full leading-none mt-0.5 ${
                             isSelected ? "text-white/90" : "text-[#6B7772]"
                           }`}
                         >
-                          {slot.highestLevel ? ALERT_LABEL[slot.highestLevel] : "–"}
+                          {slot.level ? ALERT_LABEL[slot.level] : "–"}
                         </span>
                       </button>
                     );
@@ -1348,7 +1359,6 @@ export default function PantauApp() {
                   onChange={(e) => setMinLevel(e.target.value as AlertLevel)}
                   className="w-full min-h-[44px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] px-3 text-xs font-semibold text-[#181D1B]"
                 >
-                  <option value="SIAGA_4">Siaga 4 ke atas (Semua peringatan)</option>
                   <option value="SIAGA_3">Siaga 3 ke atas (Waspada)</option>
                   <option value="SIAGA_2">Siaga 2 ke atas (Siaga Tinggi)</option>
                   <option value="SIAGA_1">Siaga 1 saja (Bahaya Kritis)</option>
@@ -1381,7 +1391,7 @@ export default function PantauApp() {
                             : "bg-[#F4F6F5] text-[#181D1B] border-[#E5EAE8]"
                         }`}
                       >
-                        {STATION_META[id].label}
+                        {STATION_META[id].name}
                       </button>
                     );
                   })}
