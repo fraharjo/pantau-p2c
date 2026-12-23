@@ -136,7 +136,7 @@ export default function FloodMap({
 
   return (
     <div className="space-y-3">
-      <div className="relative rounded-xl border border-[#E5E7EB] overflow-hidden bg-[#E8ECEA]">
+      <div className="relative isolate z-0 rounded-xl border border-[#E5E7EB] overflow-hidden bg-[#E8ECEA]">
         <div
           ref={containerRef}
           className="w-full h-[300px]"
