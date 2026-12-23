@@ -13,6 +13,7 @@ export async function POST(req: NextRequest) {
     const tweetId = `manual-${Date.now()}`;
     const tweetUrl = "https://x.com/kp2c_info";
 
+    let skipPush = false;
     let report;
     if (contentType.includes("multipart/form-data")) {
       const formData = await req.formData();
@@ -38,7 +39,9 @@ export async function POST(req: NextRequest) {
         postedAt?: string;
         rawText?: string;
         readings?: unknown;
+        skipPush?: boolean;
       };
+      skipPush = Boolean(body.skipPush);
       const id = body.tweetId?.trim() || tweetId;
       if (await store.hasTweetId(id)) {
         return NextResponse.json({ status: "skipped", reason: "duplicate tweetId", tweetId: id });
@@ -58,7 +61,7 @@ export async function POST(req: NextRequest) {
     await store.saveReport(report);
 
     let pushResult = { sent: 0, failed: 0 };
-    if (alert.shouldNotify) {
+    if (alert.shouldNotify && !skipPush) {
       pushResult = await broadcastAlert(store, report, alert.severity, alert.reasons);
     }
 

@@ -172,7 +172,8 @@ export function parseFxTwitterRss(xml: string, handle = "kp2c_info"): TweetItem[
  * Free RSS adapter via FxTwitter / FxEmbed (`media.xml` & `feed.xml`).
  * Uses `count=10` (instead of heavy default 90) and falls back across FxEmbed hosts.
  */
-export function createFxTwitterRssSource(rssUrl?: string): TweetSource {
+export function createFxTwitterRssSource(rssUrl?: string, count = 10): TweetSource {
+  const safeCount = Math.min(100, Math.max(1, Math.round(count)));
   return {
     async fetchLatest(handle: string): Promise<TweetItem[]> {
       const cleanHandle = handle.replace(/^@/, "");
@@ -180,12 +181,12 @@ export function createFxTwitterRssSource(rssUrl?: string): TweetSource {
 
       const candidates = [
         ...(configuredUrl ? [configuredUrl] : []),
-        `https://fxtwitter.com/${cleanHandle}/media.xml?count=10`,
-        `https://fxtwitter.com/${cleanHandle}/feed.xml?count=10`,
+        `https://fxtwitter.com/${cleanHandle}/feed.xml?count=${safeCount}`,
+        `https://fxtwitter.com/${cleanHandle}/media.xml?count=${safeCount}`,
+        `https://fixupx.com/${cleanHandle}/feed.xml?count=${safeCount}`,
         `https://fxtwitter.com/${cleanHandle}/feed.xml`,
         `https://fxtwitter.com/${cleanHandle}/media.xml`,
         `https://fixupx.com/${cleanHandle}/feed.xml`,
-        `https://fixupx.com/${cleanHandle}/media.xml?count=10`,
       ].filter((url, idx, arr) => arr.indexOf(url) === idx);
 
       const errors: string[] = [];
@@ -224,12 +225,15 @@ export function createFxTwitterRssSource(rssUrl?: string): TweetSource {
   };
 }
 
-export async function fetchLatestKp2cTweets(source?: TweetSource): Promise<TweetItem[]> {
+export async function fetchLatestKp2cTweets(
+  source?: TweetSource,
+  options?: { count?: number }
+): Promise<TweetItem[]> {
   if (source) {
     return source.fetchLatest("kp2c_info");
   }
   if (process.env.TWITTER_API_URL && process.env.TWITTER_API_KEY) {
     return createHttpTweetSource().fetchLatest("kp2c_info");
   }
-  return createFxTwitterRssSource().fetchLatest("kp2c_info");
+  return createFxTwitterRssSource(undefined, options?.count ?? 10).fetchLatest("kp2c_info");
 }

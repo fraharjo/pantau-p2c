@@ -15,8 +15,10 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const tweets = await fetchLatestKp2cTweets();
-    return NextResponse.json({ status: "ok", tweets });
+    const rawCount = Number(req.nextUrl.searchParams.get("count") ?? "10");
+    const count = Number.isFinite(rawCount) ? Math.min(100, Math.max(1, Math.round(rawCount))) : 10;
+    const tweets = await fetchLatestKp2cTweets(undefined, { count });
+    return NextResponse.json({ status: "ok", count, tweets });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Gagal mengambil feed @kp2c_info";
     return NextResponse.json({ status: "error", error: message }, { status: 502 });

@@ -1,0 +1,33 @@
+name: Backfill KP2C History
+
+on:
+  workflow_dispatch:
+    inputs:
+      since_date:
+        description: "Ambil laporan mulai tanggal (YYYY-MM-DD WIB)"
+        required: true
+        default: "2026-12-14"
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Tesseract OCR (ind+eng)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-ind
+
+      - name: Run historical backfill (skipPush=true)
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SINCE_DATE: ${{ github.event.inputs.since_date || '2026-12-14' }}
+        run: node scripts/backfill-kp2c.mjs
