@@ -158,6 +158,7 @@ export default function PantauApp() {
   const [simCikeas, setSimCikeas] = useState(140);
   const [selectedBarStation, setSelectedBarStation] = useState<StationId | null>(null);
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
+  const datePickerRef = useRef<HTMLInputElement | null>(null);
 
   const [minLevel, setMinLevel] = useState<AlertLevel>("SIAGA_3");
   const [stations, setStations] = useState<StationId[]>(["p2c", "cileungsi", "cikeas"]);
