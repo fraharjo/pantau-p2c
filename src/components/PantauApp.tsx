@@ -23,6 +23,7 @@ import {
   getLatestStationReading,
   getLatestStationTma,
   getPrimaryStation,
+  getStationBarSeverity,
   getTodayWibDateKey,
   isDateInStrip,
   isReportDataStale,
@@ -58,32 +59,73 @@ const MAP_REPORTS_PER_PAGE = 3;
 function prdBannerStyle(level: StationBarSeverity) {
   if (level === "SIAGA_1") {
     return {
-      bg: "bg-[#C81E1E] text-white",
+      bg: "bg-[#B91C1C] text-white shadow-[0_6px_18px_rgba(185,28,28,0.22)]",
       badge: "bg-white/20 text-white",
     };
   }
   if (level === "SIAGA_2") {
     return {
-      bg: "bg-[#E56B00] text-white",
+      bg: "bg-[#E66E00] text-white shadow-[0_6px_18px_rgba(230,110,0,0.22)]",
       badge: "bg-white/20 text-white",
     };
   }
   if (level === "SIAGA_3" || level === "OVER_NORMAL") {
     return {
-      bg: "bg-[#D99B00] text-[#181D1B]",
-      badge: "bg-black/10 text-[#181D1B]",
+      bg: "bg-[#CA8A04] text-white shadow-[0_6px_18px_rgba(202,138,4,0.22)]",
+      badge: "bg-white/20 text-white",
     };
   }
   if (level === "SIAGA_4") {
     return {
-      bg: "bg-[#2563EB] text-white",
+      bg: "bg-[#2563EB] text-white shadow-[0_6px_18px_rgba(37,99,235,0.22)]",
       badge: "bg-white/20 text-white",
     };
   }
   return {
-    bg: "bg-[#168055] text-white",
+    bg: "bg-[#15803D] text-white shadow-[0_6px_18px_rgba(21,128,61,0.18)]",
     badge: "bg-white/20 text-white",
   };
+}
+
+function stationCardStyle(sev: StationBarSeverity) {
+  switch (sev) {
+    case "SIAGA_1":
+      return {
+        card: "bg-[#FEF2F2] border-[#B91C1C]/60 hover:border-[#B91C1C]",
+        status: "text-[#B91C1C] font-extrabold",
+        track: "bg-[#FECACA]",
+        fill: "bg-[#B91C1C]",
+      };
+    case "SIAGA_2":
+      return {
+        card: "bg-[#FFF7ED] border-[#E66E00]/60 hover:border-[#E66E00]",
+        status: "text-[#E66E00] font-extrabold",
+        track: "bg-[#FED7AA]",
+        fill: "bg-[#E66E00]",
+      };
+    case "SIAGA_3":
+    case "OVER_NORMAL":
+      return {
+        card: "bg-[#FEFCE8] border-[#CA8A04]/60 hover:border-[#CA8A04]",
+        status: "text-[#CA8A04] font-extrabold",
+        track: "bg-[#FEF08A]",
+        fill: "bg-[#CA8A04]",
+      };
+    case "SIAGA_4":
+      return {
+        card: "bg-[#EFF6FF] border-[#2563EB]/60 hover:border-[#2563EB]",
+        status: "text-[#2563EB] font-extrabold",
+        track: "bg-[#BFDBFE]",
+        fill: "bg-[#2563EB]",
+      };
+    default:
+      return {
+        card: "bg-white border-[#E5E9E7] hover:border-[#C5D5D0]",
+        status: "text-[#15803D] font-bold",
+        track: "bg-[#E9EEEC]",
+        fill: "bg-[#15803D]",
+      };
+  }
 }
 
 function levelBadgeClass(level: StationBarSeverity) {
@@ -787,33 +829,38 @@ export default function PantauApp() {
 
   return (
     <div className="max-w-md mx-auto min-h-screen bg-[#F4F6F5] relative pb-24 shadow-sm flex flex-col">
-      {/* Global Header */}
-      <header className="bg-white border-b border-[#E5EAE8] px-4 py-3 sticky top-0 z-30 flex items-center gap-3">
-        <div className="w-11 h-11 rounded-2xl bg-[#1F655E] flex items-center justify-center shrink-0 shadow-sm text-white">
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.1"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
-            <path d="M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
-            <path d="M12 3v5" />
-            <path d="M9.5 5.5 12 3l2.5 2.5" />
-          </svg>
+      {/* Global Header (sesuai desain HTML, tanpa tombol Admin) */}
+      <header className="px-4 pt-5 space-y-3">
+        <div className="flex items-center gap-3">
+          <div className="w-12 h-12 rounded-2xl bg-[#1F655E] flex items-center justify-center shadow-sm shrink-0 text-white">
+            <svg
+              width="26"
+              height="26"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="white"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M2 7c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+              <path d="M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+              <path d="M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+            </svg>
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-[21px] font-extrabold tracking-tight text-[#181D1B] leading-tight">
+              Siaga P2C
+            </h1>
+            <p className="text-[12.5px] font-medium text-[#5F6B66]">
+              Pertemuan Sungai Cileungsi–Cikeas
+            </p>
+          </div>
         </div>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-[15px] font-bold tracking-tight text-[#181D1B] leading-tight">
-            Siaga P2C
-          </h1>
-          <p className="text-[11px] font-medium text-[#6B7772] leading-tight">
-            Pertemuan Sungai Cileungsi–Cikeas
-          </p>
-          <p className="text-[11px] font-semibold text-[#1F655E] mt-0.5 whitespace-normal">
+
+        <div className="border-t border-[#E5E9E7] pt-2.5">
+          <p className="text-[12.5px] font-medium text-[#5F6B66] leading-snug whitespace-normal">
             {loading && !latest
               ? "Memuat data KP2C..."
               : `Data KP2C · ${displayHeaderTime || "Belum ada data"}`}
@@ -838,116 +885,179 @@ export default function PantauApp() {
 
         {/* TAB 1: BERANDA */}
         {tab === "home" && (
-          <div className="space-y-4">
-            {/* Dynamic Status Banner */}
-            <section className={`rounded-2xl p-4 shadow-sm ${bannerStyles.bg}`}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <span
-                    className={`inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${bannerStyles.badge}`}
-                  >
-                    {highestStatus.info.label}
-                  </span>
-                  <h2 className="text-base font-bold mt-1.5 leading-snug">
-                    {highestStatus.info.severity === "NORMAL"
-                      ? "Semua Pos Normal"
-                      : `${highestStatus.info.label} di ${STATION_META[highestStatus.stationId].name}`}
-                  </h2>
-                </div>
-                {prdStale && (
-                  <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-black/20">
-                    Data Lama
-                  </span>
-                )}
-              </div>
-              <p className="text-xs opacity-95 mt-1.5 leading-relaxed">
-                {arrivalInfo?.body ??
-                  "Pantauan otomatis aktif setiap 30 menit dari @kp2c_info. Tetap waspada saat hujan deras di hulu."}
-              </p>
-            </section>
-
-            {/* 4 Stacked Clickable Station Cards */}
-            <section className="space-y-2.5">
-              <div className="flex items-center justify-between px-0.5">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#6B7772]">
-                  Tinggi Muka Air (TMA) Saat Ini
-                </h3>
-                <span className="text-[11px] text-[#6B7772]">Ketuk pos untuk grafik</span>
-              </div>
-
-              {STATION_ORDER.map((id) => {
-                const meta = STATION_META[id];
-                const reading = latestReadingByStation(id);
-                const explicitLevel: StationBarSeverity = explicitSiagaLabels[id] ?? stationLevels[id];
-                const tmaVal = reading?.tmaCm ?? null;
-                const badgeCls = levelBadgeClass(explicitLevel);
-
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => openStationInGrafik(id)}
-                    className="w-full text-left bg-white rounded-2xl border border-[#E5EAE8] p-3.5 shadow-sm hover:border-[#1F655E] transition-colors flex items-center justify-between gap-3 min-h-[44px]"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-bold text-[#181D1B]">
-                          {meta.name}
-                        </span>
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeCls}`}
-                        >
-                          {SEVERITY_LABEL[explicitLevel]}
-                        </span>
+          <div className="space-y-3.5">
+            {loading && !latest ? (
+              /* Neutral Loading Skeleton (mencegah flash hijau -> oren saat buka/refresh) */
+              <div className="space-y-3.5 animate-pulse">
+                <div className="rounded-2xl bg-[#E5E9E7] h-24 w-full" />
+                <div className="space-y-2.5">
+                  {[0, 1, 2, 3].map((i) => (
+                    <div
+                      key={i}
+                      className="rounded-2xl bg-white border border-[#E5E9E7] p-4 space-y-2.5"
+                    >
+                      <div className="flex justify-between">
+                        <div className="h-4 w-32 rounded bg-[#E5E9E7]" />
+                        <div className="h-4 w-14 rounded bg-[#E5E9E7]" />
                       </div>
-                      <p className="text-[11px] text-[#6B7772] mt-1">
-                        {meta.etaLabel} · Normal &lt; {meta.normalLimitCm} cm
-                        {reading?.weather ? ` · ${reading.weather}` : ""}
-                      </p>
+                      <div className="h-7 w-24 rounded bg-[#E5E9E7]" />
+                      <div className="h-2 w-full rounded-full bg-[#E9EEEC]" />
+                      <div className="h-3 w-28 rounded bg-[#E5E9E7]" />
                     </div>
-
-                    <div className="text-right shrink-0">
-                      <p className="text-lg font-extrabold tabular-nums text-[#181D1B] leading-none">
-                        {tmaVal !== null ? formatTma(tmaVal) : "–"}
-                      </p>
-                      <span className="text-[10px] font-semibold text-[#1F655E] inline-block mt-1">
-                        Detail ›
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </section>
-
-            {/* Station Bar Chart */}
-            <StationBarChart
-              stationId={activeBarStation}
-              readings={effectiveReadings}
-              rawText={latest?.rawText}
-              onChangeStation={(id) => setSelectedBarStation(id)}
-            />
-
-            {/* CTA Lapor Banjir */}
-            <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 shadow-sm flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h3 className="text-sm font-bold text-[#181D1B]">
-                  Daerah kamu sudah kena banjir?
-                </h3>
-                <p className="text-xs text-[#6B7772] mt-0.5">
-                  Tandai titik genangan agar warga sekitar bisa menghindar.
-                </p>
+                  ))}
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setTab("map");
-                  setReportOpen(true);
-                }}
-                className="shrink-0 min-h-[44px] px-4 py-2 rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] text-white text-xs font-bold shadow-sm transition-colors"
-              >
-                Lapor Banjir
-              </button>
-            </section>
+            ) : (
+              <>
+                {/* Banner Peringatan Utama */}
+                <section className={`rounded-2xl p-4 ${bannerStyles.bg}`}>
+                  <div className="flex items-start gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0 mt-0.5">
+                      {highestStatus.info.severity === "NORMAL" ? (
+                        <svg
+                          width="20"
+                          height="20"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="white"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M20 6 9 17l-5-5" />
+                        </svg>
+                      ) : (
+                        <svg
+                          width="20"
+                          height="20"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="white"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                          <line x1="12" y1="9" x2="12" y2="13" />
+                          <line x1="12" y1="17" x2="12.01" y2="17" />
+                        </svg>
+                      )}
+                    </div>
+                    <div className="space-y-1 min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-[17px] font-extrabold tracking-tight leading-snug">
+                          {highestStatus.info.severity === "NORMAL"
+                            ? "Semua pos Normal"
+                            : `${highestStatus.info.label} di ${STATION_META[highestStatus.stationId].name}`}
+                        </h2>
+                        {prdStale && (
+                          <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-black/20">
+                            Data Lama
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[12.5px] leading-relaxed text-white/95 font-medium">
+                        {arrivalInfo?.body ??
+                          "Aliran Sungai Cileungsi, Cikeas, P2C, dan Bendung Bekasi masih dalam batas normal."}
+                      </p>
+                    </div>
+                  </div>
+                </section>
+
+                {/* 4 Kartu Status Pos Pantau (Progress Bar Cards) */}
+                <section className="space-y-2.5">
+                  {STATION_ORDER.map((id) => {
+                    const meta = STATION_META[id];
+                    const reading = latestReadingByStation(id);
+                    const tmaVal = reading?.tmaCm ?? null;
+                    const sevInfo =
+                      tmaVal !== null
+                        ? getStationBarSeverity(id, tmaVal, explicitSiagaLabels[id], true)
+                        : null;
+                    const sev: StationBarSeverity = sevInfo?.severity ?? "NORMAL";
+                    const cardStyle = stationCardStyle(sev);
+                    const pct =
+                      tmaVal !== null
+                        ? Math.max(4, Math.min(100, Math.round((tmaVal / meta.normalLimitCm) * 100)))
+                        : 0;
+                    const footerText =
+                      id === "cileungsi"
+                        ? "Ke P2C: 3–4 jam"
+                        : id === "cikeas"
+                          ? "Ke P2C: 2–3 jam"
+                          : id === "p2c"
+                            ? highestStatus.info.severity !== "NORMAL" && sev === "NORMAL"
+                              ? "Belum terdampak air kiriman"
+                              : "Titik pertemuan hulu"
+                            : "Dari P2C: 1,5–2 jam";
+
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => openStationInGrafik(id)}
+                        className={`w-full text-left rounded-2xl border p-4 active:scale-[0.99] transition space-y-2 ${cardStyle.card}`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="text-[14.5px] font-bold text-[#181D1B]">
+                            {meta.name}
+                          </h3>
+                          <span className={`text-[12.5px] ${cardStyle.status}`}>
+                            {tmaVal !== null ? SEVERITY_LABEL[sev] : "–"}
+                          </span>
+                        </div>
+
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="text-[28px] font-extrabold tracking-tight text-[#181D1B] leading-none tabular-nums">
+                            {tmaVal !== null ? formatTma(tmaVal, reading?.isPlus) : "–"}
+                          </span>
+                          <span className="text-[12.5px] font-medium text-[#5F6B66]">
+                            cm · batas {meta.normalLimitCm}
+                          </span>
+                        </div>
+
+                        <div className={`w-full h-2 rounded-full overflow-hidden ${cardStyle.track}`}>
+                          <div
+                            className={`h-full rounded-full ${cardStyle.fill}`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+
+                        <p className="text-[11.5px] font-medium text-[#5F6B66]">
+                          {footerText}
+                          {reading?.weather ? ` · ${reading.weather}` : ""}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </section>
+
+                {/* Station Bar Chart */}
+                <StationBarChart
+                  stationId={activeBarStation}
+                  readings={effectiveReadings}
+                  rawText={latest?.rawText}
+                  onChangeStation={(id) => setSelectedBarStation(id)}
+                />
+
+                {/* CTA Lapor Banjir */}
+                <section className="rounded-2xl bg-white border border-[#E5E9E7] p-4 flex items-center justify-between gap-3">
+                  <p className="text-[14px] font-bold text-[#181D1B] leading-snug">
+                    Daerah kamu sudah kena banjir?
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTab("map");
+                      setReportOpen(true);
+                    }}
+                    className="shrink-0 min-h-[44px] rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] active:scale-95 transition text-white text-[13px] font-bold px-4 py-2.5 shadow-sm"
+                  >
+                    Lapor Banjir
+                  </button>
+                </section>
+              </>
+            )}
           </div>
         )}
 
