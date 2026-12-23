@@ -78,7 +78,28 @@ describe("fetchLatestKp2cTweets", () => {
 
     const tweets = await fetchLatestKp2cTweets();
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0][0]).toBe("https://fxtwitter.com/kp2c_info/feed.xml");
+    expect(fetchMock.mock.calls[0][0]).toBe("https://fxtwitter.com/kp2c_info/media.xml?count=10");
+    expect(tweets[0].tweetId).toBe("200300400500");
+  });
+
+  it("falls back to feed.xml?count=10 when media.xml returns HTTP 500", async () => {
+    delete process.env.TWITTER_API_URL;
+    delete process.env.TWITTER_API_KEY;
+    delete process.env.TWEET_RSS_URL;
+
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response("upstream error", { status: 500 }))
+      .mockResolvedValueOnce(
+        new Response(SAMPLE_RSS, {
+          status: 200,
+          headers: { "content-type": "application/rss+xml" },
+        })
+      );
+
+    const tweets = await fetchLatestKp2cTweets();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][0]).toBe("https://fxtwitter.com/kp2c_info/feed.xml?count=10");
     expect(tweets[0].tweetId).toBe("200300400500");
   });
 });
