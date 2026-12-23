@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthorized } from "@/lib/admin-auth";
-import { classifyP2CLevel, evaluateAlertTrigger, getLatestStationTma } from "@/lib/flood";
+import {
+  addDaysToDateKey,
+  annotateReadingRollover,
+  classifyP2CLevel,
+  evaluateAlertTrigger,
+  getLatestStationTma,
+} from "@/lib/flood";
 import { parseKp2cWhatsAppReport } from "@/lib/kp2c-parser";
 import { broadcastAlert } from "@/lib/push";
 import { getStore } from "@/lib/store";
@@ -67,8 +73,16 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const latestTime = parsed.readings[parsed.readings.length - 1]?.observedTime ?? null;
-    const postedAt = buildPostedAtIso(parsed.reportDateKey, latestTime, checkedAt);
+    const annotated = annotateReadingRollover(parsed.readings).sort(
+      (a, b) => a.effectiveMinutes - b.effectiveMinutes
+    );
+    const latestAnnotated = annotated[annotated.length - 1] ?? null;
+    const latestTime = latestAnnotated?.timeKey ?? null;
+    const effectiveDateKey =
+      parsed.reportDateKey && latestAnnotated && latestAnnotated.dayOffset > 0
+        ? addDaysToDateKey(parsed.reportDateKey, latestAnnotated.dayOffset)
+        : parsed.reportDateKey;
+    const postedAt = buildPostedAtIso(effectiveDateKey, latestTime, checkedAt);
 
     const report: Kp2cReport = {
       tweetId,
