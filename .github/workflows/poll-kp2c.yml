@@ -23,5 +23,11 @@ jobs:
           if [ -n "$CRON_SECRET" ]; then
             AUTH_HEADER=(-H "Authorization: Bearer $CRON_SECRET")
           fi
-          curl -sfS -X POST "${AUTH_HEADER[@]}" "${APP_URL%/}/api/ingest/poll"
-          echo ""
+          RESPONSE=$(curl -sS -w "\n%{http_code}" -X POST "${AUTH_HEADER[@]}" "${APP_URL%/}/api/ingest/poll")
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed '$d')
+          echo "HTTP Status: $HTTP_CODE"
+          echo "Response: $BODY"
+          if [ "$HTTP_CODE" -ge 400 ]; then
+            exit 1
+          fi
