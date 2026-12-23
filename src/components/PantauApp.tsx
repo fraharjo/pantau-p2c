@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import ImpactChart, { type ChartPoint } from "@/components/ImpactChart";
 import FloodMap from "@/components/FloodMap";
 import StationBarChart from "@/components/StationBarChart";
@@ -9,6 +9,7 @@ import {
   FLOOD_DEPTH_META,
   STATION_META,
   buildDailyChartGroups,
+  buildDateStripSlots,
   classifyP2CLevel,
   formatReportHeaderTime,
   formatTma,
@@ -308,6 +309,11 @@ export default function PantauApp() {
     }
     return buildDailyChartGroups(allReports);
   }, [status?.history, status?.latestReport]);
+
+  const dateStripSlots = useMemo(
+    () => buildDateStripSlots(dailyChartGroups, 6),
+    [dailyChartGroups]
+  );
 
   const activeDayGroup = useMemo(() => {
     if (dailyChartGroups.length === 0) return null;
@@ -954,27 +960,101 @@ export default function PantauApp() {
                     </button>
                   </div>
 
-                  {dailyChartGroups.length > 1 && (
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-                      {dailyChartGroups.map((group) => {
-                        const active = activeDayGroup?.dateKey === group.dateKey;
-                        return (
-                          <button
-                            key={group.dateKey}
-                            type="button"
-                            onClick={() => setSelectedDateKey(group.dateKey)}
-                            className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap border cursor-pointer transition ${
-                              active
-                                ? "bg-[#0d6e6e] text-white border-[#0d6e6e]"
-                                : "bg-[#f8faf8] text-[#556560] border-[#dde3de] hover:border-[#0d6e6e]"
+                  <div className="grid grid-cols-7 gap-2 overflow-x-auto pb-1">
+                    {dateStripSlots.map((slot) => {
+                      const active = activeDayGroup?.dateKey === slot.dateKey;
+                      const levelLabel = slot.level ? ALERT_LABEL[slot.level] : "-";
+                      const levelTextColor = active
+                        ? "text-white"
+                        : slot.level === "SIAGA_1"
+                        ? "text-[#b91c1c]"
+                        : slot.level === "SIAGA_2"
+                        ? "text-[#c2410c]"
+                        : slot.level === "SIAGA_3"
+                        ? "text-[#b45309]"
+                        : slot.level === "NORMAL"
+                        ? "text-[#2F6B66]"
+                        : "text-[#6b7b76]";
+
+                      return (
+                        <button
+                          key={slot.dateKey}
+                          type="button"
+                          disabled={!slot.hasData}
+                          onClick={() => setSelectedDateKey(slot.dateKey)}
+                          className={`flex flex-col items-center justify-center rounded-xl border px-1.5 py-2.5 min-w-[54px] transition ${
+                            active
+                              ? "bg-[#2F6B66] border-[#2F6B66] text-white shadow-sm cursor-pointer"
+                              : slot.hasData
+                              ? "bg-white border-[#dde3de] text-[#16201d] hover:border-[#2F6B66] cursor-pointer"
+                              : "bg-white border-[#e6ebe7] text-[#6b7b76] cursor-default opacity-85"
+                          }`}
+                        >
+                          <span
+                            className={`text-[11px] font-medium leading-tight ${
+                              active ? "text-white/90" : "text-[#556560]"
                             }`}
                           >
-                            {group.label}
-                          </button>
-                        );
-                      })}
+                            {slot.weekday}
+                          </span>
+                          <span className="text-lg font-bold leading-snug">
+                            {slot.dayNum}
+                          </span>
+                          <span
+                            className={`text-[10px] font-semibold leading-tight whitespace-nowrap ${levelTextColor}`}
+                          >
+                            {levelLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
+
+                    <div className="relative flex">
+                      <input
+                        ref={datePickerRef}
+                        type="date"
+                        aria-label="Pilih tanggal lain"
+                        value={activeDayGroup?.dateKey ?? ""}
+                        onChange={(e) => {
+                          if (e.target.value) setSelectedDateKey(e.target.value);
+                        }}
+                        className="sr-only"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const el = datePickerRef.current;
+                          if (!el) return;
+                          if (typeof el.showPicker === "function") {
+                            el.showPicker();
+                          } else {
+                            el.focus();
+                            el.click();
+                          }
+                        }}
+                        className="w-full flex flex-col items-center justify-center gap-1 rounded-xl border border-[#dde3de] bg-white px-1.5 py-2.5 min-w-[54px] text-[#2F6B66] hover:border-[#2F6B66] cursor-pointer transition"
+                      >
+                        <svg
+                          className="w-5 h-5"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                          <line x1="16" y1="2" x2="16" y2="6" />
+                          <line x1="8" y1="2" x2="8" y2="6" />
+                          <line x1="3" y1="10" x2="21" y2="10" />
+                        </svg>
+                        <span className="text-[10px] font-semibold leading-tight">
+                          Lainnya
+                        </span>
+                      </button>
                     </div>
-                  )}
+                  </div>
 
                   <ImpactChart
                     points={chartPoints}
