@@ -21,8 +21,9 @@ export async function POST(req: NextRequest) {
     const tweets = await fetchLatestKp2cTweets();
     const relevant = tweets.filter(
       (t) =>
+        /\/kp2c_info\/status\/\d+/i.test(t.tweetUrl) &&
         t.imageUrls.length > 0 &&
-        /kp2c|tma|siaga|cileungsi|cikeas/i.test(t.text)
+        /infokp2c|#tma|\btma\b|cileungsi|cikeas/i.test(t.text)
     );
 
     if (relevant.length === 0) {
