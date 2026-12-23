@@ -169,31 +169,55 @@ export function parseFxTwitterRss(xml: string, handle = "kp2c_info"): TweetItem[
 }
 
 /**
- * Free RSS adapter via FxTwitter / FxEmbed (`https://fxtwitter.com/{handle}/feed.xml`).
+ * Free RSS adapter via FxTwitter / FxEmbed (`media.xml` & `feed.xml`).
+ * Uses `count=10` (instead of heavy default 90) and falls back across FxEmbed hosts.
  */
 export function createFxTwitterRssSource(rssUrl?: string): TweetSource {
   return {
     async fetchLatest(handle: string): Promise<TweetItem[]> {
       const cleanHandle = handle.replace(/^@/, "");
-      const targetUrl =
-        rssUrl ??
-        process.env.TWEET_RSS_URL ??
-        `https://fxtwitter.com/${cleanHandle}/feed.xml`;
+      const configuredUrl = rssUrl ?? process.env.TWEET_RSS_URL?.trim();
 
-      const res = await fetch(targetUrl, {
-        headers: {
-          "User-Agent": "pantau-p2c/1.0",
-          Accept: "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
-        },
-        cache: "no-store",
-      });
+      const candidates = [
+        ...(configuredUrl ? [configuredUrl] : []),
+        `https://fxtwitter.com/${cleanHandle}/media.xml?count=10`,
+        `https://fxtwitter.com/${cleanHandle}/feed.xml?count=10`,
+        `https://fixupx.com/${cleanHandle}/media.xml?count=10`,
+        `https://fixupx.com/${cleanHandle}/feed.xml?count=10`,
+      ].filter((url, idx, arr) => arr.indexOf(url) === idx);
 
-      if (!res.ok) {
-        throw new Error(`FxTwitter RSS HTTP ${res.status}: gagal mengambil feed @${cleanHandle}`);
+      const errors: string[] = [];
+
+      for (const targetUrl of candidates) {
+        try {
+          const res = await fetch(targetUrl, {
+            headers: {
+              "User-Agent": "pantau-p2c/1.0 (+https://github.com/fraharjo/pantau-p2c)",
+              Accept: "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
+            },
+            cache: "no-store",
+          });
+
+          if (!res.ok) {
+            const snippet = (await res.text().catch(() => ""))
+              .replace(/\s+/g, " ")
+              .trim()
+              .slice(0, 160);
+            errors.push(`${targetUrl} -> HTTP ${res.status}${snippet ? ` (${snippet})` : ""}`);
+            continue;
+          }
+
+          const xml = await res.text();
+          return parseFxTwitterRss(xml, cleanHandle);
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : String(err);
+          errors.push(`${targetUrl} -> ${msg}`);
+        }
       }
 
-      const xml = await res.text();
-      return parseFxTwitterRss(xml, cleanHandle);
+      throw new Error(
+        `FxTwitter RSS gagal untuk @${cleanHandle}: ${errors.join(" | ")}`
+      );
     },
   };
 }
