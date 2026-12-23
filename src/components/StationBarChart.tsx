@@ -5,6 +5,7 @@ import {
   formatTma,
   getStationBarSeverity,
   parseExplicitSiagaLabels,
+  sortStationReadingsChronological,
 } from "@/lib/flood";
 import type { StationId, StationReading } from "@/lib/types";
 
@@ -22,7 +23,9 @@ export default function StationBarChart({
   onChangeStation,
 }: StationBarChartProps) {
   const meta = STATION_META[stationId];
-  const stationReadings = readings.filter((r) => r.stationId === stationId);
+  const stationReadings = sortStationReadingsChronological(
+    readings.filter((r) => r.stationId === stationId)
+  );
   const explicitLabels = parseExplicitSiagaLabels(rawText);
   const explicitForStation = explicitLabels[stationId] ?? null;
 
