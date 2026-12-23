@@ -70,6 +70,7 @@ export default function AdminPage() {
   const [uploadFiles, setUploadFiles] = useState<File[]>([]);
   const [uploadStatus, setUploadStatus] = useState("");
   const [uploadBusy, setUploadBusy] = useState(false);
+  const [duplicateFound, setDuplicateFound] = useState(false);
 
   // Tab 2: Reports
   const [reports, setReports] = useState<FloodAreaReport[]>([]);
@@ -172,8 +173,7 @@ export default function AdminPage() {
     }
   }
 
-  async function handlePasteSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function submitKp2cText(force: boolean) {
     if (!pasteText.trim()) return;
     if (!parsedPreview || parsedPreview.readings.length === 0) {
       setUploadStatus("Tidak ditemukan baris 'Jam HH.MM tma N' yang valid pada teks.");
@@ -181,7 +181,8 @@ export default function AdminPage() {
     }
 
     setUploadBusy(true);
-    setUploadStatus("Menyimpan laporan KP2C...");
+    setDuplicateFound(false);
+    setUploadStatus(force ? "Menimpa laporan KP2C lama..." : "Menyimpan laporan KP2C...");
     try {
       const res = await fetch("/api/admin/kp2c", {
         method: "POST",
@@ -189,7 +190,7 @@ export default function AdminPage() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${adminSecret}`,
         },
-        body: JSON.stringify({ rawText: pasteText, sendPush }),
+        body: JSON.stringify({ rawText: pasteText, sendPush, force }),
       });
       const data = (await res.json()) as {
         status?: string;
@@ -202,8 +203,9 @@ export default function AdminPage() {
       if (!res.ok) throw new Error(data.error || "Gagal menyimpan laporan KP2C.");
 
       if (data.status === "skipped" && data.reason === "duplicate") {
+        setDuplicateFound(true);
         setUploadStatus(
-          "Laporan ini sudah pernah disimpan — tidak dibuat data ganda."
+          "Laporan dengan tanggal & pembacaan yang sama sudah ada. Jika sebelumnya teks belum lengkap (terpotong), klik 'Timpa Data Lama' di bawah untuk memperbarui."
         );
         return;
       }
@@ -217,7 +219,7 @@ export default function AdminPage() {
           ? ` · ${data.parsed?.unparsedCount} baris gagal dibaca tetap disimpan di teks asli`
           : "";
       setUploadStatus(
-        `Berhasil disimpan! (${data.parsed?.readingCount ?? parsedPreview.readings.length} pembacaan)${alertInfo}${warnInfo}`
+        `${force ? "Berhasil diperbarui" : "Berhasil disimpan"}! (${data.parsed?.readingCount ?? parsedPreview.readings.length} pembacaan)${alertInfo}${warnInfo}`
       );
       setPasteText("");
     } catch (err: unknown) {
@@ -225,6 +227,11 @@ export default function AdminPage() {
     } finally {
       setUploadBusy(false);
     }
+  }
+
+  async function handlePasteSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    await submitKp2cText(false);
   }
 
   async function handleUpload(e: React.FormEvent) {
@@ -576,8 +583,18 @@ export default function AdminPage() {
             </section>
 
             {uploadStatus && (
-              <div className="rounded-xl bg-[#EEF6F4] border border-[#CDE3DE] p-3 text-xs font-medium text-[#1F655E]">
-                {uploadStatus}
+              <div className="rounded-xl bg-[#EEF6F4] border border-[#CDE3DE] p-3 text-xs font-medium text-[#1F655E] space-y-2.5">
+                <p>{uploadStatus}</p>
+                {duplicateFound && (
+                  <button
+                    type="button"
+                    disabled={uploadBusy}
+                    onClick={() => void submitKp2cText(true)}
+                    className="w-full min-h-[40px] rounded-xl bg-[#E66E00] hover:bg-[#C25B00] text-white text-xs font-bold transition-colors disabled:opacity-40"
+                  >
+                    {uploadBusy ? "Memperbarui..." : "Timpa Data Lama dengan Teks Ini"}
+                  </button>
+                )}
               </div>
             )}
           </div>
