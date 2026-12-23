@@ -8,21 +8,27 @@ import {
   ALERT_LABEL,
   FLOOD_DEPTH_META,
   STATION_META,
+  addDaysToDateKey,
   buildDailyChartGroups,
   buildDateStripSlots,
   classifyP2CLevel,
   formatDateKeyLabel,
   formatMonthYearLabel,
   formatReportHeaderTime,
+  formatSelectedDateHeader,
   formatTma,
   getArrivalWindowText,
+  getDefaultStripStart,
   getEffectiveReadings,
   getLatestStationTma,
   getPrimaryStation,
+  getTodayWibDateKey,
+  isDateInStrip,
   isReportDataStale,
   parseReadingsFromRawText,
   parseStationLevelsFromRawText,
   projectP2CPeak,
+  shiftStripStart,
 } from "@/lib/flood";
 import type {
   AlertLevel,
@@ -160,6 +166,7 @@ export default function PantauApp() {
   const [simCikeas, setSimCikeas] = useState(140);
   const [selectedBarStation, setSelectedBarStation] = useState<StationId | null>(null);
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
+  const [stripStartDateKey, setStripStartDateKey] = useState<string | null>(null);
   const datePickerRef = useRef<HTMLInputElement | null>(null);
 
   const [minLevel, setMinLevel] = useState<AlertLevel>("SIAGA_3");
@@ -313,15 +320,29 @@ export default function PantauApp() {
     return buildDailyChartGroups(allReports);
   }, [status?.history, status?.latestReport]);
 
-  const dateStripSlots = useMemo(
-    () => buildDateStripSlots(dailyChartGroups, 5, selectedDateKey),
-    [dailyChartGroups, selectedDateKey]
+  const maxDateKey = useMemo(() => {
+    const newestReportDate = dailyChartGroups.find((g) => /^\d{4}-\d{2}-\d{2}$/.test(g.dateKey))?.dateKey;
+    const todayWib = getTodayWibDateKey();
+    if (!newestReportDate) return todayWib;
+    return newestReportDate > todayWib ? todayWib : newestReportDate;
+  }, [dailyChartGroups]);
+
+  const effectiveStripStart = useMemo(
+    () => stripStartDateKey ?? getDefaultStripStart(dailyChartGroups, 5),
+    [stripStartDateKey, dailyChartGroups]
   );
+
+  const dateStripSlots = useMemo(
+    () => buildDateStripSlots(dailyChartGroups, 5, effectiveStripStart),
+    [dailyChartGroups, effectiveStripStart]
+  );
+
+  const canShiftNext = addDaysToDateKey(effectiveStripStart, 4) < maxDateKey;
 
   const effectiveDateKey = selectedDateKey ?? dailyChartGroups[0]?.dateKey ?? null;
 
   const activeMonthLabel = useMemo(() => {
-    const key = effectiveDateKey ?? dateStripSlots[dateStripSlots.length - 1]?.dateKey ?? "";
+    const key = dateStripSlots[dateStripSlots.length - 1]?.dateKey ?? effectiveDateKey ?? "";
     return key ? formatMonthYearLabel(key) : "";
   }, [effectiveDateKey, dateStripSlots]);
 
@@ -332,6 +353,14 @@ export default function PantauApp() {
 
   const isViewingLatestDay =
     Boolean(activeDayGroup) && activeDayGroup?.dateKey === dailyChartGroups[0]?.dateKey;
+
+  const displayHeaderTime = useMemo(() => {
+    if (tab === "chart" && effectiveDateKey) {
+      const latestTimeOnDay = activeDayGroup?.points[activeDayGroup.points.length - 1]?.label;
+      return formatSelectedDateHeader(effectiveDateKey, latestTimeOnDay);
+    }
+    return headerTime;
+  }, [tab, effectiveDateKey, activeDayGroup, headerTime]);
 
   const chartPoints: ChartPoint[] = useMemo(() => {
     const base = activeDayGroup?.points ?? [];
@@ -703,7 +732,7 @@ export default function PantauApp() {
           </h1>
           <p className="text-xs text-[#55645E]">
             Laporan KP2C (@kp2c_info)
-            {headerTime ? ` · ${headerTime}` : ""}
+            {displayHeaderTime ? ` · ${displayHeaderTime}` : ""}
           </p>
         </header>
 
@@ -953,43 +982,78 @@ export default function PantauApp() {
             {/* TAB 2: GRAFIK DAMPAK */}
             {tab === "chart" && (
               <div className="space-y-3.5">
-                {/* Month & Kalender button above 5-day date strip */}
+                {/* Month, ‹ › arrows (±5 days, only changes stripStart) & Kalender button */}
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-[16px] font-bold text-[#0f1f1c] capitalize">
+                  <h2 className="text-[16px] font-bold text-[#0f1f1c] capitalize truncate">
                     {activeMonthLabel || "Riwayat"}
                   </h2>
-                  <div className="relative">
-                    <input
-                      ref={datePickerRef}
-                      type="date"
-                      aria-label="Pilih tanggal dari kalender"
-                      value={effectiveDateKey ?? ""}
-                      onChange={(e) => {
-                        if (e.target.value) setSelectedDateKey(e.target.value);
-                      }}
-                      className="sr-only"
-                    />
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
-                      onClick={() => {
-                        const el = datePickerRef.current;
-                        if (!el) return;
-                        const maybePicker = el as HTMLInputElement & { showPicker?: () => void };
-                        if (typeof maybePicker.showPicker === "function") {
-                          maybePicker.showPicker();
-                        } else {
-                          el.focus();
-                          el.click();
-                        }
-                      }}
-                      className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl border border-[#dde3de] bg-white text-xs font-semibold text-[#2F6B66] hover:border-[#2F6B66] cursor-pointer transition"
+                      aria-label="5 hari sebelumnya"
+                      onClick={() =>
+                        setStripStartDateKey(
+                          shiftStripStart(effectiveStripStart, -5, maxDateKey, 5)
+                        )
+                      }
+                      className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl border border-[#dde3de] bg-white text-lg font-semibold text-[#2F6B66] hover:border-[#2F6B66] cursor-pointer transition"
                     >
-                      Kalender
+                      ‹
                     </button>
+                    <button
+                      type="button"
+                      aria-label="5 hari berikutnya"
+                      disabled={!canShiftNext}
+                      onClick={() =>
+                        setStripStartDateKey(
+                          shiftStripStart(effectiveStripStart, 5, maxDateKey, 5)
+                        )
+                      }
+                      className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl border border-[#dde3de] bg-white text-lg font-semibold text-[#2F6B66] hover:border-[#2F6B66] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
+                    >
+                      ›
+                    </button>
+                    <div className="relative">
+                      <input
+                        ref={datePickerRef}
+                        type="date"
+                        aria-label="Pilih tanggal dari kalender"
+                        max={maxDateKey}
+                        value={effectiveDateKey ?? ""}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (!val || val > maxDateKey) return;
+                          setSelectedDateKey(val);
+                          if (!isDateInStrip(val, effectiveStripStart, 5)) {
+                            const maxStart = addDaysToDateKey(maxDateKey, -4);
+                            const candidate = addDaysToDateKey(val, -2);
+                            setStripStartDateKey(candidate > maxStart ? maxStart : candidate);
+                          }
+                        }}
+                        className="sr-only"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const el = datePickerRef.current;
+                          if (!el) return;
+                          const maybePicker = el as HTMLInputElement & { showPicker?: () => void };
+                          if (typeof maybePicker.showPicker === "function") {
+                            maybePicker.showPicker();
+                          } else {
+                            el.focus();
+                            el.click();
+                          }
+                        }}
+                        className="inline-flex items-center justify-center min-h-[44px] px-3.5 rounded-xl border border-[#dde3de] bg-white text-xs font-semibold text-[#2F6B66] hover:border-[#2F6B66] cursor-pointer transition"
+                      >
+                        Kalender
+                      </button>
+                    </div>
                   </div>
                 </div>
 
-                {/* 5 equal-width date cards (fits cleanly at 360px with zero clipping) */}
+                {/* 5 equal-width date cards (clicking ONLY calls setSelectedDateKey) */}
                 <div className="grid grid-cols-5 gap-1.5">
                   {dateStripSlots.map((slot) => {
                     const active = effectiveDateKey === slot.dateKey;
@@ -1051,7 +1115,10 @@ export default function PantauApp() {
                     {dailyChartGroups[0] && (
                       <button
                         type="button"
-                        onClick={() => setSelectedDateKey(null)}
+                        onClick={() => {
+                          setSelectedDateKey(null);
+                          setStripStartDateKey(null);
+                        }}
                         className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl bg-[#2F6B66] hover:bg-[#245652] text-white text-xs font-semibold cursor-pointer transition"
                       >
                         Kembali ke terbaru ({dailyChartGroups[0].label})
@@ -1065,22 +1132,24 @@ export default function PantauApp() {
                     projectedP2CPeakCm={projectedPeak}
                     showProjection={isViewingLatestDay}
                     headerAction={
-                      <button
-                        type="button"
-                        onClick={() => setSimMode((v) => !v)}
-                        className={`inline-flex items-center justify-center min-h-[44px] text-xs px-3.5 rounded-xl border font-semibold cursor-pointer transition whitespace-nowrap ${
-                          simMode
-                            ? "border-[#2F6B66] bg-[#2F6B66] text-white"
-                            : "border-[#cbd5cf] bg-white text-[#16201d] hover:border-[#2F6B66]"
-                        }`}
-                      >
-                        {simMode ? "Simulasi Aktif" : "Coba Simulasi"}
-                      </button>
+                      isViewingLatestDay ? (
+                        <button
+                          type="button"
+                          onClick={() => setSimMode((v) => !v)}
+                          className={`inline-flex items-center justify-center min-h-[44px] text-xs px-3.5 rounded-xl border font-semibold cursor-pointer transition whitespace-nowrap ${
+                            simMode
+                              ? "border-[#2F6B66] bg-[#2F6B66] text-white"
+                              : "border-[#cbd5cf] bg-white text-[#16201d] hover:border-[#2F6B66]"
+                          }`}
+                        >
+                          {simMode ? "Simulasi Aktif" : "Coba Simulasi"}
+                        </button>
+                      ) : undefined
                     }
                   />
                 )}
 
-                {simMode && (
+                {simMode && isViewingLatestDay && (
                   <section className="rounded-xl border border-[#b8d4d4] bg-[#eef6f6] p-4 space-y-3 text-xs">
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-[#0d6e6e]">
