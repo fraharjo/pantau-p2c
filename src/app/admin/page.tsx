@@ -494,7 +494,7 @@ export default function AdminPage() {
                           className="rounded-lg bg-white border border-[#E5EAE8] px-2.5 py-1.5"
                         >
                           <p className="text-[10px] text-[#6B7772] truncate">
-                            {STATION_META[sid].label}
+                            {STATION_META[sid].name}
                           </p>
                           <p className="text-[11px] font-bold text-[#181D1B]">
                             {parsedPreview.stationLevels[sid]?.label ?? "–"}
