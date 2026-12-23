@@ -182,8 +182,10 @@ export function createFxTwitterRssSource(rssUrl?: string): TweetSource {
         ...(configuredUrl ? [configuredUrl] : []),
         `https://fxtwitter.com/${cleanHandle}/media.xml?count=10`,
         `https://fxtwitter.com/${cleanHandle}/feed.xml?count=10`,
+        `https://fxtwitter.com/${cleanHandle}/feed.xml`,
+        `https://fxtwitter.com/${cleanHandle}/media.xml`,
+        `https://fixupx.com/${cleanHandle}/feed.xml`,
         `https://fixupx.com/${cleanHandle}/media.xml?count=10`,
-        `https://fixupx.com/${cleanHandle}/feed.xml?count=10`,
       ].filter((url, idx, arr) => arr.indexOf(url) === idx);
 
       const errors: string[] = [];
