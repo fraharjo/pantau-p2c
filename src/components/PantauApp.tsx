@@ -386,22 +386,33 @@ export default function PantauApp() {
 
   async function handleTestPush() {
     setTestPushBusy(true);
-    setPushMsg("Mengirim notifikasi tes...");
+    setPushMsg("Mengirim notifikasi tes ke perangkat ini...");
     try {
-      const res = await fetch("/api/push/test", { method: "POST" });
+      if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+        throw new Error("Browser ini belum mendukung Web Push Notification.");
+      }
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (!sub?.endpoint) {
+        throw new Error(
+          "Perangkat ini belum mengaktifkan notifikasi. Klik 'Aktifkan Notifikasi' dulu."
+        );
+      }
+
+      const res = await fetch("/api/push/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endpoint: sub.endpoint }),
+      });
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || "Gagal mengirim notif tes");
       }
       if (data.sent > 0) {
-        setPushMsg(
-          `Notif tes terkirim ke ${data.sent} perangkat${
-            data.failed > 0 ? ` (${data.failed} gagal)` : ""
-          }. Cek panel notifikasi HP kamu!`
-        );
+        setPushMsg("Notif tes terkirim ke perangkat ini. Cek panel notifikasi kamu!");
       } else {
         setPushMsg(
-          `Terkirim 0 dari ${data.totalSubscriptions} perangkat. ${
+          `Gagal mengirim ke perangkat ini. ${
             data.errors?.[0] ?? "Coba klik Aktifkan Notifikasi ulang."
           }`
         );
@@ -960,7 +971,7 @@ export default function PantauApp() {
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-7 gap-2 overflow-x-auto pb-1">
+                  <div className="flex items-stretch gap-2 overflow-x-auto pb-1.5 snap-x">
                     {dateStripSlots.map((slot) => {
                       const active = effectiveDateKey === slot.dateKey;
                       const levelLabel = slot.level ? ALERT_LABEL[slot.level] : "-";
@@ -981,7 +992,7 @@ export default function PantauApp() {
                           key={slot.dateKey}
                           type="button"
                           onClick={() => setSelectedDateKey(slot.dateKey)}
-                          className={`flex flex-col items-center justify-center rounded-xl border px-1.5 py-2.5 min-w-[54px] transition cursor-pointer ${
+                          className={`shrink-0 w-[62px] sm:flex-1 sm:w-auto sm:min-w-0 snap-start flex flex-col items-center justify-center rounded-xl border px-1.5 py-2.5 transition cursor-pointer ${
                             active
                               ? "bg-[#2F6B66] border-[#2F6B66] text-white shadow-sm"
                               : slot.hasData
@@ -1008,7 +1019,7 @@ export default function PantauApp() {
                       );
                     })}
 
-                    <div className="relative flex">
+                    <div className="relative flex shrink-0 w-[62px] sm:flex-1 sm:w-auto sm:min-w-0 snap-start">
                       <input
                         ref={datePickerRef}
                         type="date"
@@ -1032,7 +1043,7 @@ export default function PantauApp() {
                             el.click();
                           }
                         }}
-                        className="w-full flex flex-col items-center justify-center gap-1 rounded-xl border border-[#dde3de] bg-white px-1.5 py-2.5 min-w-[54px] text-[#2F6B66] hover:border-[#2F6B66] cursor-pointer transition"
+                        className="w-full flex flex-col items-center justify-center gap-1 rounded-xl border border-[#dde3de] bg-white px-1.5 py-2.5 text-[#2F6B66] hover:border-[#2F6B66] cursor-pointer transition"
                       >
                         <svg
                           className="w-5 h-5"

@@ -17,21 +17,32 @@ export async function POST(req: NextRequest) {
   let targetEndpoint: string | null = null;
   try {
     const body = (await req.json()) as { endpoint?: string };
-    if (body?.endpoint) targetEndpoint = body.endpoint;
+    if (typeof body?.endpoint === "string" && body.endpoint.trim()) {
+      targetEndpoint = body.endpoint.trim();
+    }
   } catch {
-    // Empty body is fine — send to all subscriptions
+    targetEndpoint = null;
+  }
+
+  if (!targetEndpoint) {
+    return NextResponse.json(
+      {
+        error: "Endpoint perangkat wajib dikirim agar notif tes hanya masuk ke 1 perangkat.",
+        sent: 0,
+        failed: 0,
+      },
+      { status: 400 }
+    );
   }
 
   const store = getStore();
   const allSubs = await store.getSubscriptions();
-  const subs = targetEndpoint
-    ? allSubs.filter((s) => s.endpoint === targetEndpoint)
-    : allSubs;
+  const subs = allSubs.filter((s) => s.endpoint === targetEndpoint);
 
   if (subs.length === 0) {
     return NextResponse.json(
       {
-        error: "Belum ada perangkat tersimpan di database. Klik 'Aktifkan Notifikasi' dulu.",
+        error: "Perangkat ini belum tersimpan di database. Klik 'Aktifkan Notifikasi' dulu.",
         totalSubscriptions: allSubs.length,
         sent: 0,
         failed: 0,
