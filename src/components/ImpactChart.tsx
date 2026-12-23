@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { ALERT_LABEL, STATION_META } from "@/lib/flood";
-import type { AlertLevel, DailyChartPoint, StationId } from "@/lib/types";
+import { ALERT_LABEL, STATION_META, type DailyChartPoint } from "@/lib/flood";
+import type { AlertLevel, StationId } from "@/lib/types";
+
+export type ChartPoint = DailyChartPoint;
 
 interface ImpactChartProps {
   points: DailyChartPoint[];
