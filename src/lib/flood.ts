@@ -548,3 +548,132 @@ export function buildChartSeries(
     p2c: getLatestStationTma(r, "p2c") ?? 0,
   }));
 }
+
+export interface DailyChartGroup {
+  dateKey: string;
+  label: string;
+  points: RiverChartPoint[];
+}
+
+export function getReportDateKey(report: Kp2cReport): string {
+  // Prefer explicit DD/MM/YYYY date inside rawText if present (e.g. "Rabu, 23/12/2026")
+  const match = report.rawText?.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\b/);
+  if (match) {
+    const dd = match[1].padStart(2, "0");
+    const mm = match[2].padStart(2, "0");
+    const yyyy = match[3];
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
+  const ts = Date.parse(report.postedAt);
+  if (!Number.isNaN(ts)) {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date(ts));
+    const y = parts.find((p) => p.type === "year")?.value ?? "2026";
+    const m = parts.find((p) => p.type === "month")?.value ?? "01";
+    const d = parts.find((p) => p.type === "day")?.value ?? "01";
+    return `${y}-${m}-${d}`;
+  }
+  return "unknown";
+}
+
+export function formatDateKeyLabel(dateKey: string): string {
+  const match = dateKey.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return dateKey;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0));
+  return new Intl.DateTimeFormat("id-ID", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "Asia/Jakarta",
+  }).format(date);
+}
+
+/**
+ * Groups KP2C reports by calendar day (WIB) and deduplicates hourly timestamps
+ * within each day so the chart never zigzags across multiple days of "07.00".
+ * Returned newest day first.
+ */
+export function buildDailyChartGroups(history: Kp2cReport[]): DailyChartGroup[] {
+  const byDay = new Map<string, Kp2cReport[]>();
+
+  for (const report of history) {
+    const key = getReportDateKey(report);
+    const list = byDay.get(key) ?? [];
+    list.push(report);
+    byDay.set(key, list);
+  }
+
+  const sortedDayKeys = [...byDay.keys()].sort((a, b) => b.localeCompare(a));
+
+  return sortedDayKeys.map((dateKey) => {
+    const reports = [...(byDay.get(dateKey) ?? [])].sort(
+      (a, b) => Date.parse(a.postedAt) - Date.parse(b.postedAt)
+    );
+
+    const byTime = new Map<
+      string,
+      { cileungsi?: number; cikeas?: number; p2c?: number }
+    >();
+
+    for (const report of reports) {
+      let sourceReadings = report.readings;
+      const uniqueFromReadings = new Set(
+        sourceReadings.map((r) => normalizeTimeKey(r.observedTime)).filter(Boolean)
+      );
+      if (uniqueFromReadings.size < 2 && report.rawText) {
+        const fromRaw = parseReadingsFromRawText(report.rawText);
+        if (fromRaw.length > 0) {
+          const uniqueFromRaw = new Set(
+            fromRaw.map((r) => normalizeTimeKey(r.observedTime)).filter(Boolean)
+          );
+          if (uniqueFromRaw.size >= uniqueFromReadings.size) {
+            sourceReadings = fromRaw;
+          }
+        }
+      }
+
+      for (const r of sourceReadings) {
+        if (r.stationId !== "cileungsi" && r.stationId !== "cikeas" && r.stationId !== "p2c") {
+          continue;
+        }
+        const timeKey = normalizeTimeKey(r.observedTime);
+        if (!timeKey) continue;
+        const entry = byTime.get(timeKey) ?? {};
+        entry[r.stationId] = r.tmaCm;
+        byTime.set(timeKey, entry);
+      }
+    }
+
+    const sortedTimes = [...byTime.keys()].sort(
+      (a, b) => parseTimeMinutes(a) - parseTimeMinutes(b)
+    );
+
+    let lastCil = 0;
+    let lastCik = 0;
+    let lastP2c = 0;
+
+    const points: RiverChartPoint[] = sortedTimes.map((timeKey) => {
+      const entry = byTime.get(timeKey) ?? {};
+      if (typeof entry.cileungsi === "number") lastCil = entry.cileungsi;
+      if (typeof entry.cikeas === "number") lastCik = entry.cikeas;
+      if (typeof entry.p2c === "number") lastP2c = entry.p2c;
+      return {
+        label: timeKey,
+        cileungsi: lastCil,
+        cikeas: lastCik,
+        p2c: lastP2c,
+      };
+    });
+
+    return {
+      dateKey,
+      label: formatDateKeyLabel(dateKey),
+      points,
+    };
+  });
+}

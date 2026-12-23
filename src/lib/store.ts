@@ -22,6 +22,7 @@ export interface Store {
   removeSubscription(endpoint: string): Promise<void>;
   getFloodReports(limit?: number): Promise<FloodAreaReport[]>;
   saveFloodReport(report: Omit<FloodAreaReport, "id">): Promise<FloodAreaReport>;
+  deleteFloodReport(id: string): Promise<boolean>;
 }
 
 export function createMemoryStore(initialReports: Kp2cReport[] = []): Store {
@@ -79,6 +80,12 @@ export function createMemoryStore(initialReports: Kp2cReport[] = []): Store {
       };
       floodReports.push(saved);
       return saved;
+    },
+    async deleteFloodReport(id) {
+      const idx = floodReports.findIndex((r) => r.id === id);
+      if (idx < 0) return false;
+      floodReports.splice(idx, 1);
+      return true;
     },
   };
 }
@@ -254,6 +261,14 @@ function createSupabaseStore(client: SupabaseClient): Store {
         note: String(data.note ?? ""),
         reportedAt: String(data.reported_at),
       };
+    },
+    async deleteFloodReport(id) {
+      const { error, count } = await client
+        .from("flood_reports")
+        .delete({ count: "exact" })
+        .eq("id", id);
+      if (error) throw error;
+      return (count ?? 0) > 0;
     },
   };
 }

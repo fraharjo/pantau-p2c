@@ -8,7 +8,7 @@ import {
   ALERT_LABEL,
   FLOOD_DEPTH_META,
   STATION_META,
-  buildChartSeries,
+  buildDailyChartGroups,
   classifyP2CLevel,
   formatReportHeaderTime,
   formatTma,
@@ -156,6 +156,7 @@ export default function PantauApp() {
   const [simCileungsi, setSimCileungsi] = useState(50);
   const [simCikeas, setSimCikeas] = useState(140);
   const [selectedBarStation, setSelectedBarStation] = useState<StationId | null>(null);
+  const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
 
   const [minLevel, setMinLevel] = useState<AlertLevel>("SIAGA_3");
   const [stations, setStations] = useState<StationId[]>(["p2c", "cileungsi", "cikeas"]);
@@ -300,12 +301,32 @@ export default function PantauApp() {
   const activeBarStation: StationId = selectedBarStation ?? primary.stationId;
   const headerTime = latest ? formatReportHeaderTime(latest) : "";
 
-  const chartPoints: ChartPoint[] = useMemo(() => {
-    const base = buildChartSeries(status?.latestReport ?? null, status?.history ?? []);
-    if (base.length === 0) {
-      return [{ label: "21.00", cileungsi: displayCil, cikeas: displayCik, p2c: displayP2c }];
+  const dailyChartGroups = useMemo(() => {
+    const allReports = status?.history ?? [];
+    if (allReports.length === 0 && status?.latestReport) {
+      return buildDailyChartGroups([status.latestReport]);
     }
-    if (simMode && base.length > 0) {
+    return buildDailyChartGroups(allReports);
+  }, [status?.history, status?.latestReport]);
+
+  const activeDayGroup = useMemo(() => {
+    if (dailyChartGroups.length === 0) return null;
+    if (selectedDateKey) {
+      const found = dailyChartGroups.find((g) => g.dateKey === selectedDateKey);
+      if (found) return found;
+    }
+    return dailyChartGroups[0];
+  }, [dailyChartGroups, selectedDateKey]);
+
+  const isViewingLatestDay =
+    !activeDayGroup || activeDayGroup.dateKey === dailyChartGroups[0]?.dateKey;
+
+  const chartPoints: ChartPoint[] = useMemo(() => {
+    const base = activeDayGroup?.points ?? [];
+    if (base.length === 0) {
+      return [{ label: "07.00", cileungsi: displayCil, cikeas: displayCik, p2c: displayP2c }];
+    }
+    if (simMode && isViewingLatestDay) {
       const next = [...base];
       next[next.length - 1] = {
         ...next[next.length - 1],
@@ -316,7 +337,7 @@ export default function PantauApp() {
       return next;
     }
     return base;
-  }, [status?.latestReport, status?.history, simMode, simCileungsi, simCikeas, displayCil, displayCik, displayP2c]);
+  }, [activeDayGroup, simMode, isViewingLatestDay, simCileungsi, simCikeas, displayCil, displayCik, displayP2c]);
 
   async function handleEnablePush() {
     try {
@@ -933,7 +954,36 @@ export default function PantauApp() {
                     </button>
                   </div>
 
-                  <ImpactChart points={chartPoints} projectedP2CPeakCm={projectedPeak} />
+                  {dailyChartGroups.length > 1 && (
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                      {dailyChartGroups.map((group) => {
+                        const active = activeDayGroup?.dateKey === group.dateKey;
+                        return (
+                          <button
+                            key={group.dateKey}
+                            type="button"
+                            onClick={() => setSelectedDateKey(group.dateKey)}
+                            className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap border cursor-pointer transition ${
+                              active
+                                ? "bg-[#0d6e6e] text-white border-[#0d6e6e]"
+                                : "bg-[#f8faf8] text-[#556560] border-[#dde3de] hover:border-[#0d6e6e]"
+                            }`}
+                          >
+                            {group.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <ImpactChart
+                    points={chartPoints}
+                    projectedP2CPeakCm={
+                      isViewingLatestDay
+                        ? projectedPeak
+                        : chartPoints[chartPoints.length - 1]?.p2c ?? 0
+                    }
+                  />
 
                   <div className="flex flex-wrap gap-4 text-xs text-[#556560] pt-2.5 border-t border-[#eef2ee]">
                     <span className="inline-flex items-center gap-1.5">
@@ -1037,57 +1087,6 @@ export default function PantauApp() {
                     {latest?.rawText ?? "Belum ada laporan."}
                   </pre>
                 </section>
-
-                <details className="rounded-xl border border-[#DDE3E0] bg-white p-4 text-xs" open>
-                  <summary className="cursor-pointer font-semibold text-[#14201C]">
-                    Input laporan KP2C (admin / dev)
-                  </summary>
-
-                  <form onSubmit={handlePasteSubmit} className="mt-3 space-y-2.5 pb-4 border-b border-[#EEF2EE]">
-                    <div className="font-semibold text-[#2F6B66]">
-                      Cara cepat (tanpa AI / anti-503): Paste teks asli KP2C
-                    </div>
-                    <textarea
-                      rows={5}
-                      value={pasteText}
-                      onChange={(e) => setPasteText(e.target.value)}
-                      placeholder={"Paste teks WA/Telegram KP2C di sini...\nContoh:\nHulu Cileungsi\nJam 19.00 tma 500++ (gerimis)"}
-                      className="w-full rounded-lg border border-[#CBD5CF] bg-[#F8FAF8] px-3 py-2 text-xs font-mono text-[#14201C]"
-                    />
-                    <button
-                      type="submit"
-                      disabled={!pasteText.trim()}
-                      className="px-3.5 py-2 rounded-lg bg-[#2F6B66] hover:bg-[#245652] text-white font-semibold disabled:opacity-40 cursor-pointer"
-                    >
-                      Simpan Teks &amp; Kirim Alert
-                    </button>
-                  </form>
-
-                  <form onSubmit={handleUpload} className="mt-4 space-y-3">
-                    <div className="font-semibold text-[#55645E]">
-                      Atau upload screenshot (Tesseract.js · gratis, tanpa 503)
-                    </div>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
-                      className="block w-full text-xs text-[#55645E] file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border file:border-[#CBD5CF] file:bg-[#F8FAF8] file:text-[#14201C] file:font-medium"
-                    />
-                    <button
-                      type="submit"
-                      disabled={!uploadFile}
-                      className="px-3.5 py-2 rounded-lg bg-[#14201C] text-white font-semibold disabled:opacity-40 cursor-pointer"
-                    >
-                      Baca Screenshot &amp; Simpan
-                    </button>
-                  </form>
-
-                  {uploadStatus && (
-                    <p className="mt-3 rounded-lg bg-[#F3F6F4] border border-[#DDE3E0] px-3 py-2 text-[#14201C] font-medium">
-                      {uploadStatus}
-                    </p>
-                  )}
-                </details>
               </div>
             )}
 
