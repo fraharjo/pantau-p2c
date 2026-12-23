@@ -22,9 +22,11 @@ import {
   getEffectiveReadings,
   getLatestStationTma,
   getPrimaryStation,
+  getStationBarSeverity,
   getTodayWibDateKey,
   isDateInStrip,
   isReportDataStale,
+  parseExplicitSiagaLabels,
   parseReadingsFromRawText,
   parseStationLevelsFromRawText,
   projectP2CPeak,
@@ -267,6 +269,11 @@ export default function PantauApp() {
             bekasi: "NORMAL" as AlertLevel,
           },
     [latest]
+  );
+
+  const explicitSiagaLabels = useMemo(
+    () => parseExplicitSiagaLabels(latest?.rawText),
+    [latest?.rawText]
   );
 
   const primary = useMemo(
@@ -821,8 +828,12 @@ export default function PantauApp() {
                           const val = r?.tmaCm ?? null;
                           const isPlus = Boolean(r?.isPlus);
                           const stLevel = stationLevels[id];
-                          const stStyle = prdBannerStyle(stLevel);
-                          const isAlert = stLevel !== "NORMAL";
+                          const barInfo =
+                            val !== null
+                              ? getStationBarSeverity(id, val, explicitSiagaLabels[id], true)
+                              : null;
+                          const isAlert =
+                            barInfo ? barInfo.severity !== "NORMAL" : stLevel !== "NORMAL";
 
                           // Bar length scales strictly against that station's own normal limit / 500+ range
                           const barPct =
@@ -846,11 +857,22 @@ export default function PantauApp() {
                                 : "Ke Bendung Bekasi: 1,5–2 jam"
                               : "Dari P2C: 1,5–2 jam";
 
+                          const statusLabel = barInfo ? barInfo.label : ALERT_LABEL[stLevel];
+                          const statusTextClass = barInfo
+                            ? barInfo.textClass
+                            : prdBannerStyle(stLevel).statusText;
+                          const cardBorderClass = barInfo
+                            ? barInfo.borderClass
+                            : prdBannerStyle(stLevel).cardBorder;
+                          const progressBarClass = barInfo
+                            ? barInfo.barClass
+                            : prdBannerStyle(stLevel).bar;
+
                           return (
                             <div
                               key={id}
                               className={`rounded-xl border bg-white p-4 space-y-2 ${
-                                isAlert ? stStyle.cardBorder : "border-[#DDE3E0]"
+                                isAlert ? cardBorderClass : "border-[#DDE3E0]"
                               }`}
                             >
                               <div className="flex items-center justify-between gap-2">
@@ -858,9 +880,9 @@ export default function PantauApp() {
                                   {id === "p2c" ? "P2C" : meta.name}
                                 </span>
                                 <span
-                                  className={`text-xs font-semibold ${stStyle.statusText}`}
+                                  className={`text-xs font-semibold ${statusTextClass}`}
                                 >
-                                  {ALERT_LABEL[stLevel]}
+                                  {statusLabel}
                                 </span>
                               </div>
 
@@ -875,7 +897,7 @@ export default function PantauApp() {
 
                               <div className="w-full h-2 rounded-full bg-[#E5EAE7] overflow-hidden">
                                 <div
-                                  className={`h-full rounded-full transition-all duration-300 ${stStyle.bar}`}
+                                  className={`h-full rounded-full transition-all duration-300 ${progressBarClass}`}
                                   style={{ width: `${barPct}%` }}
                                 />
                               </div>
@@ -893,6 +915,7 @@ export default function PantauApp() {
                     <StationBarChart
                       stationId={activeBarStation}
                       readings={effectiveReadings}
+                      rawText={latest?.rawText}
                       onChangeStation={(id) => setSelectedBarStation(id)}
                     />
                   </>
