@@ -1,18 +1,31 @@
 {
-  "name": "Pantau P2C — Info Tinggi Muka Air",
-  "short_name": "Pantau P2C",
+  "name": "Siaga P2C — Info Tinggi Muka Air",
+  "short_name": "Siaga P2C",
   "description": "Pantau TMA Sungai Cileungsi, Cikeas, P2C & Bendung Bekasi dari laporan KP2C (@kp2c_info) dengan notifikasi Siaga banjir.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#f4f6f4",
-  "theme_color": "#0d6e6e",
+  "background_color": "#F3F6F4",
+  "theme_color": "#2F6B66",
   "orientation": "portrait-primary",
   "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
     {
       "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
