@@ -504,7 +504,7 @@ export function parseReadingsFromRawText(rawText: string) {
       currentStation = "p2c";
       continue;
     }
-    if (/bawah\s+bendung\s+bekasi/i.test(line) && !/:\s*(normal|siaga)/i.test(line)) {
+    if (/(?:bawah\s+)?bendung\s+bekasi/i.test(line) && !/:\s*(normal|siaga)/i.test(line)) {
       currentStation = "bekasi";
       continue;
     }
@@ -611,7 +611,9 @@ export interface DailyChartPoint {
   cileungsi: number | null;
   cikeas: number | null;
   p2c: number | null;
-  levels: Partial<Record<"cileungsi" | "cikeas" | "p2c", AlertLevel>>;
+  bekasi?: number | null;
+  levels: Partial<Record<StationId, AlertLevel>>;
+  weather?: Partial<Record<StationId, string>>;
 }
 
 export interface DailyChartGroup {
@@ -724,7 +726,9 @@ export function buildDailyChartGroups(history: Kp2cReport[]): DailyChartGroup[] 
         cileungsi: number | null;
         cikeas: number | null;
         p2c: number | null;
-        levels: Partial<Record<"cileungsi" | "cikeas" | "p2c", AlertLevel>>;
+        bekasi: number | null;
+        levels: Partial<Record<StationId, AlertLevel>>;
+        weather: Partial<Record<StationId, string>>;
       }
     >();
     let maxLevel: AlertLevel = "NORMAL";
@@ -761,7 +765,12 @@ export function buildDailyChartGroups(history: Kp2cReport[]): DailyChartGroup[] 
 
       const reportTimes: string[] = [];
       for (const r of sourceReadings) {
-        if (r.stationId !== "cileungsi" && r.stationId !== "cikeas" && r.stationId !== "p2c") {
+        if (
+          r.stationId !== "cileungsi" &&
+          r.stationId !== "cikeas" &&
+          r.stationId !== "p2c" &&
+          r.stationId !== "bekasi"
+        ) {
           continue;
         }
         const timeKey = normalizeTimeKey(r.observedTime);
@@ -771,10 +780,15 @@ export function buildDailyChartGroups(history: Kp2cReport[]): DailyChartGroup[] 
           cileungsi: null,
           cikeas: null,
           p2c: null,
+          bekasi: null,
           levels: {},
+          weather: {},
         };
         if (typeof r.tmaCm === "number" && Number.isFinite(r.tmaCm)) {
           entry[r.stationId] = r.tmaCm;
+        }
+        if (r.weather && r.weather.trim()) {
+          entry.weather[r.stationId] = r.weather.trim();
         }
         byTime.set(timeKey, entry);
       }
@@ -790,6 +804,7 @@ export function buildDailyChartGroups(history: Kp2cReport[]): DailyChartGroup[] 
             if (explicitLevels.cileungsi) latestEntry.levels.cileungsi = explicitLevels.cileungsi;
             if (explicitLevels.cikeas) latestEntry.levels.cikeas = explicitLevels.cikeas;
             if (explicitLevels.p2c) latestEntry.levels.p2c = explicitLevels.p2c;
+            if (explicitLevels.bekasi) latestEntry.levels.bekasi = explicitLevels.bekasi;
           }
         }
       }
@@ -804,7 +819,9 @@ export function buildDailyChartGroups(history: Kp2cReport[]): DailyChartGroup[] 
         cileungsi: null,
         cikeas: null,
         p2c: null,
+        bekasi: null,
         levels: {},
+        weather: {},
       };
       if (entry.p2c !== null) {
         const p2cLevel = classifyP2CLevel(entry.p2c);
@@ -815,7 +832,9 @@ export function buildDailyChartGroups(history: Kp2cReport[]): DailyChartGroup[] 
         cileungsi: entry.cileungsi,
         cikeas: entry.cikeas,
         p2c: entry.p2c,
+        bekasi: entry.bekasi,
         levels: entry.levels,
+        weather: entry.weather,
       };
     });
 
@@ -944,39 +963,39 @@ export interface StationBarStyleInfo {
 const BAR_STYLE_MAP: Record<StationBarSeverity, Omit<StationBarStyleInfo, "severity">> = {
   NORMAL: {
     label: "Normal",
-    barClass: "bg-[#1B7F4B]",
-    textClass: "text-[#1B7F4B]",
-    borderClass: "border-[#DDE3E0]",
+    barClass: "bg-[#168055]",
+    textClass: "text-[#168055]",
+    borderClass: "border-[#E5E7EB]",
   },
   SIAGA_4: {
     label: "Siaga 4",
-    barClass: "bg-[#1D6FB8]",
-    textClass: "text-[#1D6FB8]",
-    borderClass: "border-[#1D6FB8]/60",
+    barClass: "bg-[#2563EB]",
+    textClass: "text-[#2563EB]",
+    borderClass: "border-[#2563EB]/60",
   },
   OVER_NORMAL: {
     label: "Di atas normal",
-    barClass: "bg-[#F2C200]",
-    textClass: "text-[#9A7B00]",
-    borderClass: "border-[#F2C200]/70",
+    barClass: "bg-[#D99B00]",
+    textClass: "text-[#D99B00]",
+    borderClass: "border-[#D99B00]/60",
   },
   SIAGA_3: {
     label: "Siaga 3",
-    barClass: "bg-[#F2C200]",
-    textClass: "text-[#9A7B00]",
-    borderClass: "border-[#F2C200]",
+    barClass: "bg-[#D99B00]",
+    textClass: "text-[#D99B00]",
+    borderClass: "border-[#D99B00]",
   },
   SIAGA_2: {
     label: "Siaga 2",
-    barClass: "bg-[#E8710A]",
-    textClass: "text-[#C25B00]",
-    borderClass: "border-[#E8710A]",
+    barClass: "bg-[#E56B00]",
+    textClass: "text-[#E56B00]",
+    borderClass: "border-[#E56B00]",
   },
   SIAGA_1: {
     label: "Siaga 1",
-    barClass: "bg-[#B3201B]",
-    textClass: "text-[#B3201B]",
-    borderClass: "border-[#B3201B]",
+    barClass: "bg-[#C81E1E]",
+    textClass: "text-[#C81E1E]",
+    borderClass: "border-[#C81E1E]",
   },
 };
 

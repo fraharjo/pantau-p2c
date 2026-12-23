@@ -1,11 +1,24 @@
 import type { Metadata, Viewport } from "next";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import SwRegister from "@/components/SwRegister";
 import "./globals.css";
 
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "Siaga P2C — Info Tinggi Muka Air Cileungsi & Cikeas",
+  title: "Siaga P2C — Pertemuan Sungai Cileungsi–Cikeas",
   description:
-    "Pantau TMA Sungai Cileungsi, Cikeas, P2C & Bendung Bekasi dari laporan KP2C (@kp2c_info) dengan grafik dampak dan notifikasi Siaga.",
+    "Pantau TMA Sungai Cileungsi, Cikeas, P2C & Bendung Bekasi dari laporan KP2C (@kp2c_info) dengan peta banjir warga dan notifikasi Siaga.",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
@@ -23,7 +36,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#2F6B66",
+  themeColor: "#1F655E",
   width: "device-width",
   initialScale: 1,
 };
@@ -34,8 +47,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id">
-      <body className="antialiased min-h-screen bg-[#F3F6F4] text-[#14201C]">
+    <html lang="id" className={`${inter.variable} ${jetbrainsMono.variable}`}>
+      <body className="antialiased min-h-screen bg-[#E6EAE8] text-[#181D1B] font-sans">
         <SwRegister />
         {children}
       </body>

@@ -1,29 +1,53 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { FLOOD_DEPTH_META } from "@/lib/flood";
 import type { FloodAreaReport } from "@/lib/types";
 import type L from "leaflet";
 
 interface FloodMapProps {
   reports: FloodAreaReport[];
-  focusLocation?: { lat: number; lng: number } | null;
+  focusReport?: { id: string; lat: number; lng: number; seq: number } | null;
   onMapClick?: (lat: number, lng: number) => void;
 }
 
-const DEFAULT_CENTER: [number, number] = [-6.275, 106.985];
-const DEFAULT_ZOOM = 12;
+const DEFAULT_CENTER: [number, number] = [-6.3025, 106.9605];
+const DEFAULT_ZOOM = 14;
+
+function escapeHtml(input: string): string {
+  return input
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function formatPopupTime(iso: string): string {
+  const ts = Date.parse(iso);
+  if (Number.isNaN(ts)) return iso;
+  return (
+    new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(ts)) + " WIB"
+  );
+}
 
 export default function FloodMap({
   reports,
-  focusLocation,
+  focusReport,
   onMapClick,
 }: FloodMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
+  const markersByIdRef = useRef<Record<string, L.Marker>>({});
   const onMapClickRef = useRef(onMapClick);
-  const [selectedReport, setSelectedReport] = useState<FloodAreaReport | null>(null);
 
   useEffect(() => {
     onMapClickRef.current = onMapClick;
@@ -43,13 +67,12 @@ export default function FloodMap({
         center: DEFAULT_CENTER,
         zoom: DEFAULT_ZOOM,
         zoomControl: true,
-        scrollWheelZoom: true,
+        attributionControl: true,
       });
 
       leaflet
-        .tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          attribution:
-            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        .tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "&copy; OpenStreetMap contributors",
           maxZoom: 19,
         })
         .addTo(map);
@@ -66,7 +89,10 @@ export default function FloodMap({
       mapRef.current = map;
       markersLayerRef.current = markersLayer;
 
-      drawReportMarkers(leaflet, map, markersLayer, reports, setSelectedReport);
+      syncMarkers(leaflet, markersLayer, markersByIdRef.current, reports);
+      setTimeout(() => {
+        map.invalidateSize();
+      }, 150);
     }
 
     initMap();
@@ -77,6 +103,7 @@ export default function FloodMap({
         mapRef.current.remove();
         mapRef.current = null;
         markersLayerRef.current = null;
+        markersByIdRef.current = {};
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -84,142 +111,111 @@ export default function FloodMap({
 
   useEffect(() => {
     let cancelled = false;
-    async function syncMarkers() {
-      if (!markersLayerRef.current || !mapRef.current) return;
+    async function runSync() {
+      if (!markersLayerRef.current) return;
       const leaflet = (await import("leaflet")).default;
-      if (cancelled || !markersLayerRef.current || !mapRef.current) return;
-      drawReportMarkers(
-        leaflet,
-        mapRef.current,
-        markersLayerRef.current,
-        reports,
-        setSelectedReport
-      );
+      if (cancelled || !markersLayerRef.current) return;
+      syncMarkers(leaflet, markersLayerRef.current, markersByIdRef.current, reports);
     }
-    syncMarkers();
+    runSync();
     return () => {
       cancelled = true;
     };
   }, [reports]);
 
   useEffect(() => {
-    if (!focusLocation || !mapRef.current) return;
-    mapRef.current.setView([focusLocation.lat, focusLocation.lng], 15, {
-      animate: true,
-    });
-  }, [focusLocation]);
+    if (!focusReport || !mapRef.current) return;
+    const map = mapRef.current;
+    map.flyTo([focusReport.lat, focusReport.lng], 15, { duration: 0.7 });
+    const timer = setTimeout(() => {
+      const marker = markersByIdRef.current[focusReport.id];
+      if (marker) marker.openPopup();
+    }, 420);
+    return () => clearTimeout(timer);
+  }, [focusReport]);
 
   return (
-    <div className="space-y-2.5">
-      <div className="relative rounded-lg border border-[#dde3de] overflow-hidden bg-[#eef2ef]">
+    <div className="space-y-3">
+      <div className="relative rounded-xl border border-[#E5E7EB] overflow-hidden bg-[#E8ECEA]">
         <div
           ref={containerRef}
-          className="w-full h-[380px] sm:h-[420px]"
+          className="w-full h-[300px]"
           aria-label="Peta interaktif lokasi laporan banjir"
         />
 
         {reports.length === 0 && (
-          <div className="pointer-events-none absolute top-3 left-14 z-[400] rounded-md bg-white/95 border border-[#dde3de] px-2.5 py-1.5 text-xs text-[#52605b] shadow-sm">
+          <div className="pointer-events-none absolute top-3 left-12 z-[400] rounded-lg bg-white/95 border border-[#E5E7EB] px-2.5 py-1.5 text-[11.5px] text-[#5F6B66] shadow-sm">
             Belum ada pin banjir. Ketuk peta atau tombol <strong>+ Lapor Banjir</strong>.
           </div>
         )}
       </div>
 
-      {selectedReport && (
-        <div
-          className={`rounded-lg border p-3 text-xs flex items-start justify-between gap-2 ${
-            FLOOD_DEPTH_META[selectedReport.depth].bgClass
-          }`}
-        >
-          <div className="space-y-0.5">
-            <div className="font-bold text-[#0f1f1c]">{selectedReport.areaName}</div>
-            <div className={`font-semibold ${FLOOD_DEPTH_META[selectedReport.depth].textClass}`}>
-              {FLOOD_DEPTH_META[selectedReport.depth].label}
-            </div>
-            {selectedReport.note && (
-              <div className="text-[#374151]">{selectedReport.note}</div>
-            )}
-            <div className="text-[#64746f]">
-              Dilaporkan{" "}
-              {new Date(selectedReport.reportedAt).toLocaleString("id-ID", {
-                hour: "2-digit",
-                minute: "2-digit",
-                day: "numeric",
-                month: "short",
-              })}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSelectedReport(null)}
-            className="text-xs text-[#52605b] hover:text-[#0f1f1c] underline cursor-pointer"
-          >
-            Tutup
-          </button>
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center gap-3 text-xs text-[#55645E]">
+      {/* Legenda Ketinggian Air */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5 text-[12px] font-medium text-[#5F6B66]">
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#eab308] inline-block" /> 10–20 cm
+          <span className="w-2.5 h-2.5 rounded-full bg-[#EAB308]" />
+          10–20 cm
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#ea580c] inline-block" /> 30–50 cm
+          <span className="w-2.5 h-2.5 rounded-full bg-[#E66E00]" />
+          30–50 cm
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#dc2626] inline-block" /> 60–100 cm
+          <span className="w-2.5 h-2.5 rounded-full bg-[#DC2626]" />
+          60–100 cm
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#7f1d1d] inline-block" /> &gt; 100 cm
+          <span className="w-2.5 h-2.5 rounded-full bg-[#7F1D1D]" />
+          &gt; 100 cm
         </span>
       </div>
     </div>
   );
 }
 
-function drawReportMarkers(
+function syncMarkers(
   leaflet: typeof L,
-  map: L.Map,
   layer: L.LayerGroup,
-  reports: FloodAreaReport[],
-  onSelectReport: (r: FloodAreaReport) => void
+  markersMap: Record<string, L.Marker>,
+  reports: FloodAreaReport[]
 ) {
   layer.clearLayers();
-
-  if (reports.length === 0) return;
-
-  const bounds: Array<[number, number]> = [];
-  reports.forEach((report) => {
-    bounds.push([report.lat, report.lng]);
-    const meta = FLOOD_DEPTH_META[report.depth];
-    leaflet
-      .circle([report.lat, report.lng], {
-        radius: 300,
-        color: meta.color,
-        weight: 1.25,
-        fillColor: meta.color,
-        fillOpacity: 0.22,
-      })
-      .addTo(layer);
-
-    const pin = leaflet.circleMarker([report.lat, report.lng], {
-      radius: 9,
-      color: "#ffffff",
-      weight: 2.5,
-      fillColor: meta.color,
-      fillOpacity: 1,
-    });
-    pin.bindTooltip(`${report.areaName} — ${meta.shortLabel}`, { direction: "top" });
-    pin.on("click", (e) => {
-      leaflet.DomEvent.stopPropagation(e);
-      onSelectReport(report);
-    });
-    pin.addTo(layer);
+  Object.keys(markersMap).forEach((k) => {
+    delete markersMap[k];
   });
 
-  if (bounds.length === 1) {
-    map.setView(bounds[0], 14, { animate: true });
-  } else {
-    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
-  }
+  reports.forEach((report) => {
+    const meta = FLOOD_DEPTH_META[report.depth];
+    const pinColor = report.depth === "lebih" ? "#7F1D1D" : meta.color;
+
+    const icon = leaflet.divIcon({
+      className: "custom-flood-pin",
+      html: `<div class="flood-pin-wrap"><span class="flood-pin-pulse" style="background-color:${pinColor};"></span><span class="flood-pin-dot" style="background-color:${pinColor};"></span></div>`,
+      iconSize: [24, 24],
+      iconAnchor: [12, 12],
+    });
+
+    const noteHtml = report.note
+      ? `<div style="margin-top:8px;font-size:12px;line-height:1.45;color:#5F6B66;word-break:normal;overflow-wrap:break-word;">${escapeHtml(report.note)}</div>`
+      : "";
+
+    const popupHtml =
+      `<div style="width:215px;font-family:inherit;padding:2px 0;">` +
+      `<div style="font-weight:800;font-size:13px;color:#181D1B;line-height:1.35;padding-right:16px;word-break:normal;overflow-wrap:break-word;">${escapeHtml(report.areaName)}</div>` +
+      `<div style="margin-top:8px;display:inline-flex;align-items:center;white-space:nowrap;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;background:${pinColor}22;color:${pinColor};border:1px solid ${pinColor}55;">Ketinggian: ${escapeHtml(meta.shortLabel)}</div>` +
+      noteHtml +
+      `<div style="margin-top:8px;font-size:11px;color:#8A9994;">${escapeHtml(formatPopupTime(report.reportedAt))}</div>` +
+      `</div>`;
+
+    const marker = leaflet
+      .marker([report.lat, report.lng], { icon })
+      .addTo(layer)
+      .bindPopup(popupHtml, {
+        minWidth: 210,
+        maxWidth: 240,
+        autoPan: true,
+      });
+
+    markersMap[report.id] = marker;
+  });
 }
