@@ -12,6 +12,7 @@ import {
   buildDateStripSlots,
   classifyP2CLevel,
   formatDateKeyLabel,
+  formatMonthYearLabel,
   formatReportHeaderTime,
   formatTma,
   getArrivalWindowText,
@@ -313,11 +314,16 @@ export default function PantauApp() {
   }, [status?.history, status?.latestReport]);
 
   const dateStripSlots = useMemo(
-    () => buildDateStripSlots(dailyChartGroups, 6, selectedDateKey),
+    () => buildDateStripSlots(dailyChartGroups, 5, selectedDateKey),
     [dailyChartGroups, selectedDateKey]
   );
 
   const effectiveDateKey = selectedDateKey ?? dailyChartGroups[0]?.dateKey ?? null;
+
+  const activeMonthLabel = useMemo(() => {
+    const key = effectiveDateKey ?? dateStripSlots[dateStripSlots.length - 1]?.dateKey ?? "";
+    return key ? formatMonthYearLabel(key) : "";
+  }, [effectiveDateKey, dateStripSlots]);
 
   const activeDayGroup = useMemo(() => {
     if (!effectiveDateKey) return null;
@@ -329,9 +335,7 @@ export default function PantauApp() {
 
   const chartPoints: ChartPoint[] = useMemo(() => {
     const base = activeDayGroup?.points ?? [];
-    if (base.length === 0) {
-      return [{ label: "07.00", cileungsi: displayCil, cikeas: displayCik, p2c: displayP2c }];
-    }
+    if (base.length === 0) return [];
     if (simMode && isViewingLatestDay) {
       const next = [...base];
       next[next.length - 1] = {
@@ -343,7 +347,7 @@ export default function PantauApp() {
       return next;
     }
     return base;
-  }, [activeDayGroup, simMode, isViewingLatestDay, simCileungsi, simCikeas, displayCil, displayCik, displayP2c]);
+  }, [activeDayGroup, simMode, isViewingLatestDay, simCileungsi, simCikeas, displayP2c]);
 
   async function handleEnablePush() {
     try {
@@ -948,169 +952,133 @@ export default function PantauApp() {
 
             {/* TAB 2: GRAFIK DAMPAK */}
             {tab === "chart" && (
-              <div className="space-y-4">
-                <section className="rounded-xl border border-[#dde3de] bg-white p-4 space-y-3 shadow-[0_1px_2px_rgba(15,31,28,0.04)]">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <h2 className="text-sm font-bold text-[#0f1f1c]">
-                        Perbandingan Cileungsi + Cikeas → P2C
-                      </h2>
-                      <p className="text-xs text-[#556560] mt-0.5">
-                        Garis putus-putus menunjukkan proyeksi P2C 2–4 jam ke depan.
-                      </p>
-                    </div>
+              <div className="space-y-3.5">
+                {/* Month & Kalender button above 5-day date strip */}
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-[16px] font-bold text-[#0f1f1c] capitalize">
+                    {activeMonthLabel || "Riwayat"}
+                  </h2>
+                  <div className="relative">
+                    <input
+                      ref={datePickerRef}
+                      type="date"
+                      aria-label="Pilih tanggal dari kalender"
+                      value={effectiveDateKey ?? ""}
+                      onChange={(e) => {
+                        if (e.target.value) setSelectedDateKey(e.target.value);
+                      }}
+                      className="sr-only"
+                    />
                     <button
-                      onClick={() => setSimMode((v) => !v)}
-                      className={`text-xs px-3 py-1.5 rounded-lg border font-medium cursor-pointer transition ${
-                        simMode
-                          ? "border-[#0d6e6e] bg-[#0d6e6e] text-white"
-                          : "border-[#cbd5cf] bg-[#f8faf8] text-[#16201d] hover:border-[#0d6e6e]"
-                      }`}
+                      type="button"
+                      onClick={() => {
+                        const el = datePickerRef.current;
+                        if (!el) return;
+                        const maybePicker = el as HTMLInputElement & { showPicker?: () => void };
+                        if (typeof maybePicker.showPicker === "function") {
+                          maybePicker.showPicker();
+                        } else {
+                          el.focus();
+                          el.click();
+                        }
+                      }}
+                      className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl border border-[#dde3de] bg-white text-xs font-semibold text-[#2F6B66] hover:border-[#2F6B66] cursor-pointer transition"
                     >
-                      {simMode ? "Simulasi Aktif" : "Coba Simulasi"}
+                      Kalender
                     </button>
                   </div>
+                </div>
 
-                  <div className="flex items-stretch gap-2 overflow-x-auto pb-1.5 snap-x">
-                    {dateStripSlots.map((slot) => {
-                      const active = effectiveDateKey === slot.dateKey;
-                      const levelLabel = slot.level ? ALERT_LABEL[slot.level] : "-";
-                      const levelTextColor = active
-                        ? "text-white"
-                        : slot.level === "SIAGA_1"
-                        ? "text-[#b91c1c]"
-                        : slot.level === "SIAGA_2"
-                        ? "text-[#c2410c]"
-                        : slot.level === "SIAGA_3"
-                        ? "text-[#b45309]"
-                        : slot.level === "NORMAL"
-                        ? "text-[#2F6B66]"
-                        : "text-[#6b7b76]";
+                {/* 5 equal-width date cards (fits cleanly at 360px with zero clipping) */}
+                <div className="grid grid-cols-5 gap-1.5">
+                  {dateStripSlots.map((slot) => {
+                    const active = effectiveDateKey === slot.dateKey;
+                    const levelLabel = slot.level ? ALERT_LABEL[slot.level] : "–";
+                    const levelTextColor = active
+                      ? "text-white"
+                      : slot.level === "SIAGA_1"
+                      ? "text-[#b91c1c]"
+                      : slot.level === "SIAGA_2"
+                      ? "text-[#c2410c]"
+                      : slot.level === "SIAGA_3"
+                      ? "text-[#b45309]"
+                      : slot.level === "NORMAL"
+                      ? "text-[#2F6B66]"
+                      : "text-[#64746f]";
 
-                      return (
-                        <button
-                          key={slot.dateKey}
-                          type="button"
-                          onClick={() => setSelectedDateKey(slot.dateKey)}
-                          className={`shrink-0 w-[62px] sm:flex-1 sm:w-auto sm:min-w-0 snap-start flex flex-col items-center justify-center rounded-xl border px-1.5 py-2.5 transition cursor-pointer ${
-                            active
-                              ? "bg-[#2F6B66] border-[#2F6B66] text-white shadow-sm"
-                              : slot.hasData
-                              ? "bg-white border-[#dde3de] text-[#16201d] hover:border-[#2F6B66]"
-                              : "bg-white border-[#e6ebe7] text-[#6b7b76] hover:border-[#cbd5cf] opacity-85"
+                    return (
+                      <button
+                        key={slot.dateKey}
+                        type="button"
+                        onClick={() => setSelectedDateKey(slot.dateKey)}
+                        aria-pressed={active}
+                        className={`min-w-0 min-h-[72px] flex flex-col items-center justify-center rounded-xl border px-1 py-2 transition cursor-pointer ${
+                          active
+                            ? "bg-[#2F6B66] border-[#2F6B66] text-white shadow-sm"
+                            : slot.hasData
+                            ? "bg-white border-[#dde3de] text-[#16201d] hover:border-[#2F6B66]"
+                            : "bg-white border-[#e6ebe7] text-[#64746f] hover:border-[#cbd5cf]"
+                        }`}
+                      >
+                        <span
+                          className={`text-[11px] font-medium leading-tight ${
+                            active ? "text-white/90" : "text-[#556560]"
                           }`}
                         >
-                          <span
-                            className={`text-[11px] font-medium leading-tight ${
-                              active ? "text-white/90" : "text-[#556560]"
-                            }`}
-                          >
-                            {slot.weekday}
-                          </span>
-                          <span className="text-lg font-bold leading-snug">
-                            {slot.dayNum}
-                          </span>
-                          <span
-                            className={`text-[10px] font-semibold leading-tight whitespace-nowrap ${levelTextColor}`}
-                          >
-                            {levelLabel}
-                          </span>
-                        </button>
-                      );
-                    })}
-
-                    <div className="relative flex shrink-0 w-[62px] sm:flex-1 sm:w-auto sm:min-w-0 snap-start">
-                      <input
-                        ref={datePickerRef}
-                        type="date"
-                        aria-label="Pilih tanggal lain"
-                        value={effectiveDateKey ?? ""}
-                        onChange={(e) => {
-                          if (e.target.value) setSelectedDateKey(e.target.value);
-                        }}
-                        className="sr-only"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const el = datePickerRef.current;
-                          if (!el) return;
-                          const maybePicker = el as HTMLInputElement & { showPicker?: () => void };
-                          if (typeof maybePicker.showPicker === "function") {
-                            maybePicker.showPicker();
-                          } else {
-                            el.focus();
-                            el.click();
-                          }
-                        }}
-                        className="w-full flex flex-col items-center justify-center gap-1 rounded-xl border border-[#dde3de] bg-white px-1.5 py-2.5 text-[#2F6B66] hover:border-[#2F6B66] cursor-pointer transition"
-                      >
-                        <svg
-                          className="w-5 h-5"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          aria-hidden="true"
+                          {slot.weekday}
+                        </span>
+                        <span className="text-[19px] font-bold leading-snug tabular-nums">
+                          {slot.dayNum}
+                        </span>
+                        <span
+                          className={`text-[10px] font-semibold leading-tight whitespace-nowrap ${levelTextColor}`}
                         >
-                          <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                          <line x1="16" y1="2" x2="16" y2="6" />
-                          <line x1="8" y1="2" x2="8" y2="6" />
-                          <line x1="3" y1="10" x2="21" y2="10" />
-                        </svg>
-                        <span className="text-[10px] font-semibold leading-tight">
-                          Lainnya
+                          {levelLabel}
                         </span>
                       </button>
-                    </div>
-                  </div>
+                    );
+                  })}
+                </div>
 
-                  {!activeDayGroup && effectiveDateKey ? (
-                    <div className="rounded-xl border border-dashed border-[#cbd5cf] bg-[#f8faf8] px-4 py-8 text-center space-y-2.5">
-                      <p className="text-sm font-semibold text-[#16201d]">
-                        Belum ada data laporan KP2C pada {formatDateKeyLabel(effectiveDateKey)}
-                      </p>
-                      <p className="text-xs text-[#556560]">
-                        Pilih tanggal lain pada date strip atau kembali ke laporan terbaru.
-                      </p>
-                      {dailyChartGroups[0] && (
-                        <button
-                          type="button"
-                          onClick={() => setSelectedDateKey(null)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2F6B66] hover:bg-[#245652] text-white text-xs font-semibold cursor-pointer transition"
-                        >
-                          Kembali ke terbaru ({dailyChartGroups[0].label})
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <ImpactChart
-                      points={chartPoints}
-                      projectedP2CPeakCm={
-                        isViewingLatestDay
-                          ? projectedPeak
-                          : chartPoints[chartPoints.length - 1]?.p2c ?? 0
-                      }
-                    />
-                  )}
-
-                  <div className="flex flex-wrap gap-4 text-xs text-[#556560] pt-2.5 border-t border-[#eef2ee]">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-3 h-0.5 bg-[#0d6e6e] inline-block" /> Cileungsi
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-3 h-0.5 bg-[#3b5b92] inline-block" /> Cikeas
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-3 h-0.5 bg-[#c2410c] inline-block" /> P2C
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-3 h-0.5 bg-[#b91c1c] inline-block" /> Siaga 1 (550)
-                    </span>
-                  </div>
-                </section>
+                {!activeDayGroup && effectiveDateKey ? (
+                  <section className="rounded-xl border border-dashed border-[#cbd5cf] bg-white px-4 py-8 text-center space-y-3">
+                    <p className="text-sm font-semibold text-[#16201d]">
+                      Belum ada data laporan KP2C pada {formatDateKeyLabel(effectiveDateKey)}
+                    </p>
+                    <p className="text-xs text-[#556560]">
+                      Pilih tanggal lain pada date strip atau kembali ke laporan terbaru.
+                    </p>
+                    {dailyChartGroups[0] && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDateKey(null)}
+                        className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl bg-[#2F6B66] hover:bg-[#245652] text-white text-xs font-semibold cursor-pointer transition"
+                      >
+                        Kembali ke terbaru ({dailyChartGroups[0].label})
+                      </button>
+                    )}
+                  </section>
+                ) : (
+                  <ImpactChart
+                    key={effectiveDateKey ?? "empty"}
+                    points={chartPoints}
+                    projectedP2CPeakCm={projectedPeak}
+                    showProjection={isViewingLatestDay}
+                    headerAction={
+                      <button
+                        type="button"
+                        onClick={() => setSimMode((v) => !v)}
+                        className={`inline-flex items-center justify-center min-h-[44px] text-xs px-3.5 rounded-xl border font-semibold cursor-pointer transition whitespace-nowrap ${
+                          simMode
+                            ? "border-[#2F6B66] bg-[#2F6B66] text-white"
+                            : "border-[#cbd5cf] bg-white text-[#16201d] hover:border-[#2F6B66]"
+                        }`}
+                      >
+                        {simMode ? "Simulasi Aktif" : "Coba Simulasi"}
+                      </button>
+                    }
+                  />
+                )}
 
                 {simMode && (
                   <section className="rounded-xl border border-[#b8d4d4] bg-[#eef6f6] p-4 space-y-3 text-xs">
@@ -1311,7 +1279,7 @@ export default function PantauApp() {
               <button
                 key={item.id}
                 onClick={() => setTab(item.id)}
-                className={`flex flex-col items-center gap-1 py-1 cursor-pointer transition ${
+                className={`flex flex-col items-center justify-center min-h-[44px] gap-1 py-1 cursor-pointer transition ${
                   active ? "text-[#2F6B66] font-semibold" : "text-[#55645E]"
                 }`}
               >
