@@ -514,7 +514,7 @@ export default function PantauApp() {
   }
 
   function handleShiftStrip(deltaDays: number) {
-    const nextStart = shiftStripStart(effectiveStripStart, deltaDays, 5, maxDateKey);
+    const nextStart = shiftStripStart(effectiveStripStart, deltaDays, maxDateKey, 5);
     setStripStartDateKey(nextStart);
   }
 
