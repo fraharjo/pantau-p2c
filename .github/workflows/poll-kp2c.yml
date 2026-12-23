@@ -10,24 +10,21 @@ jobs:
   poll:
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger /api/ingest/poll
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Tesseract OCR (ind+eng)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-ind
+
+      - name: Fetch @kp2c_info RSS, run Tesseract OCR, and upload readings
         env:
           APP_URL: ${{ secrets.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
-        run: |
-          if [ -z "$APP_URL" ]; then
-            echo "Secret APP_URL belum diset di GitHub repository secrets."
-            exit 1
-          fi
-          AUTH_HEADER=()
-          if [ -n "$CRON_SECRET" ]; then
-            AUTH_HEADER=(-H "Authorization: Bearer $CRON_SECRET")
-          fi
-          RESPONSE=$(curl -sS -w "\n%{http_code}" -X POST "${AUTH_HEADER[@]}" "${APP_URL%/}/api/ingest/poll")
-          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
-          BODY=$(echo "$RESPONSE" | sed '$d')
-          echo "HTTP Status: $HTTP_CODE"
-          echo "Response: $BODY"
-          if [ "$HTTP_CODE" -ge 400 ]; then
-            exit 1
-          fi
+        run: node scripts/poll-kp2c-tesseract.mjs
