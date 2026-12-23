@@ -30,6 +30,7 @@ import {
   parseStationLevelsFromRawText,
   projectP2CPeak,
   shiftStripStart,
+  type StationBarSeverity,
 } from "@/lib/flood";
 import type {
   AlertLevel,
@@ -41,10 +42,10 @@ import type {
 
 type TabId = "home" | "chart" | "map" | "raw" | "notify";
 type MapDateFilter = "all" | "today" | "yesterday";
-type BarSeverity = AlertLevel | "SIAGA_4";
 
-const SEVERITY_LABEL: Record<BarSeverity, string> = {
+const SEVERITY_LABEL: Record<StationBarSeverity, string> = {
   NORMAL: "Normal",
+  OVER_NORMAL: "Di atas normal",
   SIAGA_4: "Siaga 4",
   SIAGA_3: "Siaga 3",
   SIAGA_2: "Siaga 2",
@@ -54,7 +55,7 @@ const SEVERITY_LABEL: Record<BarSeverity, string> = {
 const STATION_ORDER: StationId[] = ["cileungsi", "cikeas", "p2c", "bekasi"];
 const MAP_REPORTS_PER_PAGE = 3;
 
-function prdBannerStyle(level: BarSeverity) {
+function prdBannerStyle(level: StationBarSeverity) {
   if (level === "SIAGA_1") {
     return {
       bg: "bg-[#C81E1E] text-white",
@@ -67,7 +68,7 @@ function prdBannerStyle(level: BarSeverity) {
       badge: "bg-white/20 text-white",
     };
   }
-  if (level === "SIAGA_3") {
+  if (level === "SIAGA_3" || level === "OVER_NORMAL") {
     return {
       bg: "bg-[#D99B00] text-[#181D1B]",
       badge: "bg-black/10 text-[#181D1B]",
@@ -85,13 +86,14 @@ function prdBannerStyle(level: BarSeverity) {
   };
 }
 
-function levelBadgeClass(level: BarSeverity) {
+function levelBadgeClass(level: StationBarSeverity) {
   switch (level) {
     case "SIAGA_1":
       return "bg-[#FEF2F2] text-[#C81E1E] border-[#FECACA]";
     case "SIAGA_2":
       return "bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]";
     case "SIAGA_3":
+    case "OVER_NORMAL":
       return "bg-[#FEFCE8] text-[#A16207] border-[#FEF08A]";
     case "SIAGA_4":
       return "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]";
@@ -876,7 +878,7 @@ export default function PantauApp() {
               {STATION_ORDER.map((id) => {
                 const meta = STATION_META[id];
                 const reading = latestReadingByStation(id);
-                const explicitLevel: BarSeverity = explicitSiagaLabels[id] ?? stationLevels[id];
+                const explicitLevel: StationBarSeverity = explicitSiagaLabels[id] ?? stationLevels[id];
                 const tmaVal = reading?.tmaCm ?? null;
                 const badgeCls = levelBadgeClass(explicitLevel);
 
