@@ -2,28 +2,84 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FLOOD_DEPTH_META, STATION_META } from "@/lib/flood";
+import {
+  FLOOD_DEPTH_META,
+  STATION_META,
+  addDaysToDateKey,
+  getTodayWibDateKey,
+} from "@/lib/flood";
 import { parseKp2cWhatsAppReport } from "@/lib/kp2c-parser";
 import type { FloodAreaReport, StationId } from "@/lib/types";
 
 const SESSION_KEY = "pantau_p2c_admin_secret";
+const REPORTS_PER_PAGE = 4;
+
+type AdminTab = "input" | "reports";
+type ReportDateFilter = "all" | "today" | "yesterday" | "custom";
+
+const SAMPLE_KP2C_REPORT = `Assalamualaikum Wr. Wb.
+Selamat malam, izin melaporkan Tinggi Muka Air (TMA) Wilayah Sungai Cileungsi - Cikeas - Kali Bekasi :
+Hari / Tanggal : Rabu, 23 Desember 2026
+
+Hulu Cileungsi (Normal < 100 cm)
+Jam 18.00 tma 70 (mendung)
+Jam 19.00 tma 85 (gerimis)
+Level Siaga : Normal
+
+Hulu Cikeas (Normal < 200 cm)
+Jam 18.00 tma 140 (mendung)
+Jam 19.00 tma 150 (terang)
+Level Siaga : Normal
+
+Pertemuan Cileungsi-Cikeas (P2C) (Normal < 350 cm)
+Jam 18.00 tma 190 (mendung)
+Jam 19.00 tma 205 (mendung)
+Level Siaga : Normal
+
+Bendung Bekasi (Normal < 350 cm)
+Jam 18.00 tma 220 (terang)
+Jam 19.00 tma 230 (terang)
+Level Siaga : Normal`;
+
+function toWibDateKeyFromIso(iso: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(iso));
+  const y = parts.find((p) => p.type === "year")?.value ?? "";
+  const m = parts.find((p) => p.type === "month")?.value ?? "";
+  const d = parts.find((p) => p.type === "day")?.value ?? "";
+  return `${y}-${m}-${d}`;
+}
 
 export default function AdminPage() {
   const [passwordInput, setPasswordInput] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [adminSecret, setAdminSecret] = useState<string>("");
   const [authError, setAuthError] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
 
+  const [activeTab, setActiveTab] = useState<AdminTab>("input");
+
+  // Tab 1: Input KP2C
+  const [pasteText, setPasteText] = useState("");
+  const [sendPush, setSendPush] = useState(true);
+  const [unparsedOpen, setUnparsedOpen] = useState(false);
+  const [uploadFiles, setUploadFiles] = useState<File[]>([]);
+  const [uploadStatus, setUploadStatus] = useState("");
+  const [uploadBusy, setUploadBusy] = useState(false);
+
+  // Tab 2: Reports
   const [reports, setReports] = useState<FloodAreaReport[]>([]);
   const [reportsLoading, setReportsLoading] = useState(false);
   const [deleteBusyId, setDeleteBusyId] = useState<string | null>(null);
   const [reportMsg, setReportMsg] = useState("");
-
-  const [pasteText, setPasteText] = useState("");
-  const [sendPush, setSendPush] = useState(true);
-  const [uploadFiles, setUploadFiles] = useState<File[]>([]);
-  const [uploadStatus, setUploadStatus] = useState("");
-  const [uploadBusy, setUploadBusy] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [dateFilter, setDateFilter] = useState<ReportDateFilter>("all");
+  const [customDate, setCustomDate] = useState("");
+  const [reportPage, setReportPage] = useState(1);
 
   const parsedPreview = useMemo(
     () => (pasteText.trim() ? parseKp2cWhatsAppReport(pasteText) : null),
@@ -133,13 +189,11 @@ export default function AdminPage() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${adminSecret}`,
         },
-        // Kirim teks asli apa adanya tanpa mengubah isi/spasi
         body: JSON.stringify({ rawText: pasteText, sendPush }),
       });
       const data = (await res.json()) as {
         status?: string;
         reason?: string;
-        message?: string;
         error?: string;
         parsed?: { readingCount?: number; unparsedCount?: number };
         alert?: { shouldNotify?: boolean };
@@ -201,16 +255,14 @@ export default function AdminPage() {
       }
       await worker.terminate();
 
-      const extracted = parts.join("\n\n").trim();
+      const extracted = parts.join("\n").trim();
       if (!extracted) {
         throw new Error("Teks tidak terbaca dari gambar. Pastikan screenshot jelas.");
       }
 
-      // Masukkan ke textarea agar admin cek pratinjau dulu sebelum menekan Simpan
       setPasteText(extracted);
-      setUploadFiles([]);
       setUploadStatus(
-        `OCR selesai (${uploadFiles.length} foto). Periksa pratinjau di atas lalu klik Simpan Laporan KP2C.`
+        "Hasil OCR dimasukkan ke pratinjau di atas. Periksa lalu klik Simpan Laporan KP2C."
       );
     } catch (err: unknown) {
       setUploadStatus(err instanceof Error ? err.message : "Gagal membaca gambar.");
@@ -219,345 +271,477 @@ export default function AdminPage() {
     }
   }
 
-  function formatTimestamp(iso: string): string {
-    const ts = Date.parse(iso);
-    if (Number.isNaN(ts)) return iso;
-    return new Intl.DateTimeFormat("id-ID", {
-      timeZone: "Asia/Jakarta",
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(new Date(ts));
+  const todayWibKey = getTodayWibDateKey();
+  const yesterdayWibKey = addDaysToDateKey(todayWibKey, -1);
+
+  const filteredReports = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return reports.filter((r) => {
+      if (q) {
+        const hay = `${r.areaName} ${r.note ?? ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (dateFilter === "all") return true;
+      const key = toWibDateKeyFromIso(r.reportedAt);
+      if (dateFilter === "today") return key === todayWibKey;
+      if (dateFilter === "yesterday") return key === yesterdayWibKey;
+      if (dateFilter === "custom" && customDate) return key === customDate;
+      return true;
+    });
+  }, [reports, searchQuery, dateFilter, customDate, todayWibKey, yesterdayWibKey]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredReports.length / REPORTS_PER_PAGE));
+  const safePage = Math.min(reportPage, totalPages);
+  const paginatedReports = useMemo(() => {
+    const start = (safePage - 1) * REPORTS_PER_PAGE;
+    return filteredReports.slice(start, start + REPORTS_PER_PAGE);
+  }, [filteredReports, safePage]);
+
+  const badgeCountText = reports.length > 99 ? "99+" : String(reports.length);
+
+  if (!adminSecret) {
+    return (
+      <div className="max-w-md mx-auto min-h-screen bg-[#F4F6F5] shadow-sm flex flex-col justify-center px-4 py-8">
+        <div className="bg-white rounded-3xl border border-[#E5EAE8] p-6 shadow-sm space-y-5">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-[#1F655E] flex items-center justify-center text-white shrink-0">
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+            </div>
+            <div>
+              <h1 className="text-base font-bold text-[#181D1B]">Portal Admin · Siaga P2C</h1>
+              <p className="text-xs text-[#6B7772]">
+                Masuk untuk input laporan KP2C &amp; kelola laporan warga.
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handleLogin} className="space-y-3">
+            <div>
+              <label className="block text-xs font-bold text-[#181D1B] mb-1.5">
+                Kata Sandi Admin
+              </label>
+              <div className="relative flex items-center">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  placeholder="Masukkan password admin..."
+                  required
+                  className="w-full min-h-[44px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] pl-3 pr-16 text-xs text-[#181D1B]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-2 px-2 py-1 text-[11px] font-bold text-[#1F655E]"
+                >
+                  {showPassword ? "Sembunyi" : "Lihat"}
+                </button>
+              </div>
+            </div>
+
+            {authError && (
+              <p className="text-xs font-semibold text-[#B91C1C] bg-[#FEF2F2] border border-[#FECACA] rounded-xl p-2.5">
+                {authError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={authBusy}
+              className="w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#18524C] text-white text-xs font-bold transition-colors disabled:opacity-50"
+            >
+              {authBusy ? "Memverifikasi..." : "Masuk ke Portal Admin"}
+            </button>
+          </form>
+
+          <div className="pt-1 text-center">
+            <Link
+              href="/?tab=kp2c"
+              className="inline-flex items-center justify-center min-h-[44px] text-xs font-semibold text-[#1F655E] hover:underline"
+            >
+              ← Kembali ke Dashboard
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
-    <main className="min-h-screen bg-[#f6f7f4] text-[#16201d] px-4 py-8">
-      <div className="max-w-3xl mx-auto space-y-5">
-        <header className="flex items-center justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold text-[#0f1f1c]">Admin · Pantau P2C</h1>
-            <p className="text-xs text-[#556560] mt-0.5">
-              Kelola laporan banjir warga &amp; input manual laporan KP2C.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Link
-              href="/"
-              className="text-xs px-3 py-1.5 rounded-lg border border-[#cbd5cf] bg-white text-[#16201d] font-medium hover:border-[#0d6e6e]"
-            >
-              ← Dashboard
-            </Link>
-            {adminSecret && (
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="text-xs px-3 py-1.5 rounded-lg border border-[#e5c7c7] bg-white text-[#b91c1c] font-medium hover:bg-[#fef2f2] cursor-pointer"
-              >
-                Keluar
-              </button>
-            )}
-          </div>
-        </header>
+    <div className="max-w-md mx-auto min-h-screen bg-[#F4F6F5] shadow-sm flex flex-col pb-8">
+      {/* 2-Row Anti-Overlap Header */}
+      <header className="bg-white border-b border-[#E5EAE8] px-4 py-3 sticky top-0 z-30 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <Link
+            href="/?tab=kp2c"
+            className="inline-flex items-center min-h-[36px] px-2.5 py-1 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-xs font-semibold text-[#181D1B] hover:border-[#1F655E]"
+          >
+            ← Dashboard
+          </Link>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="min-h-[36px] px-3 py-1 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-xs font-bold text-[#B91C1C]"
+          >
+            Keluar
+          </button>
+        </div>
+        <div>
+          <h1 className="text-[15px] font-bold text-[#181D1B] leading-tight">
+            Admin · Pantau P2C
+          </h1>
+          <p className="text-[11px] text-[#6B7772]">
+            Input manual laporan KP2C &amp; moderasi laporan banjir warga
+          </p>
+        </div>
+      </header>
 
-        {!adminSecret ? (
-          <section className="rounded-xl border border-[#dde3de] bg-white p-6 shadow-[0_1px_2px_rgba(15,31,28,0.04)]">
-            <h2 className="text-sm font-bold text-[#0f1f1c]">Login Admin</h2>
-            <p className="text-xs text-[#556560] mt-1">
-              Masukkan <code>ADMIN_PASSWORD</code> (atau <code>CRON_SECRET</code> jika
-              <code>ADMIN_PASSWORD</code> belum diset di Vercel).
-            </p>
-            <form onSubmit={handleLogin} className="mt-4 flex flex-col sm:flex-row gap-2.5">
-              <input
-                type="password"
-                value={passwordInput}
-                onChange={(e) => setPasswordInput(e.target.value)}
-                placeholder="Password admin"
-                className="flex-1 rounded-lg border border-[#cbd5cf] bg-[#f8faf8] px-3 py-2 text-sm text-[#16201d]"
-                autoFocus
-              />
-              <button
-                type="submit"
-                disabled={authBusy || !passwordInput.trim()}
-                className="px-4 py-2 rounded-lg bg-[#0d6e6e] hover:bg-[#095555] text-white text-sm font-semibold disabled:opacity-40 cursor-pointer"
-              >
-                {authBusy ? "Memeriksa..." : "Masuk"}
-              </button>
-            </form>
-            {authError && (
-              <p className="mt-3 text-xs text-[#b91c1c] font-medium">{authError}</p>
-            )}
-          </section>
-        ) : (
-          <>
-            {/* KELOLA LAPORAN BANJIR */}
-            <section className="rounded-xl border border-[#dde3de] bg-white p-5 space-y-3 shadow-[0_1px_2px_rgba(15,31,28,0.04)]">
+      {/* 2-Tab Switcher */}
+      <div className="px-4 pt-4">
+        <div className="grid grid-cols-2 gap-1.5 bg-white border border-[#E5EAE8] p-1 rounded-2xl shadow-sm">
+          <button
+            type="button"
+            onClick={() => setActiveTab("input")}
+            className={`min-h-[44px] rounded-xl text-xs font-bold transition-colors ${
+              activeTab === "input"
+                ? "bg-[#1F655E] text-white"
+                : "text-[#6B7772] hover:text-[#181D1B]"
+            }`}
+          >
+            Input KP2C
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("reports")}
+            className={`min-h-[44px] rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 ${
+              activeTab === "reports"
+                ? "bg-[#1F655E] text-white"
+                : "text-[#6B7772] hover:text-[#181D1B]"
+            }`}
+          >
+            <span>Laporan</span>
+            <span
+              className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${
+                activeTab === "reports"
+                  ? "bg-white/20 text-white"
+                  : "bg-[#F4F6F5] text-[#181D1B]"
+              }`}
+            >
+              {badgeCountText}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <main className="flex-1 px-4 pt-4 space-y-4">
+        {/* TAB 1: INPUT KP2C */}
+        {activeTab === "input" && (
+          <div className="space-y-4">
+            <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 shadow-sm space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-sm font-bold text-[#0f1f1c]">
-                    Kelola Laporan Banjir Warga ({reports.length})
-                  </h2>
-                  <p className="text-xs text-[#556560]">
-                    Hapus laporan yang sudah surut, duplikat, atau tidak valid.
-                  </p>
-                </div>
+                <h2 className="text-sm font-bold text-[#181D1B]">
+                  Paste Laporan KP2C (WhatsApp)
+                </h2>
                 <button
                   type="button"
-                  onClick={() => void loadReports()}
-                  className="text-xs px-3 py-1.5 rounded-lg border border-[#cbd5cf] bg-[#f8faf8] text-[#16201d] hover:border-[#0d6e6e] cursor-pointer"
+                  onClick={() => setPasteText(SAMPLE_KP2C_REPORT)}
+                  className="min-h-[36px] px-2.5 py-1 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-[11px] font-semibold text-[#1F655E] hover:border-[#1F655E]"
                 >
-                  {reportsLoading ? "Memuat..." : "Muat Ulang"}
+                  Isi Contoh
                 </button>
               </div>
 
-              {reportMsg && (
-                <p className="text-xs rounded-lg bg-[#f3f6f4] border border-[#dde3de] px-3 py-2 text-[#16201d] font-medium">
-                  {reportMsg}
-                </p>
-              )}
-
-              {reports.length === 0 ? (
-                <p className="text-xs text-[#556560] py-4 text-center border border-dashed border-[#dde3de] rounded-lg">
-                  {reportsLoading ? "Memuat daftar laporan..." : "Belum ada laporan banjir warga."}
-                </p>
-              ) : (
-                <div className="divide-y divide-[#eef2ee] border border-[#eef2ee] rounded-lg">
-                  {reports.map((rep) => {
-                    const depth = FLOOD_DEPTH_META[rep.depth];
-                    return (
-                      <div
-                        key={rep.id}
-                        className="p-3.5 flex flex-wrap items-start justify-between gap-3"
-                      >
-                        <div className="space-y-1 min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm font-semibold text-[#0f1f1c]">
-                              {rep.areaName}
-                            </span>
-                            <span
-                              className="text-[11px] px-2 py-0.5 rounded-full font-medium text-white"
-                              style={{ backgroundColor: depth?.color ?? "#556560" }}
-                            >
-                              {depth?.label ?? rep.depth}
-                            </span>
-                          </div>
-                          {rep.note && (
-                            <p className="text-xs text-[#3b4a45] break-words">{rep.note}</p>
-                          )}
-                          <p className="text-[11px] text-[#6b7b76]">
-                            {formatTimestamp(rep.reportedAt)} WIB · {rep.lat.toFixed(4)},{" "}
-                            {rep.lng.toFixed(4)}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteReport(rep)}
-                          disabled={deleteBusyId === rep.id}
-                          className="text-xs px-3 py-1.5 rounded-lg border border-[#e5c7c7] bg-[#fef2f2] text-[#b91c1c] font-semibold hover:bg-[#fee2e2] disabled:opacity-40 cursor-pointer"
-                        >
-                          {deleteBusyId === rep.id ? "Menghapus..." : "Hapus"}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
-
-            {/* INPUT MANUAL LAPORAN KP2C */}
-            <section className="rounded-xl border border-[#dde3de] bg-white p-5 space-y-4 text-xs shadow-[0_1px_2px_rgba(15,31,28,0.04)]">
-              <div>
-                <h2 className="text-sm font-bold text-[#0f1f1c]">
-                  Input Manual Laporan KP2C
-                </h2>
-                <p className="text-xs text-[#556560] mt-0.5">
-                  Paste teks asli KP2C atau upload 1–3 screenshot sekaligus (Tesseract.js · gratis, tanpa 503).
-                </p>
-              </div>
-
-              <form onSubmit={handlePasteSubmit} className="space-y-3 pb-4 border-b border-[#eef2ee]">
-                <div className="font-semibold text-[#2F6B66]">
-                  Paste laporan KP2C dari WhatsApp
-                </div>
+              <form onSubmit={handlePasteSubmit} className="space-y-3">
                 <textarea
                   rows={8}
                   value={pasteText}
                   onChange={(e) => setPasteText(e.target.value)}
-                  placeholder={
-                    "Paste teks asli WhatsApp KP2C di sini...\nContoh:\nJumat, 18/12/2026\nLevel Siaga:\nPos Cileungsi: Siaga 4\nPos Cikeas: Normal\nP2C: Siaga 1\nBawah Bendung Bekasi: Siaga 2\n\nHulu Cileungsi\nJam 18 15 tma 500++ (gerimis"
-                  }
-                  className="w-full rounded-lg border border-[#cbd5cf] bg-[#f8faf8] px-3 py-2 text-xs font-mono text-[#16201d] leading-relaxed"
+                  placeholder="Tempel teks laporan KP2C dari WhatsApp di sini..."
+                  className="w-full rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] p-3 font-mono text-xs text-[#181D1B] leading-relaxed"
                 />
 
-                {/* LIVE PREVIEW (tidak auto-save, admin cek dulu lalu tekan Simpan) */}
                 {parsedPreview && (
-                  <div className="rounded-xl border border-[#dde3de] bg-[#f8faf8] p-3.5 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#e5eae6]">
-                      <span className="font-bold text-[#0f1f1c]">
-                        Pratinjau Hasil Parsing
+                  <div className="rounded-xl border border-[#E5EAE8] bg-[#F4F6F5]/70 p-3 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-[#181D1B]">
+                        Pratinjau Hasil Parse
                       </span>
-                      <span className="text-[11px] font-medium text-[#556560]">
-                        Tanggal:{" "}
-                        <strong className="text-[#14201C]">
-                          {parsedPreview.reportDateKey
-                            ? `${parsedPreview.reportDateDisplay ?? parsedPreview.reportDateKey} (${parsedPreview.reportDateKey})`
-                            : "Belum terdeteksi"}
-                        </strong>
+                      <span className="text-[11px] font-semibold text-[#1F655E]">
+                        {parsedPreview.readings.length} titik pembacaan
                       </span>
                     </div>
 
-                    {/* Level Siaga tiap pos */}
-                    <div className="flex flex-wrap gap-1.5">
-                      {(["cileungsi", "cikeas", "p2c", "bekasi"] as StationId[]).map((id) => {
-                        const lvl = parsedPreview.stationLevels[id];
-                        const badgeClass = !lvl
-                          ? "bg-white border-[#dde3de] text-[#64746f]"
-                          : lvl.label === "Siaga 1"
-                          ? "bg-[#B3201B] border-[#B3201B] text-white"
-                          : lvl.label === "Siaga 2"
-                          ? "bg-[#E8710A] border-[#E8710A] text-[#14201C]"
-                          : lvl.label === "Siaga 3"
-                          ? "bg-[#F2C200] border-[#F2C200] text-[#14201C]"
-                          : lvl.label === "Siaga 4"
-                          ? "bg-[#1D6FB8] border-[#1D6FB8] text-white"
-                          : "bg-[#1B7F4B] border-[#1B7F4B] text-white";
-                        return (
-                          <span
-                            key={id}
-                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-semibold ${badgeClass}`}
-                          >
-                            {STATION_META[id].shortName}: {lvl ? lvl.label : "–"}
-                          </span>
-                        );
-                      })}
-                    </div>
-
-                    {/* Tabel hasil pembacaan */}
-                    {parsedPreview.readingRows.length > 0 ? (
-                      <div className="overflow-x-auto border border-[#dde3de] rounded-lg bg-white">
-                        <table className="w-full text-left border-collapse text-[11px]">
-                          <thead>
-                            <tr className="bg-[#f3f6f4] text-[#556560] border-b border-[#dde3de]">
-                              <th className="px-2.5 py-1.5 font-semibold">Pos</th>
-                              <th className="px-2.5 py-1.5 font-semibold">Jam</th>
-                              <th className="px-2.5 py-1.5 font-semibold">TMA</th>
-                              <th className="px-2.5 py-1.5 font-semibold">Cuaca</th>
-                              <th className="px-2.5 py-1.5 font-semibold">Catatan</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-[#eef2ee]">
-                            {parsedPreview.readingRows.map((row, idx) => (
-                              <tr key={`${row.stationId}-${row.observedTime}-${idx}`}>
-                                <td className="px-2.5 py-1.5 font-medium text-[#14201C] whitespace-nowrap">
-                                  {STATION_META[row.stationId].shortName}
-                                </td>
-                                <td className="px-2.5 py-1.5 tabular-nums font-mono">
-                                  {row.observedTime}
-                                </td>
-                                <td className="px-2.5 py-1.5 tabular-nums font-bold">
-                                  {row.isPlus ? `${row.tmaCm}+ (di atas ${row.tmaCm})` : `${row.tmaCm} cm`}
-                                </td>
-                                <td className="px-2.5 py-1.5 text-[#556560]">
-                                  {row.weather || "—"}
-                                </td>
-                                <td className="px-2.5 py-1.5 text-[#9A7B00]">
-                                  {row.warnings.length > 0 ? row.warnings.join("; ") : "OK"}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    ) : (
-                      <p className="text-[11px] text-[#B3201B] font-medium">
-                        Belum ada baris &ldquo;Jam HH.MM tma N&rdquo; yang berhasil dibaca.
-                      </p>
-                    )}
-
-                    {/* Baris yang gagal dibaca — TIDAK dibuang diam-diam */}
-                    {parsedPreview.unparsedLines.length > 0 && (
-                      <div className="rounded-lg border border-[#B3201B]/40 bg-[#FEF2F2] p-3 space-y-1.5">
-                        <div className="font-bold text-[#B3201B]">
-                          Baris gagal dibaca ({parsedPreview.unparsedLines.length}) — tetap disimpan di teks asli
-                        </div>
-                        <ul className="space-y-1 text-[11px]">
-                          {parsedPreview.unparsedLines.map((u) => (
-                            <li key={`${u.lineNumber}-${u.text}`} className="font-mono text-[#7f1d1d] break-words">
-                              <span className="font-bold">Baris {u.lineNumber}:</span>{" "}
-                              &ldquo;{u.text}&rdquo;{" "}
-                              <span className="font-sans text-[#B3201B]">— {u.reason}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-
-                    <p className="text-[10px] text-[#64746f] font-mono break-all">
-                      ID deduplikasi: {parsedPreview.dedupeKey}
+                    <p className="text-[11px] text-[#6B7772]">
+                      Tanggal: <strong>{parsedPreview.reportDateDisplay || "Tidak terdeteksi"}</strong>
                     </p>
+
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {(["cileungsi", "cikeas", "p2c", "bekasi"] as StationId[]).map((sid) => (
+                        <div
+                          key={sid}
+                          className="rounded-lg bg-white border border-[#E5EAE8] px-2.5 py-1.5"
+                        >
+                          <p className="text-[10px] text-[#6B7772] truncate">
+                            {STATION_META[sid].label}
+                          </p>
+                          <p className="text-[11px] font-bold text-[#181D1B]">
+                            {parsedPreview.stationLevels[sid]?.label ?? "–"}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+
+                    {parsedPreview.unparsedLines.length > 0 && (
+                      <div className="border-t border-[#E5EAE8] pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setUnparsedOpen((v) => !v)}
+                          className="w-full flex items-center justify-between text-[11px] font-bold text-[#C2410C]"
+                        >
+                          <span>
+                            Baris gagal dibaca ({parsedPreview.unparsedLines.length})
+                          </span>
+                          <span>{unparsedOpen ? "Tutup" : "Lihat"}</span>
+                        </button>
+                        {unparsedOpen && (
+                          <ul className="mt-1.5 space-y-1 max-h-32 overflow-y-auto">
+                            {parsedPreview.unparsedLines.map((line) => (
+                              <li
+                                key={line.lineNumber}
+                                className="font-mono text-[10px] bg-[#FFF7ED] border border-[#FED7AA] text-[#9A3412] rounded px-2 py-1 break-words"
+                              >
+                                <span className="font-bold">B{line.lineNumber}:</span> {line.text} ({line.reason})
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
 
-                <label className="flex items-center gap-2 text-[11px] text-[#3b4a45] cursor-pointer">
+                <label className="flex items-center gap-2 text-xs text-[#181D1B] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={sendPush}
                     onChange={(e) => setSendPush(e.target.checked)}
-                    className="accent-[#2F6B66]"
+                    className="w-4 h-4 accent-[#1F655E]"
                   />
-                  Kirim notifikasi push ke perangkat jika status naik
+                  <span>Kirim push notifikasi ke warga jika status siaga naik</span>
                 </label>
 
                 <button
                   type="submit"
-                  disabled={
-                    uploadBusy ||
-                    !pasteText.trim() ||
-                    !parsedPreview ||
-                    parsedPreview.readings.length === 0
-                  }
-                  className="px-4 py-2.5 rounded-lg bg-[#2F6B66] hover:bg-[#245652] text-white font-semibold disabled:opacity-40 cursor-pointer"
+                  disabled={uploadBusy || !pasteText.trim()}
+                  className="w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#18524C] text-white text-xs font-bold transition-colors disabled:opacity-40"
                 >
                   {uploadBusy ? "Menyimpan..." : "Simpan Laporan KP2C"}
                 </button>
               </form>
+            </section>
 
+            {/* OCR Screenshot Card */}
+            <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 shadow-sm space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#6B7772]">
+                Atau Baca Screenshot (Tesseract OCR)
+              </h3>
               <form onSubmit={handleUpload} className="space-y-3">
-                <div className="font-semibold text-[#556560]">
-                  Atau baca teks dari screenshot (Tesseract.js, masuk ke pratinjau dulu)
-                </div>
                 <input
                   type="file"
                   accept="image/*"
                   multiple
                   onChange={(e) => setUploadFiles(Array.from(e.target.files ?? []))}
-                  className="block w-full text-xs text-[#556560] file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border file:border-[#cbd5cf] file:bg-[#f8faf8] file:text-[#16201d] file:font-medium"
+                  className="block w-full text-xs text-[#6B7772] file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#EEF6F4] file:text-[#1F655E]"
                 />
-                {uploadFiles.length > 0 && (
-                  <p className="text-[11px] text-[#556560]">
-                    {uploadFiles.length} file dipilih:{" "}
-                    {uploadFiles.map((f) => f.name).join(", ")}
-                  </p>
-                )}
                 <button
                   type="submit"
                   disabled={uploadBusy || uploadFiles.length === 0}
-                  className="px-3.5 py-2 rounded-lg bg-[#16201d] text-white font-semibold disabled:opacity-40 cursor-pointer"
+                  className="w-full min-h-[44px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] hover:border-[#1F655E] text-xs font-bold text-[#181D1B] disabled:opacity-40"
                 >
-                  {uploadBusy ? "Memproses..." : "Baca Screenshot ke Pratinjau"}
+                  Baca Gambar ke Pratinjau
                 </button>
               </form>
+            </section>
 
-              {uploadStatus && (
-                <p className="rounded-lg bg-[#f3f6f4] border border-[#dde3de] px-3 py-2 text-[#16201d] font-medium">
-                  {uploadStatus}
+            {uploadStatus && (
+              <div className="rounded-xl bg-[#EEF6F4] border border-[#CDE3DE] p-3 text-xs font-medium text-[#1F655E]">
+                {uploadStatus}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 2: LAPORAN WARGA */}
+        {activeTab === "reports" && (
+          <div className="space-y-4">
+            <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 shadow-sm space-y-3">
+              {/* 2-Row Card Header */}
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-bold text-[#181D1B]">Daftar Laporan Warga</h2>
+                  <p className="text-[11px] text-[#6B7772]">
+                    Total {reports.length.toLocaleString("id-ID")} laporan
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={loadReports}
+                  disabled={reportsLoading}
+                  className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-xs font-bold text-[#1F655E] hover:border-[#1F655E]"
+                >
+                  {reportsLoading ? "Memuat..." : "Muat Ulang"}
+                </button>
+              </div>
+
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setReportPage(1);
+                }}
+                placeholder="Cari nama daerah atau catatan..."
+                className="w-full min-h-[44px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] px-3 text-xs text-[#181D1B]"
+              />
+
+              {/* 1-Line Date Filter */}
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                {(
+                  [
+                    { id: "all", label: "Semua" },
+                    { id: "today", label: "Hari Ini" },
+                    { id: "yesterday", label: "Kemarin" },
+                  ] as const
+                ).map((item) => {
+                  const active = dateFilter === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setDateFilter(item.id);
+                        setReportPage(1);
+                      }}
+                      className={`whitespace-nowrap shrink-0 min-h-[36px] px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                        active
+                          ? "bg-[#1F655E] text-white border-[#1F655E]"
+                          : "bg-[#F4F6F5] text-[#181D1B] border-[#E5EAE8]"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+                <input
+                  type="date"
+                  value={customDate}
+                  max={todayWibKey}
+                  onChange={(e) => {
+                    setCustomDate(e.target.value);
+                    setDateFilter(e.target.value ? "custom" : "all");
+                    setReportPage(1);
+                  }}
+                  aria-label="Filter tanggal laporan"
+                  className="shrink-0 min-h-[36px] px-2.5 rounded-full text-xs font-semibold border border-[#E5EAE8] bg-[#F4F6F5] text-[#181D1B]"
+                />
+              </div>
+
+              {reportMsg && (
+                <p className="text-xs font-medium text-[#1F655E] bg-[#EEF6F4] border border-[#CDE3DE] rounded-xl p-2.5">
+                  {reportMsg}
                 </p>
               )}
+
+              {paginatedReports.length === 0 ? (
+                <p className="text-xs text-[#6B7772] py-6 text-center">
+                  Tidak ada laporan warga yang cocok.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {paginatedReports.map((r) => {
+                    const depthMeta = FLOOD_DEPTH_META[r.depth];
+                    return (
+                      <div
+                        key={r.id}
+                        className="rounded-xl border border-[#E5EAE8] bg-[#F4F6F5]/60 p-3 space-y-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-xs font-bold text-[#181D1B] break-words min-w-0">
+                            {r.areaName}
+                          </span>
+                          <span className="shrink-0 whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full border bg-white border-[#E5EAE8] text-[#181D1B]">
+                            {depthMeta.shortLabel}
+                          </span>
+                        </div>
+                        {r.note && (
+                          <p className="text-[11px] text-[#4B5853] break-words">{r.note}</p>
+                        )}
+                        <div className="flex items-center justify-between gap-2 pt-0.5">
+                          <span className="text-[10px] text-[#6B7772]">
+                            {new Date(r.reportedAt).toLocaleString("id-ID", {
+                              timeZone: "Asia/Jakarta",
+                              day: "numeric",
+                              month: "short",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}{" "}
+                            WIB
+                          </span>
+                          <button
+                            type="button"
+                            disabled={deleteBusyId === r.id}
+                            onClick={() => handleDeleteReport(r)}
+                            className="min-h-[36px] px-3 py-1 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[11px] font-bold text-[#B91C1C] disabled:opacity-50"
+                          >
+                            {deleteBusyId === r.id ? "Menghapus..." : "Hapus"}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* 1-Line Pagination without arrows */}
+              {totalPages > 1 && (
+                <div className="flex items-center justify-between gap-2 pt-1 whitespace-nowrap">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setReportPage((p) => Math.max(1, p - 1))}
+                    className="min-h-[36px] px-3 py-1 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-xs font-semibold text-[#181D1B] disabled:opacity-40"
+                  >
+                    Sebelumnya
+                  </button>
+                  <span className="text-xs font-semibold text-[#6B7772]">
+                    Hal. {safePage} / {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setReportPage((p) => Math.min(totalPages, p + 1))}
+                    className="min-h-[36px] px-3 py-1 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-xs font-semibold text-[#181D1B] disabled:opacity-40"
+                  >
+                    Selanjutnya
+                  </button>
+                </div>
+              )}
             </section>
-          </>
+          </div>
         )}
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }
