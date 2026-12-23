@@ -552,7 +552,45 @@ export function buildChartSeries(
 export interface DailyChartGroup {
   dateKey: string;
   label: string;
+  weekday: string;
+  dayNum: string;
+  maxLevel: AlertLevel;
   points: RiverChartPoint[];
+}
+
+export interface DateStripSlot {
+  dateKey: string;
+  weekday: string;
+  dayNum: string;
+  level: AlertLevel | null;
+  hasData: boolean;
+}
+
+function getDatePartsId(dateKey: string): { weekday: string; dayNum: string } {
+  const match = dateKey.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return { weekday: "—", dayNum: dateKey };
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0));
+  const weekday = new Intl.DateTimeFormat("id-ID", {
+    weekday: "short",
+    timeZone: "Asia/Jakarta",
+  })
+    .format(date)
+    .replace(/\.$/, "");
+  const dayNum = String(Number(match[3]));
+  return { weekday, dayNum };
+}
+
+function getTodayWibDateKey(): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const y = parts.find((p) => p.type === "year")?.value ?? "2026";
+  const m = parts.find((p) => p.type === "month")?.value ?? "01";
+  const d = parts.find((p) => p.type === "day")?.value ?? "01";
+  return `${y}-${m}-${d}`;
 }
 
 export function getReportDateKey(report: Kp2cReport): string {
@@ -619,8 +657,21 @@ export function buildDailyChartGroups(history: Kp2cReport[]): DailyChartGroup[] 
       string,
       { cileungsi?: number; cikeas?: number; p2c?: number }
     >();
+    let maxLevel: AlertLevel = "NORMAL";
 
     for (const report of reports) {
+      if (report.summaryLevel && ALERT_RANK[report.summaryLevel] > ALERT_RANK[maxLevel]) {
+        maxLevel = report.summaryLevel;
+      }
+      if (report.rawText) {
+        const stationLevels = parseStationLevelsFromRawText(report.rawText);
+        for (const lvl of Object.values(stationLevels)) {
+          if (lvl && ALERT_RANK[lvl] > ALERT_RANK[maxLevel]) {
+            maxLevel = lvl;
+          }
+        }
+      }
+
       let sourceReadings = report.readings;
       const uniqueFromReadings = new Set(
         sourceReadings.map((r) => normalizeTimeKey(r.observedTime)).filter(Boolean)
@@ -662,6 +713,8 @@ export function buildDailyChartGroups(history: Kp2cReport[]): DailyChartGroup[] 
       if (typeof entry.cileungsi === "number") lastCil = entry.cileungsi;
       if (typeof entry.cikeas === "number") lastCik = entry.cikeas;
       if (typeof entry.p2c === "number") lastP2c = entry.p2c;
+      const p2cLevel = classifyP2CLevel(lastP2c);
+      if (ALERT_RANK[p2cLevel] > ALERT_RANK[maxLevel]) maxLevel = p2cLevel;
       return {
         label: timeKey,
         cileungsi: lastCil,
@@ -670,10 +723,48 @@ export function buildDailyChartGroups(history: Kp2cReport[]): DailyChartGroup[] 
       };
     });
 
+    const { weekday, dayNum } = getDatePartsId(dateKey);
+
     return {
       dateKey,
       label: formatDateKeyLabel(dateKey),
+      weekday,
+      dayNum,
+      maxLevel,
       points,
     };
   });
+}
+
+/**
+ * Builds a fixed N-day horizontal strip (oldest left -> newest right) ending
+ * on the newest available report date (or today in WIB), filling empty days with level=null.
+ */
+export function buildDateStripSlots(
+  groups: DailyChartGroup[],
+  count = 6
+): DateStripSlot[] {
+  const byKey = new Map(groups.map((g) => [g.dateKey, g]));
+  const newestKey =
+    groups.find((g) => /^\d{4}-\d{2}-\d{2}$/.test(g.dateKey))?.dateKey ??
+    getTodayWibDateKey();
+
+  const [y, m, d] = newestKey.split("-").map(Number);
+  const slots: DateStripSlot[] = [];
+
+  for (let offset = count - 1; offset >= 0; offset--) {
+    const dt = new Date(Date.UTC(y, m - 1, d - offset, 12, 0, 0));
+    const dateKey = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}-${String(dt.getUTCDate()).padStart(2, "0")}`;
+    const group = byKey.get(dateKey);
+    const { weekday, dayNum } = getDatePartsId(dateKey);
+    slots.push({
+      dateKey,
+      weekday,
+      dayNum,
+      level: group ? group.maxLevel : null,
+      hasData: Boolean(group),
+    });
+  }
+
+  return slots;
 }
