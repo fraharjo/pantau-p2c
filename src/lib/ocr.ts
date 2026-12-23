@@ -8,6 +8,7 @@ const ReadingSchema = z.object({
   normalLimitCm: z.number().finite().nonnegative(),
   observedTime: z.string().min(1),
   tmaCm: z.number().finite().nonnegative(),
+  isPlus: z.boolean().optional(),
   weather: z.string().default(""),
 });
 
