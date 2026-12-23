@@ -1,0 +1,27 @@
+name: Poll KP2C Water Level
+
+on:
+  schedule:
+    # Jalankan otomatis setiap 30 menit
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger /api/ingest/poll
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ]; then
+            echo "Secret APP_URL belum diset di GitHub repository secrets."
+            exit 1
+          fi
+          AUTH_HEADER=()
+          if [ -n "$CRON_SECRET" ]; then
+            AUTH_HEADER=(-H "Authorization: Bearer $CRON_SECRET")
+          fi
+          curl -sfS -X POST "${AUTH_HEADER[@]}" "${APP_URL%/}/api/ingest/poll"
+          echo ""

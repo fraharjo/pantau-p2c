@@ -61,7 +61,149 @@ export function createHttpTweetSource(): TweetSource {
   };
 }
 
+function decodeXmlEntities(input: string): string {
+  return input
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&amp;/g, "&");
+}
+
+function extractTag(block: string, tagName: string): string {
+  const regex = new RegExp(`<${tagName}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tagName}>`, "i");
+  const match = block.match(regex);
+  return match ? match[1].trim() : "";
+}
+
+function extractAttr(tag: string, attrName: string): string {
+  const regex = new RegExp(`${attrName}\\s*=\\s*["']([^"']+)["']`, "i");
+  const match = tag.match(regex);
+  return match ? decodeXmlEntities(match[1].trim()) : "";
+}
+
+function isImageUrl(url: string, mimeType = ""): boolean {
+  if (/^image\//i.test(mimeType)) return true;
+  if (/^video\//i.test(mimeType) || /\.mp4(\?|$)/i.test(url)) return false;
+  return /\.(jpe?g|png|webp|gif)(\?|$)|pbs\.twimg\.com\/media\//i.test(url);
+}
+
+function stripHtml(html: string): string {
+  return decodeXmlEntities(html)
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/p>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n\s+/g, "\n")
+    .trim();
+}
+
+/**
+ * Parse RSS 2.0 XML from FxTwitter / FxEmbed (`https://fxtwitter.com/{handle}/feed.xml`).
+ */
+export function parseFxTwitterRss(xml: string, handle = "kp2c_info"): TweetItem[] {
+  const cleanHandle = handle.replace(/^@/, "");
+  const items = xml.match(/<item\b[\s\S]*?<\/item>/gi) ?? [];
+  const results: TweetItem[] = [];
+
+  for (const itemXml of items) {
+    const guid = decodeXmlEntities(extractTag(itemXml, "guid")).trim();
+    const link = decodeXmlEntities(extractTag(itemXml, "link")).trim();
+    const title = extractTag(itemXml, "title");
+    const rawDesc = extractTag(itemXml, "description");
+    const decodedDesc = decodeXmlEntities(rawDesc);
+    const pubDateRaw = decodeXmlEntities(extractTag(itemXml, "pubDate")).trim();
+
+    const statusSource = link || guid;
+    const statusMatch = statusSource.match(/\/status\/(\d+)/i) ?? guid.match(/\/status\/(\d+)/i);
+    const tweetId = statusMatch ? statusMatch[1] : guid;
+    if (!tweetId) continue;
+
+    const tweetUrl = link || guid || `https://x.com/${cleanHandle}/status/${tweetId}`;
+    const parsedTime = pubDateRaw ? Date.parse(pubDateRaw) : NaN;
+    const postedAt = Number.isNaN(parsedTime)
+      ? new Date().toISOString()
+      : new Date(parsedTime).toISOString();
+
+    const imageSet = new Set<string>();
+
+    const enclosureTags = itemXml.match(/<enclosure\b[^>]*>/gi) ?? [];
+    for (const tag of enclosureTags) {
+      const url = extractAttr(tag, "url");
+      const type = extractAttr(tag, "type");
+      if (url && isImageUrl(url, type)) {
+        imageSet.add(url);
+      }
+    }
+
+    const mediaTags = itemXml.match(/<media:content\b[^>]*>/gi) ?? [];
+    for (const tag of mediaTags) {
+      const url = extractAttr(tag, "url");
+      const type = extractAttr(tag, "type");
+      if (url && isImageUrl(url, type)) {
+        imageSet.add(url);
+      }
+    }
+
+    const imgTags = decodedDesc.match(/<img\b[^>]*>/gi) ?? [];
+    for (const tag of imgTags) {
+      const src = extractAttr(tag, "src");
+      if (src && isImageUrl(src)) {
+        imageSet.add(src);
+      }
+    }
+
+    const text = stripHtml(decodedDesc) || stripHtml(title);
+
+    results.push({
+      tweetId,
+      tweetUrl,
+      postedAt,
+      text,
+      imageUrls: [...imageSet],
+    });
+  }
+
+  return results;
+}
+
+/**
+ * Free RSS adapter via FxTwitter / FxEmbed (`https://fxtwitter.com/{handle}/feed.xml`).
+ */
+export function createFxTwitterRssSource(rssUrl?: string): TweetSource {
+  return {
+    async fetchLatest(handle: string): Promise<TweetItem[]> {
+      const cleanHandle = handle.replace(/^@/, "");
+      const targetUrl =
+        rssUrl ??
+        process.env.TWEET_RSS_URL ??
+        `https://fxtwitter.com/${cleanHandle}/feed.xml`;
+
+      const res = await fetch(targetUrl, {
+        headers: {
+          "User-Agent": "pantau-p2c/1.0",
+          Accept: "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
+        },
+        cache: "no-store",
+      });
+
+      if (!res.ok) {
+        throw new Error(`FxTwitter RSS HTTP ${res.status}: gagal mengambil feed @${cleanHandle}`);
+      }
+
+      const xml = await res.text();
+      return parseFxTwitterRss(xml, cleanHandle);
+    },
+  };
+}
+
 export async function fetchLatestKp2cTweets(source?: TweetSource): Promise<TweetItem[]> {
-  const adapter = source ?? createHttpTweetSource();
-  return adapter.fetchLatest("kp2c_info");
+  if (source) {
+    return source.fetchLatest("kp2c_info");
+  }
+  if (process.env.TWITTER_API_URL && process.env.TWITTER_API_KEY) {
+    return createHttpTweetSource().fetchLatest("kp2c_info");
+  }
+  return createFxTwitterRssSource().fetchLatest("kp2c_info");
 }
