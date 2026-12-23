@@ -34,6 +34,7 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as {
       rawText?: string;
       sendPush?: boolean;
+      force?: boolean;
     };
 
     // Preserve rawText verbatim without modifying whitespace/content
@@ -57,7 +58,7 @@ export async function POST(req: NextRequest) {
     }
 
     const tweetId = parsed.dedupeKey;
-    if (await store.hasTweetId(tweetId)) {
+    if (!body.force && (await store.hasTweetId(tweetId))) {
       return NextResponse.json({
         status: "skipped",
         reason: "duplicate",
