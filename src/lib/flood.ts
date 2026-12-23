@@ -244,6 +244,7 @@ export function formatReportHeaderTime(report: Kp2cReport): string {
   const parsed = new Date(report.postedAt);
   if (!Number.isNaN(parsed.getTime())) {
     return parsed.toLocaleString("id-ID", {
+      timeZone: "Asia/Jakarta",
       weekday: "long",
       day: "numeric",
       month: "short",
@@ -280,6 +281,39 @@ export function parseStationLevelsFromRawText(
     if (!m) continue;
     const key = m[1].toLowerCase();
     const level = toLevel(m[2]);
+    if (key.includes("cileungsi")) result.cileungsi = level;
+    else if (key.includes("cikeas")) result.cikeas = level;
+    else if (key.includes("p2c")) result.p2c = level;
+    else if (key.includes("bekasi")) result.bekasi = level;
+  }
+
+  return result;
+}
+
+/**
+ * Extracts ONLY explicitly declared station levels from KP2C's "Level Siaga:" block.
+ * Missing stations remain undefined so UI can distinguish official KP2C levels from
+ * plain threshold comparisons ("di atas/di bawah batas normal").
+ */
+export function parseExplicitStationLevels(
+  rawText: string
+): Partial<Record<StationId, AlertLevel>> {
+  const result: Partial<Record<StationId, AlertLevel>> = {};
+  const toLevel = (txt: string): AlertLevel | null => {
+    if (/siaga\s*1/i.test(txt)) return "SIAGA_1";
+    if (/siaga\s*2/i.test(txt)) return "SIAGA_2";
+    if (/siaga\s*3/i.test(txt)) return "SIAGA_3";
+    if (/normal/i.test(txt)) return "NORMAL";
+    return null;
+  };
+
+  for (const rawLine of (rawText ?? "").split(/\r?\n/)) {
+    const line = rawLine.trim();
+    const m = line.match(/^(pos\s+cileungsi|pos\s+cikeas|p2c|bawah\s+bendung\s+bekasi)\s*:\s*(.+)$/i);
+    if (!m) continue;
+    const level = toLevel(m[2]);
+    if (!level) continue;
+    const key = m[1].toLowerCase();
     if (key.includes("cileungsi")) result.cileungsi = level;
     else if (key.includes("cikeas")) result.cikeas = level;
     else if (key.includes("p2c")) result.p2c = level;
@@ -549,13 +583,21 @@ export function buildChartSeries(
   }));
 }
 
+export interface DailyChartPoint {
+  label: string;
+  cileungsi: number | null;
+  cikeas: number | null;
+  p2c: number | null;
+  levels: Partial<Record<"cileungsi" | "cikeas" | "p2c", AlertLevel>>;
+}
+
 export interface DailyChartGroup {
   dateKey: string;
   label: string;
   weekday: string;
   dayNum: string;
   maxLevel: AlertLevel;
-  points: RiverChartPoint[];
+  points: DailyChartPoint[];
 }
 
 export interface DateStripSlot {
@@ -566,9 +608,20 @@ export interface DateStripSlot {
   hasData: boolean;
 }
 
+export function formatMonthYearLabel(dateKey: string): string {
+  const match = dateKey.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return "";
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0));
+  return new Intl.DateTimeFormat("id-ID", {
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  }).format(date);
+}
+
 function getDatePartsId(dateKey: string): { weekday: string; dayNum: string } {
   const match = dateKey.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!match) return { weekday: "—", dayNum: dateKey };
+  if (!match) return { weekday: "–", dayNum: dateKey };
   const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0));
   const weekday = new Intl.DateTimeFormat("id-ID", {
     weekday: "short",
@@ -632,8 +685,10 @@ export function formatDateKeyLabel(dateKey: string): string {
 }
 
 /**
- * Groups KP2C reports by calendar day (WIB) and deduplicates hourly timestamps
- * within each day so the chart never zigzags across multiple days of "07.00".
+ * Groups KP2C reports by calendar day (WIB / Asia/Jakarta) and deduplicates
+ * hourly timestamps within each day. Missing station readings remain `null`
+ * (never converted to 0). Explicit "Level Siaga" entries from a report are
+ * attached ONLY to that report's latest observed hour.
  * Returned newest day first.
  */
 export function buildDailyChartGroups(history: Kp2cReport[]): DailyChartGroup[] {
@@ -655,7 +710,12 @@ export function buildDailyChartGroups(history: Kp2cReport[]): DailyChartGroup[] 
 
     const byTime = new Map<
       string,
-      { cileungsi?: number; cikeas?: number; p2c?: number }
+      {
+        cileungsi: number | null;
+        cikeas: number | null;
+        p2c: number | null;
+        levels: Partial<Record<"cileungsi" | "cikeas" | "p2c", AlertLevel>>;
+      }
     >();
     let maxLevel: AlertLevel = "NORMAL";
 
@@ -663,12 +723,13 @@ export function buildDailyChartGroups(history: Kp2cReport[]): DailyChartGroup[] 
       if (report.summaryLevel && ALERT_RANK[report.summaryLevel] > ALERT_RANK[maxLevel]) {
         maxLevel = report.summaryLevel;
       }
-      if (report.rawText) {
-        const stationLevels = parseStationLevelsFromRawText(report.rawText);
-        for (const lvl of Object.values(stationLevels)) {
-          if (lvl && ALERT_RANK[lvl] > ALERT_RANK[maxLevel]) {
-            maxLevel = lvl;
-          }
+
+      const explicitLevels = report.rawText
+        ? parseExplicitStationLevels(report.rawText)
+        : {};
+      for (const lvl of Object.values(explicitLevels)) {
+        if (lvl && ALERT_RANK[lvl] > ALERT_RANK[maxLevel]) {
+          maxLevel = lvl;
         }
       }
 
@@ -688,15 +749,39 @@ export function buildDailyChartGroups(history: Kp2cReport[]): DailyChartGroup[] 
         }
       }
 
+      const reportTimes: string[] = [];
       for (const r of sourceReadings) {
         if (r.stationId !== "cileungsi" && r.stationId !== "cikeas" && r.stationId !== "p2c") {
           continue;
         }
         const timeKey = normalizeTimeKey(r.observedTime);
         if (!timeKey) continue;
-        const entry = byTime.get(timeKey) ?? {};
-        entry[r.stationId] = r.tmaCm;
+        reportTimes.push(timeKey);
+        const entry = byTime.get(timeKey) ?? {
+          cileungsi: null,
+          cikeas: null,
+          p2c: null,
+          levels: {},
+        };
+        if (typeof r.tmaCm === "number" && Number.isFinite(r.tmaCm)) {
+          entry[r.stationId] = r.tmaCm;
+        }
         byTime.set(timeKey, entry);
+      }
+
+      // Attach explicit "Level Siaga" from this report ONLY to its latest hour
+      if (reportTimes.length > 0 && Object.keys(explicitLevels).length > 0) {
+        const reportLatestTime = [...new Set(reportTimes)].sort(
+          (a, b) => parseTimeMinutes(a) - parseTimeMinutes(b)
+        ).pop();
+        if (reportLatestTime) {
+          const latestEntry = byTime.get(reportLatestTime);
+          if (latestEntry) {
+            if (explicitLevels.cileungsi) latestEntry.levels.cileungsi = explicitLevels.cileungsi;
+            if (explicitLevels.cikeas) latestEntry.levels.cikeas = explicitLevels.cikeas;
+            if (explicitLevels.p2c) latestEntry.levels.p2c = explicitLevels.p2c;
+          }
+        }
       }
     }
 
@@ -704,22 +789,23 @@ export function buildDailyChartGroups(history: Kp2cReport[]): DailyChartGroup[] 
       (a, b) => parseTimeMinutes(a) - parseTimeMinutes(b)
     );
 
-    let lastCil = 0;
-    let lastCik = 0;
-    let lastP2c = 0;
-
-    const points: RiverChartPoint[] = sortedTimes.map((timeKey) => {
-      const entry = byTime.get(timeKey) ?? {};
-      if (typeof entry.cileungsi === "number") lastCil = entry.cileungsi;
-      if (typeof entry.cikeas === "number") lastCik = entry.cikeas;
-      if (typeof entry.p2c === "number") lastP2c = entry.p2c;
-      const p2cLevel = classifyP2CLevel(lastP2c);
-      if (ALERT_RANK[p2cLevel] > ALERT_RANK[maxLevel]) maxLevel = p2cLevel;
+    const points: DailyChartPoint[] = sortedTimes.map((timeKey) => {
+      const entry = byTime.get(timeKey) ?? {
+        cileungsi: null,
+        cikeas: null,
+        p2c: null,
+        levels: {},
+      };
+      if (entry.p2c !== null) {
+        const p2cLevel = classifyP2CLevel(entry.p2c);
+        if (ALERT_RANK[p2cLevel] > ALERT_RANK[maxLevel]) maxLevel = p2cLevel;
+      }
       return {
         label: timeKey,
-        cileungsi: lastCil,
-        cikeas: lastCik,
-        p2c: lastP2c,
+        cileungsi: entry.cileungsi,
+        cikeas: entry.cikeas,
+        p2c: entry.p2c,
+        levels: entry.levels,
       };
     });
 
@@ -738,13 +824,13 @@ export function buildDailyChartGroups(history: Kp2cReport[]): DailyChartGroup[] 
 
 /**
  * Builds a fixed N-day horizontal strip (oldest left -> newest right).
- * By default it ends on the newest available report date (or today in WIB).
- * If `anchorDateKey` falls outside that window (e.g. picked via "Lainnya"),
+ * By default it ends on the newest available report date (or today in WIB / Asia/Jakarta).
+ * If `anchorDateKey` falls outside that window (e.g. picked via "Kalender"),
  * the strip shifts so the selected date is always visible and highlighted.
  */
 export function buildDateStripSlots(
   groups: DailyChartGroup[],
-  count = 6,
+  count = 5,
   anchorDateKey?: string | null
 ): DateStripSlot[] {
   const byKey = new Map(groups.map((g) => [g.dateKey, g]));
@@ -761,14 +847,11 @@ export function buildDateStripSlots(
     const anchorUtc = Date.UTC(ay, am - 1, ad, 12, 0, 0);
     const diffDays = Math.round((newestUtc - anchorUtc) / 86_400_000);
 
-    // If selected date is older than the default window, shift end date so
-    // the selected date sits inside the strip (with up to 2 newer days if available).
     if (diffDays >= count) {
-      const targetEndUtc = Math.min(newestUtc, anchorUtc + 2 * 86_400_000);
+      const targetEndUtc = Math.min(newestUtc, anchorUtc + Math.floor(count / 2) * 86_400_000);
       const endDt = new Date(targetEndUtc);
       endKey = `${endDt.getUTCFullYear()}-${String(endDt.getUTCMonth() + 1).padStart(2, "0")}-${String(endDt.getUTCDate()).padStart(2, "0")}`;
     } else if (diffDays < 0) {
-      // Selected date is in the future relative to newest report: show ending at selected date.
       endKey = anchorDateKey;
     }
   }
