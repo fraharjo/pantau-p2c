@@ -2263,10 +2263,10 @@ export default function PantauApp() {
           onClick={() => setReportOpen(false)}
         >
           <div
-            className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto space-y-4 shadow-xl"
+            className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl max-h-[90dvh] flex flex-col overflow-hidden shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
+            <div className="px-5 pt-4 pb-3 border-b border-[#E5EAE8] shrink-0 flex items-center justify-between">
               <h3 className="text-base font-bold text-[#181D1B]">
                 Lapor Lokasi Terkena Banjir
               </h3>
@@ -2278,6 +2278,8 @@ export default function PantauApp() {
                 ✕
               </button>
             </div>
+
+            <div className="flex-1 overflow-y-auto p-5 space-y-4">
 
             <form onSubmit={handleSearchLocation} className="flex gap-2">
               <input
@@ -2431,6 +2433,7 @@ export default function PantauApp() {
                 {repBusy ? "Mengirim Laporan..." : "Kirim Laporan"}
               </button>
             </form>
+            </div>
           </div>
         </div>
       )}
