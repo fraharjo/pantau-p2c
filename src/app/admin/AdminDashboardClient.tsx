@@ -953,7 +953,7 @@ export default function AdminDashboardClient() {
                                     {s.name}
                                   </p>
                                   <p className="text-[11px] text-[#5F6B66] mt-0.5 break-words">
-                                    {s.category} · {s.address}
+                                    {s.category}
                                   </p>
                                 </div>
                                 <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]">
@@ -964,8 +964,7 @@ export default function AdminDashboardClient() {
                                 <span className="font-semibold text-[#1F655E]">
                                   {formatDistanceFromP2c(s.lat, s.lng)}
                                 </span>
-                                <span>· Kapasitas: {s.capacity} org</span>
-                                {s.picPhone && <span>· PIC: {s.picPhone}</span>}
+                                {s.pic && <span>· PIC: {s.pic}</span>}
                               </div>
                               {s.facilities.length > 0 && (
                                 <div className="flex flex-wrap gap-1">
@@ -1071,7 +1070,7 @@ export default function AdminDashboardClient() {
                                   {s.name}
                                 </h3>
                                 <p className="text-[11px] text-[#5F6B66] mt-0.5 break-words">
-                                  {s.category} · {s.address}
+                                  {s.category}
                                 </p>
                               </div>
                               <span className="shrink-0 text-[10px] font-semibold text-[#1F655E]">
@@ -1079,10 +1078,11 @@ export default function AdminDashboardClient() {
                               </span>
                             </div>
 
-                            <div className="text-[10px] text-[#4B5853]">
-                              Kapasitas: {s.capacity} org
-                              {s.picPhone ? ` · PIC: ${s.picPhone}` : ""}
-                            </div>
+                            {s.pic && (
+                              <div className="text-[10px] text-[#4B5853]">
+                                PIC: {s.pic}
+                              </div>
+                            )}
 
                             {/* 1-Tap Status Toggle */}
                             <div className="grid grid-cols-4 gap-1 bg-white p-1 rounded-xl border border-[#E5EAE8]">

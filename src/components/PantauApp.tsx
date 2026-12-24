@@ -1686,7 +1686,7 @@ export default function PantauApp() {
                                   {s.name}
                                 </h4>
                                 <p className="text-[11px] text-[#5F6B66] mt-0.5 break-words">
-                                  {s.category} · {s.address}
+                                  {s.category}
                                 </p>
                               </div>
                               <span
@@ -1700,8 +1700,7 @@ export default function PantauApp() {
                               <span className="font-semibold text-[#1F655E]">
                                 {formatDistanceFromP2c(s.lat, s.lng)}
                               </span>
-                              <span>· Kapasitas: {s.capacity} org</span>
-                              {s.picPhone && <span>· PIC: {s.picPhone}</span>}
+                              {s.pic && <span>· PIC: {s.pic}</span>}
                             </div>
 
                             {s.facilities.length > 0 && (
