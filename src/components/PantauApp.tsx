@@ -5,6 +5,8 @@ import ImpactChart, { type ChartPoint } from "@/components/ImpactChart";
 import FloodMap from "@/components/FloodMap";
 import ShareStatusModal from "@/components/ShareStatusModal";
 import StationBarChart from "@/components/StationBarChart";
+import EmergencySheet from "@/components/EmergencySheet";
+import ShelterModal from "@/components/ShelterModal";
 import {
   ALERT_LABEL,
   FLOOD_DEPTH_META,
@@ -34,8 +36,10 @@ import {
   shiftStripStart,
   type StationBarSeverity,
 } from "@/lib/flood";
+import { formatDistanceFromP2c } from "@/lib/shelters";
 import type {
   AlertLevel,
+  EvacuationShelter,
   FloodAreaReport,
   FloodDepth,
   StationId,
@@ -311,6 +315,33 @@ export default function PantauApp() {
   const [locLoading, setLocLoading] = useState(false);
   const [gpsStatus, setGpsStatus] = useState("");
 
+  // Posko Evakuasi & Nomor Darurat
+  const [shelters, setShelters] = useState<EvacuationShelter[]>([]);
+  const [showFloodLayer, setShowFloodLayer] = useState(true);
+  const [showShelterLayer, setShowShelterLayer] = useState(true);
+  const [mapListTab, setMapListTab] = useState<"reports" | "shelters">("reports");
+  const [focusShelter, setFocusShelter] = useState<{
+    id: string;
+    lat: number;
+    lng: number;
+    seq: number;
+  } | null>(null);
+  const [fitSheltersSeq, setFitSheltersSeq] = useState(0);
+  const [emergencyOpen, setEmergencyOpen] = useState(false);
+  const [shelterModalOpen, setShelterModalOpen] = useState(false);
+  const [shelterToast, setShelterToast] = useState<string | null>(null);
+
+  async function loadShelters() {
+    try {
+      const res = await fetch("/api/shelters", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as { shelters?: EvacuationShelter[] };
+      if (Array.isArray(data.shelters)) setShelters(data.shelters);
+    } catch {
+      // Keep existing list on transient error
+    }
+  }
+
   async function loadFloodReports() {
     try {
       const res = await fetch("/api/reports", { cache: "no-store" });
@@ -382,6 +413,7 @@ export default function PantauApp() {
 
     loadStatus();
     loadFloodReports();
+    loadShelters();
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker
@@ -426,13 +458,13 @@ export default function PantauApp() {
   }, [minLevel, stations]);
 
   useEffect(() => {
-    if (!reportOpen && !simOpen && !shareOpen) return;
+    if (!reportOpen && !simOpen && !shareOpen && !emergencyOpen && !shelterModalOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = prevOverflow;
     };
-  }, [reportOpen, simOpen, shareOpen]);
+  }, [reportOpen, simOpen, shareOpen, emergencyOpen, shelterModalOpen]);
 
   const latest = status?.latestReport ?? null;
   const effectiveReadings = useMemo(
@@ -904,7 +936,7 @@ export default function PantauApp() {
               <path d="M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
             </svg>
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h1 className="text-[21px] font-extrabold tracking-tight text-[#181D1B] leading-tight">
               Siaga P2C
             </h1>
@@ -912,6 +944,31 @@ export default function PantauApp() {
               Pertemuan Sungai Cileungsi–Cikeas
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() => setEmergencyOpen(true)}
+            aria-label="Buka Nomor Darurat Evakuasi"
+            className="shrink-0 min-h-[38px] px-3 py-1.5 rounded-full bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] text-[#B91C1C] text-[12px] font-extrabold flex items-center gap-1.5 shadow-sm active:scale-95 transition"
+          >
+            <span className="relative flex h-2 w-2 shrink-0">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#DC2626] opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-[#DC2626]" />
+            </span>
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
+            </svg>
+            <span>Darurat</span>
+          </button>
         </div>
 
         <div className="border-t border-[#E5E9E7] pt-2.5">
@@ -1122,21 +1179,33 @@ export default function PantauApp() {
                   onChangeStation={(id) => setSelectedBarStation(id)}
                 />
 
-                {/* CTA Lapor Banjir */}
-                <section className="rounded-2xl bg-white border border-[#E5E9E7] p-4 flex items-center justify-between gap-3">
-                  <p className="text-[14px] font-bold text-[#181D1B] leading-snug">
-                    Daerah kamu sudah kena banjir?
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTab("map");
-                      setReportOpen(true);
-                    }}
-                    className="shrink-0 min-h-[44px] rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] active:scale-95 transition text-white text-[13px] font-bold px-4 py-2.5 shadow-sm"
-                  >
-                    Lapor Banjir
-                  </button>
+                {/* CTA Lapor Banjir & Nomor Darurat */}
+                <section className="rounded-2xl bg-white border border-[#E5E9E7] p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-[14px] font-bold text-[#181D1B] leading-snug">
+                      Daerah kamu sudah kena banjir?
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTab("map");
+                        setReportOpen(true);
+                      }}
+                      className="shrink-0 min-h-[44px] rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] active:scale-95 transition text-white text-[13px] font-bold px-4 py-2.5 shadow-sm"
+                    >
+                      Lapor Banjir
+                    </button>
+                  </div>
+                  <div className="border-t border-[#E5E9E7] pt-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setEmergencyOpen(true)}
+                      className="w-full min-h-[38px] text-left text-[12.5px] font-bold text-[#B91C1C] hover:text-[#991B1B] flex items-center justify-between gap-2 transition-colors"
+                    >
+                      <span>Butuh evakuasi darurat? Hubungi Nomor Darurat</span>
+                      <span aria-hidden="true">→</span>
+                    </button>
+                  </div>
                 </section>
               </>
             )}
@@ -1367,137 +1436,317 @@ export default function PantauApp() {
         {/* TAB 3: PETA */}
         {tab === "map" && (
           <div className="space-y-4">
-            <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 shadow-sm flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="text-sm font-bold text-[#181D1B]">
-                  Peta Titik Terdampak Banjir
-                </h2>
-                <p className="text-xs text-[#6B7772] mt-0.5">
-                  {filteredMapReports.length} titik aktif · Ketuk peta untuk tandai lokasi
-                </p>
+            <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 shadow-sm space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="text-sm font-bold text-[#181D1B]">
+                    Peta Banjir &amp; Posko Evakuasi
+                  </h2>
+                  <p className="text-xs text-[#6B7772] mt-0.5">
+                    {filteredMapReports.length} titik banjir · {shelters.length} posko · Ketuk peta
+                    untuk lapor
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReportOpen(true)}
+                  className="shrink-0 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] text-white text-xs font-bold shadow-sm transition-colors"
+                >
+                  + Lapor Banjir
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setReportOpen(true)}
-                className="shrink-0 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] text-white text-xs font-bold shadow-sm transition-colors"
-              >
-                + Lapor Banjir
-              </button>
+
+              {/* 2 Independent Layer Toggles */}
+              <div className="flex items-center gap-2 pt-1 border-t border-[#E5EAE8]">
+                <button
+                  type="button"
+                  onClick={() => setShowFloodLayer((v) => !v)}
+                  className={`flex-1 min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-colors ${
+                    showFloodLayer
+                      ? "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]"
+                      : "bg-[#F4F6F5] text-[#6B7772] border-[#E5EAE8]"
+                  }`}
+                >
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full ${
+                      showFloodLayer ? "bg-[#DC2626]" : "bg-[#9CA3AF]"
+                    }`}
+                  />
+                  <span>Titik Banjir ({filteredMapReports.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowShelterLayer((v) => !v)}
+                  className={`flex-1 min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-colors ${
+                    showShelterLayer
+                      ? "bg-[#EEF6F4] text-[#1F655E] border-[#CDE3DE]"
+                      : "bg-[#F4F6F5] text-[#6B7772] border-[#E5EAE8]"
+                  }`}
+                >
+                  <span
+                    className={`w-2.5 h-2.5 rounded-sm ${
+                      showShelterLayer ? "bg-[#1F655E]" : "bg-[#9CA3AF]"
+                    }`}
+                  />
+                  <span>Posko Evakuasi ({shelters.length})</span>
+                </button>
+              </div>
             </section>
+
+            {shelterToast && (
+              <div className="rounded-xl bg-[#ECFDF3] border border-[#BBF7D0] px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#166534]">{shelterToast}</span>
+                <button
+                  type="button"
+                  onClick={() => setShelterToast(null)}
+                  className="text-xs font-bold text-[#166534] underline shrink-0"
+                >
+                  Tutup
+                </button>
+              </div>
+            )}
 
             <FloodMap
               reports={filteredMapReports}
+              shelters={shelters}
+              showFloodLayer={showFloodLayer}
+              showShelterLayer={showShelterLayer}
               focusReport={mapFocusReport}
+              focusShelter={focusShelter}
+              fitSheltersSeq={fitSheltersSeq}
               onMapClick={handleMapClick}
             />
 
+            {/* 2-Subtab List: Laporan Warga | Posko Evakuasi */}
             <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 shadow-sm space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#6B7772]">
-                  Daftar Laporan Warga Terbaru
-                </h3>
+              <div className="grid grid-cols-2 gap-1.5 bg-[#F4F6F5] p-1 rounded-xl border border-[#E5EAE8]">
+                <button
+                  type="button"
+                  onClick={() => setMapListTab("reports")}
+                  className={`min-h-[38px] rounded-lg text-xs font-bold transition-colors ${
+                    mapListTab === "reports"
+                      ? "bg-white text-[#181D1B] shadow-sm"
+                      : "text-[#6B7772] hover:text-[#181D1B]"
+                  }`}
+                >
+                  Laporan Warga ({filteredMapReports.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMapListTab("shelters")}
+                  className={`min-h-[38px] rounded-lg text-xs font-bold transition-colors ${
+                    mapListTab === "shelters"
+                      ? "bg-white text-[#1F655E] shadow-sm"
+                      : "text-[#6B7772] hover:text-[#181D1B]"
+                  }`}
+                >
+                  Posko Evakuasi ({shelters.length})
+                </button>
               </div>
 
-              {/* 1-line date filter */}
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                {(
-                  [
-                    { id: "all", label: "Semua" },
-                    { id: "today", label: "Hari Ini" },
-                    { id: "yesterday", label: "Kemarin" },
-                  ] as const
-                ).map((item) => {
-                  const active = mapDateFilter === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setMapDateFilter(item.id);
-                        setMapPage(1);
-                      }}
-                      className={`whitespace-nowrap shrink-0 min-h-[36px] px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
-                        active
-                          ? "bg-[#1F655E] text-white border-[#1F655E]"
-                          : "bg-[#F4F6F5] text-[#181D1B] border-[#E5EAE8] hover:border-[#1F655E]"
-                      }`}
-                    >
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
+              {mapListTab === "reports" ? (
+                <>
+                  {/* 1-line date filter */}
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                    {(
+                      [
+                        { id: "all", label: "Semua" },
+                        { id: "today", label: "Hari Ini" },
+                        { id: "yesterday", label: "Kemarin" },
+                      ] as const
+                    ).map((item) => {
+                      const active = mapDateFilter === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setMapDateFilter(item.id);
+                            setMapPage(1);
+                          }}
+                          className={`whitespace-nowrap shrink-0 min-h-[36px] px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                            active
+                              ? "bg-[#1F655E] text-white border-[#1F655E]"
+                              : "bg-[#F4F6F5] text-[#181D1B] border-[#E5EAE8] hover:border-[#1F655E]"
+                          }`}
+                        >
+                          {item.label}
+                        </button>
+                      );
+                    })}
+                  </div>
 
-              {paginatedMapReports.length === 0 ? (
-                <p className="text-xs text-[#6B7772] py-4 text-center">
-                  Belum ada laporan banjir warga pada rentang waktu ini.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {paginatedMapReports.map((r) => {
-                    const depthMeta = FLOOD_DEPTH_META[r.depth];
-                    return (
-                      <button
-                        key={r.id}
-                        type="button"
-                        onClick={() =>
-                          setMapFocusReport({
-                            id: r.id,
-                            lat: r.lat,
-                            lng: r.lng,
-                            seq: Date.now(),
-                          })
-                        }
-                        className="w-full text-left rounded-xl border border-[#E5EAE8] bg-[#F4F6F5]/60 hover:border-[#1F655E] p-3 transition-colors"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="text-xs font-bold text-[#181D1B] break-words min-w-0">
-                            {r.areaName}
-                          </span>
-                          <span
-                            className={`shrink-0 whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full border ${depthBadgeClass(
-                              r.depth
-                            )}`}
+                  {paginatedMapReports.length === 0 ? (
+                    <p className="text-xs text-[#6B7772] py-4 text-center">
+                      Belum ada laporan banjir warga pada rentang waktu ini.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {paginatedMapReports.map((r) => {
+                        const depthMeta = FLOOD_DEPTH_META[r.depth];
+                        return (
+                          <button
+                            key={r.id}
+                            type="button"
+                            onClick={() =>
+                              setMapFocusReport({
+                                id: r.id,
+                                lat: r.lat,
+                                lng: r.lng,
+                                seq: Date.now(),
+                              })
+                            }
+                            className="w-full text-left rounded-xl border border-[#E5EAE8] bg-[#F4F6F5]/60 hover:border-[#1F655E] p-3 transition-colors"
                           >
-                            {depthMeta.shortLabel}
-                          </span>
-                        </div>
-                        {r.note && (
-                          <p className="text-[11px] text-[#4B5853] mt-1 break-words">
-                            {r.note}
-                          </p>
-                        )}
-                        <p className="text-[10px] text-[#6B7772] mt-1">
-                          {formatRelativeMinutes(r.reportedAt)} · Ketuk untuk lihat di peta
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="text-xs font-bold text-[#181D1B] break-words min-w-0">
+                                {r.areaName}
+                              </span>
+                              <span
+                                className={`shrink-0 whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full border ${depthBadgeClass(
+                                  r.depth
+                                )}`}
+                              >
+                                {depthMeta.shortLabel}
+                              </span>
+                            </div>
+                            {r.note && (
+                              <p className="text-[11px] text-[#4B5853] mt-1 break-words">
+                                {r.note}
+                              </p>
+                            )}
+                            <p className="text-[10px] text-[#6B7772] mt-1">
+                              {formatRelativeMinutes(r.reportedAt)} · Ketuk untuk lihat di peta
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
 
-              {/* 1-line Pagination without arrows */}
-              {totalMapPages > 1 && (
-                <div className="flex items-center justify-between gap-2 pt-1 whitespace-nowrap">
+                  {/* 1-line Pagination without arrows */}
+                  {totalMapPages > 1 && (
+                    <div className="flex items-center justify-between gap-2 pt-1 whitespace-nowrap">
+                      <button
+                        type="button"
+                        disabled={safeMapPage <= 1}
+                        onClick={() => setMapPage((p) => Math.max(1, p - 1))}
+                        className="min-h-[36px] px-3 py-1 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-xs font-semibold text-[#181D1B] disabled:opacity-40"
+                      >
+                        Sebelumnya
+                      </button>
+                      <span className="text-xs font-semibold text-[#6B7772]">
+                        Hal. {safeMapPage} / {totalMapPages}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={safeMapPage >= totalMapPages}
+                        onClick={() => setMapPage((p) => Math.min(totalMapPages, p + 1))}
+                        className="min-h-[36px] px-3 py-1 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-xs font-semibold text-[#181D1B] disabled:opacity-40"
+                      >
+                        Selanjutnya
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="space-y-3">
                   <button
                     type="button"
-                    disabled={safeMapPage <= 1}
-                    onClick={() => setMapPage((p) => Math.max(1, p - 1))}
-                    className="min-h-[36px] px-3 py-1 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-xs font-semibold text-[#181D1B] disabled:opacity-40"
+                    onClick={() => setShelterModalOpen(true)}
+                    className="w-full min-h-[42px] rounded-xl border border-dashed border-[#1F655E] bg-[#EEF6F4] hover:bg-[#E2EFEA] text-[#1F655E] text-xs font-bold transition-colors"
                   >
-                    Sebelumnya
+                    + Usulkan Posko Evakuasi
                   </button>
-                  <span className="text-xs font-semibold text-[#6B7772]">
-                    Hal. {safeMapPage} / {totalMapPages}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={safeMapPage >= totalMapPages}
-                    onClick={() => setMapPage((p) => Math.min(totalMapPages, p + 1))}
-                    className="min-h-[36px] px-3 py-1 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-xs font-semibold text-[#181D1B] disabled:opacity-40"
-                  >
-                    Selanjutnya
-                  </button>
+
+                  {shelters.length === 0 ? (
+                    <p className="text-xs text-[#6B7772] py-4 text-center">
+                      Belum ada posko evakuasi aktif yang terdaftar.
+                    </p>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {shelters.map((s) => {
+                        const statusPill =
+                          s.status === "Aktif"
+                            ? "bg-[#ECFDF3] text-[#168055] border-[#BBF7D0]"
+                            : s.status === "Siaga"
+                              ? "bg-[#FEFCE8] text-[#A16207] border-[#FEF08A]"
+                              : s.status === "Penuh"
+                                ? "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]"
+                                : "bg-[#F4F6F5] text-[#6B7772] border-[#E5EAE8]";
+
+                        return (
+                          <div
+                            key={s.id}
+                            className="rounded-xl border border-[#E5EAE8] bg-[#F4F6F5]/60 p-3 space-y-2"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <h4 className="text-xs font-bold text-[#181D1B] break-words">
+                                  {s.name}
+                                </h4>
+                                <p className="text-[11px] text-[#5F6B66] mt-0.5 break-words">
+                                  {s.category} · {s.address}
+                                </p>
+                              </div>
+                              <span
+                                className={`shrink-0 whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full border ${statusPill}`}
+                              >
+                                {s.status}
+                              </span>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-[#4B5853]">
+                              <span className="font-semibold text-[#1F655E]">
+                                {formatDistanceFromP2c(s.lat, s.lng)}
+                              </span>
+                              <span>· Kapasitas: {s.capacity} org</span>
+                              {s.picPhone && <span>· PIC: {s.picPhone}</span>}
+                            </div>
+
+                            {s.facilities.length > 0 && (
+                              <div className="flex flex-wrap gap-1">
+                                {s.facilities.map((fac) => (
+                                  <span
+                                    key={fac}
+                                    className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-white border border-[#E5EAE8] text-[#4B5853]"
+                                  >
+                                    {fac}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+
+                            <div className="flex items-center gap-2 pt-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setShowShelterLayer(true);
+                                  setFocusShelter({
+                                    id: s.id,
+                                    lat: s.lat,
+                                    lng: s.lng,
+                                    seq: Date.now(),
+                                  });
+                                }}
+                                className="flex-1 min-h-[36px] rounded-lg bg-white border border-[#E5EAE8] hover:border-[#1F655E] text-[#181D1B] text-[11px] font-bold transition-colors"
+                              >
+                                Lihat di Peta
+                              </button>
+                              <a
+                                href={`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="flex-1 min-h-[36px] rounded-lg bg-[#1F655E] hover:bg-[#18524C] text-white text-[11px] font-bold flex items-center justify-center transition-colors"
+                              >
+                                Rute
+                              </a>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
             </section>
@@ -1989,6 +2238,31 @@ export default function PantauApp() {
           "Aliran Sungai Cileungsi, Cikeas, P2C, dan Bendung Bekasi masih dalam batas normal."
         }
         explicitSiagaLabels={explicitSiagaLabels}
+      />
+
+      <EmergencySheet
+        open={emergencyOpen}
+        onClose={() => setEmergencyOpen(false)}
+        onGoToShelters={() => {
+          setEmergencyOpen(false);
+          setTab("map");
+          setShowShelterLayer(true);
+          setMapListTab("shelters");
+          setFitSheltersSeq((s) => s + 1);
+        }}
+      />
+
+      <ShelterModal
+        open={shelterModalOpen}
+        mode="suggest"
+        onClose={() => setShelterModalOpen(false)}
+        onSuccess={() => {
+          setShelterModalOpen(false);
+          setShelterToast(
+            "Usulan posko diterima! Menunggu verifikasi admin sebelum tampil di peta."
+          );
+          loadShelters();
+        }}
       />
     </div>
   );

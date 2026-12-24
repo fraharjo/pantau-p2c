@@ -75,3 +75,21 @@ export interface FloodPresetArea {
   lat: number;
   lng: number;
 }
+
+export type ShelterCategory = "Posko Pengungsian" | "Parkir Aman" | "Dapur Umum";
+
+export type ShelterStatus = "Aktif" | "Siaga" | "Penuh" | "Nonaktif";
+
+export interface EvacuationShelter {
+  id: string;
+  name: string;
+  category: ShelterCategory;
+  status: ShelterStatus;
+  lat: number;
+  lng: number;
+  facilities: string[];
+  pic: string;
+  pending: boolean;
+  createdAt: string;
+}
+

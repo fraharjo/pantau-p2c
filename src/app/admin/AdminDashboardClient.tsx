@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import ShelterModal from "@/components/ShelterModal";
 import {
   FLOOD_DEPTH_META,
   STATION_META,
@@ -10,13 +11,19 @@ import {
   getTodayWibDateKey,
 } from "@/lib/flood";
 import { parseKp2cWhatsAppReport } from "@/lib/kp2c-parser";
-import type { FloodAreaReport, StationId } from "@/lib/types";
+import { formatDistanceFromP2c } from "@/lib/shelters";
+import type {
+  EvacuationShelter,
+  FloodAreaReport,
+  ShelterStatus,
+  StationId,
+} from "@/lib/types";
 
 const DRAFT_KEY = "siaga_p2c_admin_draft";
 const REPORTS_PER_PAGE = 4;
 const LOAD_TIMEOUT_MS = 8000;
 
-type AdminTab = "input" | "reports";
+type AdminTab = "input" | "reports" | "posko";
 type ReportDateFilter = "all" | "today" | "yesterday" | "custom";
 
 const SAMPLE_KP2C_REPORT = `Assalamualaikum Wr. Wb.
@@ -84,6 +91,17 @@ export default function AdminDashboardClient() {
   const [customDate, setCustomDate] = useState("");
   const [reportPage, setReportPage] = useState(1);
 
+  // Tab 3: Posko Evakuasi
+  const [shelters, setShelters] = useState<EvacuationShelter[]>([]);
+  const [shelterBusyId, setShelterBusyId] = useState<string | null>(null);
+  const [shelterMsg, setShelterMsg] = useState("");
+  const [previewPendingId, setPreviewPendingId] = useState<string | null>(null);
+  const [shelterModalState, setShelterModalState] = useState<{
+    open: boolean;
+    mode: "admin_add" | "admin_edit";
+    shelter: EvacuationShelter | null;
+  }>({ open: false, mode: "admin_add", shelter: null });
+
   const parsedPreview = useMemo(
     () => (pasteText.trim() ? parseKp2cWhatsAppReport(pasteText) : null),
     [pasteText]
@@ -125,15 +143,27 @@ export default function AdminDashboardClient() {
     const timer = window.setTimeout(() => controller.abort(), LOAD_TIMEOUT_MS);
 
     try {
-      const res = await fetch("/api/reports", {
-        cache: "no-store",
-        signal: controller.signal,
-      });
-      if (!res.ok) {
-        throw new Error(`Gagal memuat data dashboard (HTTP ${res.status}).`);
+      const [repRes, shelterRes] = await Promise.all([
+        fetch("/api/reports", {
+          cache: "no-store",
+          signal: controller.signal,
+        }),
+        fetch("/api/shelters?all=1", {
+          cache: "no-store",
+          credentials: "include",
+          signal: controller.signal,
+        }),
+      ]);
+      if (!repRes.ok) {
+        throw new Error(`Gagal memuat data dashboard (HTTP ${repRes.status}).`);
       }
-      const data = (await res.json()) as { reports?: FloodAreaReport[] };
+      const data = (await repRes.json()) as { reports?: FloodAreaReport[] };
       if (Array.isArray(data.reports)) setReports(data.reports);
+
+      if (shelterRes.ok) {
+        const sData = (await shelterRes.json()) as { shelters?: EvacuationShelter[] };
+        if (Array.isArray(sData.shelters)) setShelters(sData.shelters);
+      }
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === "AbortError") {
         setLoadError("Memuat dashboard melebihi 8 detik. Periksa koneksi Anda lalu coba lagi.");
@@ -154,6 +184,117 @@ export default function AdminDashboardClient() {
   useEffect(() => {
     void loadReports(true);
   }, [loadReports]);
+
+  async function handleApproveShelter(shelter: EvacuationShelter) {
+    setShelterBusyId(shelter.id);
+    setShelterMsg("");
+    try {
+      const res = await fetch("/api/shelters", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ id: shelter.id, pending: false, status: "Aktif" }),
+      });
+      if (res.status === 401) {
+        router.replace("/admin/login");
+        return;
+      }
+      const data = (await res.json().catch(() => ({}))) as {
+        shelter?: EvacuationShelter;
+        error?: string;
+      };
+      if (!res.ok || !data.shelter) {
+        throw new Error(data.error || "Gagal menyetujui usulan posko.");
+      }
+      setShelters((prev) => prev.map((s) => (s.id === shelter.id ? data.shelter! : s)));
+      if (previewPendingId === shelter.id) setPreviewPendingId(null);
+      setShelterMsg(`Posko "${shelter.name}" disetujui dan tampil di peta publik.`);
+    } catch (err: unknown) {
+      setShelterMsg(err instanceof Error ? err.message : "Gagal menyetujui usulan posko.");
+    } finally {
+      setShelterBusyId(null);
+    }
+  }
+
+  async function handleRejectShelter(shelter: EvacuationShelter) {
+    if (!confirm(`Tolak dan hapus usulan posko "${shelter.name}"?`)) return;
+    setShelterBusyId(shelter.id);
+    setShelterMsg("");
+    try {
+      const res = await fetch(`/api/shelters?id=${encodeURIComponent(shelter.id)}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (res.status === 401) {
+        router.replace("/admin/login");
+        return;
+      }
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error || "Gagal menolak usulan posko.");
+      setShelters((prev) => prev.filter((s) => s.id !== shelter.id));
+      if (previewPendingId === shelter.id) setPreviewPendingId(null);
+      setShelterMsg(`Usulan posko "${shelter.name}" ditolak dan dihapus.`);
+    } catch (err: unknown) {
+      setShelterMsg(err instanceof Error ? err.message : "Gagal menolak usulan posko.");
+    } finally {
+      setShelterBusyId(null);
+    }
+  }
+
+  async function handleStatusChangeShelter(shelter: EvacuationShelter, status: ShelterStatus) {
+    if (shelter.status === status) return;
+    setShelterBusyId(shelter.id);
+    setShelterMsg("");
+    try {
+      const res = await fetch("/api/shelters", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ id: shelter.id, status }),
+      });
+      if (res.status === 401) {
+        router.replace("/admin/login");
+        return;
+      }
+      const data = (await res.json().catch(() => ({}))) as {
+        shelter?: EvacuationShelter;
+        error?: string;
+      };
+      if (!res.ok || !data.shelter) {
+        throw new Error(data.error || "Gagal mengubah status posko.");
+      }
+      setShelters((prev) => prev.map((s) => (s.id === shelter.id ? data.shelter! : s)));
+      setShelterMsg(`Status posko "${shelter.name}" diubah ke ${status}.`);
+    } catch (err: unknown) {
+      setShelterMsg(err instanceof Error ? err.message : "Gagal mengubah status posko.");
+    } finally {
+      setShelterBusyId(null);
+    }
+  }
+
+  async function handleDeleteShelter(shelter: EvacuationShelter) {
+    if (!confirm(`Hapus posko evakuasi "${shelter.name}"?`)) return;
+    setShelterBusyId(shelter.id);
+    setShelterMsg("");
+    try {
+      const res = await fetch(`/api/shelters?id=${encodeURIComponent(shelter.id)}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (res.status === 401) {
+        router.replace("/admin/login");
+        return;
+      }
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error || "Gagal menghapus posko.");
+      setShelters((prev) => prev.filter((s) => s.id !== shelter.id));
+      setShelterMsg(`Posko "${shelter.name}" berhasil dihapus.`);
+    } catch (err: unknown) {
+      setShelterMsg(err instanceof Error ? err.message : "Gagal menghapus posko.");
+    } finally {
+      setShelterBusyId(null);
+    }
+  }
 
   async function handleLogout() {
     try {
@@ -393,9 +534,9 @@ export default function AdminDashboardClient() {
         </div>
       ) : (
         <>
-          {/* 2-Tab Switcher */}
+          {/* 3-Tab Switcher */}
           <div className="px-4 pt-4">
-            <div className="grid grid-cols-2 gap-1.5 bg-white border border-[#E5EAE8] p-1 rounded-2xl shadow-sm">
+            <div className="grid grid-cols-3 gap-1.5 bg-white border border-[#E5EAE8] p-1 rounded-2xl shadow-sm">
               <button
                 type="button"
                 onClick={() => setActiveTab("input")}
@@ -410,7 +551,7 @@ export default function AdminDashboardClient() {
               <button
                 type="button"
                 onClick={() => setActiveTab("reports")}
-                className={`min-h-[44px] rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 ${
+                className={`min-h-[44px] rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1 ${
                   activeTab === "reports"
                     ? "bg-[#1F655E] text-white"
                     : "text-[#6B7772] hover:text-[#181D1B]"
@@ -426,6 +567,38 @@ export default function AdminDashboardClient() {
                 >
                   {badgeCountText}
                 </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("posko")}
+                className={`min-h-[44px] rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1 ${
+                  activeTab === "posko"
+                    ? "bg-[#1F655E] text-white"
+                    : "text-[#6B7772] hover:text-[#181D1B]"
+                }`}
+              >
+                <span>Posko</span>
+                {shelters.some((s) => s.pending) ? (
+                  <span
+                    className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${
+                      activeTab === "posko"
+                        ? "bg-white/20 text-white"
+                        : "bg-[#FEF2F2] text-[#B91C1C]"
+                    }`}
+                  >
+                    {shelters.filter((s) => s.pending).length}
+                  </span>
+                ) : (
+                  <span
+                    className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${
+                      activeTab === "posko"
+                        ? "bg-white/20 text-white"
+                        : "bg-[#F4F6F5] text-[#181D1B]"
+                    }`}
+                  >
+                    {shelters.length}
+                  </span>
+                )}
               </button>
             </div>
           </div>
@@ -738,9 +911,262 @@ export default function AdminDashboardClient() {
                 </section>
               </div>
             )}
+
+            {/* TAB 3: POSKO EVAKUASI */}
+            {activeTab === "posko" && (
+              <div className="space-y-4">
+                {shelterMsg && (
+                  <div className="rounded-xl bg-[#EEF6F4] border border-[#CDE3DE] px-3.5 py-2.5 flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#1F655E]">{shelterMsg}</span>
+                    <button
+                      type="button"
+                      onClick={() => setShelterMsg("")}
+                      className="text-xs font-bold text-[#1F655E] underline shrink-0"
+                    >
+                      Tutup
+                    </button>
+                  </div>
+                )}
+
+                {/* Usulan Warga (Pending) */}
+                {(() => {
+                  const pendingShelters = shelters.filter((s) => s.pending);
+                  if (pendingShelters.length === 0) return null;
+                  return (
+                    <section className="bg-[#FFFBEB] rounded-2xl border border-[#FDE68A] p-4 shadow-sm space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-xs font-bold uppercase tracking-wider text-[#92400E]">
+                          Usulan Warga (Pending · {pendingShelters.length})
+                        </h2>
+                      </div>
+                      <div className="space-y-2.5">
+                        {pendingShelters.map((s) => {
+                          const isPreviewOpen = previewPendingId === s.id;
+                          return (
+                            <div
+                              key={s.id}
+                              className="rounded-xl bg-white border border-[#FDE68A] p-3 space-y-2"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="text-xs font-bold text-[#181D1B] break-words">
+                                    {s.name}
+                                  </p>
+                                  <p className="text-[11px] text-[#5F6B66] mt-0.5 break-words">
+                                    {s.category} · {s.address}
+                                  </p>
+                                </div>
+                                <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]">
+                                  Pending
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-[#4B5853]">
+                                <span className="font-semibold text-[#1F655E]">
+                                  {formatDistanceFromP2c(s.lat, s.lng)}
+                                </span>
+                                <span>· Kapasitas: {s.capacity} org</span>
+                                {s.picPhone && <span>· PIC: {s.picPhone}</span>}
+                              </div>
+                              {s.facilities.length > 0 && (
+                                <div className="flex flex-wrap gap-1">
+                                  {s.facilities.map((fac) => (
+                                    <span
+                                      key={fac}
+                                      className="text-[10px] px-2 py-0.5 rounded-md bg-[#F4F6F5] border border-[#E5EAE8] text-[#4B5853]"
+                                    >
+                                      {fac}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                              <div className="flex items-center gap-1.5 pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPreviewPendingId(isPreviewOpen ? null : s.id)
+                                  }
+                                  className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#E5EAE8] bg-[#F4F6F5] text-[11px] font-bold text-[#181D1B]"
+                                >
+                                  {isPreviewOpen ? "Tutup Peta" : "Cek Titik di Peta"}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={shelterBusyId === s.id}
+                                  onClick={() => void handleApproveShelter(s)}
+                                  className="flex-1 min-h-[36px] rounded-lg bg-[#168055] hover:bg-[#126845] text-white text-[11px] font-bold disabled:opacity-50"
+                                >
+                                  Setujui
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={shelterBusyId === s.id}
+                                  onClick={() => void handleRejectShelter(s)}
+                                  className="min-h-[36px] px-3 py-1 rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[11px] font-bold text-[#B91C1C] disabled:opacity-50"
+                                >
+                                  Tolak
+                                </button>
+                              </div>
+                              {isPreviewOpen && (
+                                <div className="pt-1 space-y-1">
+                                  <div className="w-full h-40 rounded-xl overflow-hidden border border-[#E5EAE8] bg-[#F4F6F5]">
+                                    <iframe
+                                      title={`Preview lokasi ${s.name}`}
+                                      src={`https://www.openstreetmap.org/export/embed.html?bbox=${s.lng - 0.008},${s.lat - 0.006},${s.lng + 0.008},${s.lat + 0.006}&layer=mapnik&marker=${s.lat},${s.lng}`}
+                                      className="w-full h-full border-0"
+                                    />
+                                  </div>
+                                  <p className="text-[10px] text-[#6B7772] tabular-nums">
+                                    Koordinat: {s.lat.toFixed(5)}, {s.lng.toFixed(5)}
+                                  </p>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  );
+                })()}
+
+                {/* Posko Terdaftar */}
+                <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 shadow-sm space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-sm font-bold text-[#181D1B]">Posko Terdaftar</h2>
+                      <p className="text-[11px] text-[#6B7772]">
+                        {shelters.filter((s) => !s.pending).length} posko terverifikasi
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShelterModalState({
+                          open: true,
+                          mode: "admin_add",
+                          shelter: null,
+                        })
+                      }
+                      className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#1F655E] hover:bg-[#18524C] text-white text-xs font-bold transition-colors shrink-0"
+                    >
+                      + Tambah Posko
+                    </button>
+                  </div>
+
+                  {shelters.filter((s) => !s.pending).length === 0 ? (
+                    <p className="text-xs text-[#6B7772] py-6 text-center">
+                      Belum ada posko terdaftar.
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {shelters
+                        .filter((s) => !s.pending)
+                        .map((s) => (
+                          <div
+                            key={s.id}
+                            className="rounded-xl border border-[#E5EAE8] bg-[#F4F6F5]/60 p-3 space-y-2.5"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <h3 className="text-xs font-bold text-[#181D1B] break-words">
+                                  {s.name}
+                                </h3>
+                                <p className="text-[11px] text-[#5F6B66] mt-0.5 break-words">
+                                  {s.category} · {s.address}
+                                </p>
+                              </div>
+                              <span className="shrink-0 text-[10px] font-semibold text-[#1F655E]">
+                                {formatDistanceFromP2c(s.lat, s.lng)}
+                              </span>
+                            </div>
+
+                            <div className="text-[10px] text-[#4B5853]">
+                              Kapasitas: {s.capacity} org
+                              {s.picPhone ? ` · PIC: ${s.picPhone}` : ""}
+                            </div>
+
+                            {/* 1-Tap Status Toggle */}
+                            <div className="grid grid-cols-4 gap-1 bg-white p-1 rounded-xl border border-[#E5EAE8]">
+                              {(["Aktif", "Siaga", "Penuh", "Nonaktif"] as const).map((st) => {
+                                const isActive = s.status === st;
+                                const activeColor =
+                                  st === "Aktif"
+                                    ? "bg-[#168055] text-white"
+                                    : st === "Siaga"
+                                      ? "bg-[#D97706] text-white"
+                                      : st === "Penuh"
+                                        ? "bg-[#B91C1C] text-white"
+                                        : "bg-[#6B7772] text-white";
+                                return (
+                                  <button
+                                    key={st}
+                                    type="button"
+                                    disabled={shelterBusyId === s.id}
+                                    onClick={() => void handleStatusChangeShelter(s, st)}
+                                    className={`min-h-[32px] rounded-lg text-[10px] font-bold transition-colors disabled:opacity-50 ${
+                                      isActive
+                                        ? activeColor
+                                        : "text-[#5F6B66] hover:bg-[#F4F6F5]"
+                                    }`}
+                                  >
+                                    {st}
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                disabled={shelterBusyId === s.id}
+                                onClick={() =>
+                                  setShelterModalState({
+                                    open: true,
+                                    mode: "admin_edit",
+                                    shelter: s,
+                                  })
+                                }
+                                className="min-h-[36px] px-3 py-1 rounded-xl border border-[#E5EAE8] bg-white hover:border-[#1F655E] text-[11px] font-bold text-[#181D1B] disabled:opacity-50"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                disabled={shelterBusyId === s.id}
+                                onClick={() => void handleDeleteShelter(s)}
+                                className="min-h-[36px] px-3 py-1 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[11px] font-bold text-[#B91C1C] disabled:opacity-50"
+                              >
+                                Hapus
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </section>
+              </div>
+            )}
           </main>
         </>
       )}
+
+      <ShelterModal
+        open={shelterModalState.open}
+        mode={shelterModalState.mode}
+        initialShelter={shelterModalState.shelter}
+        onClose={() =>
+          setShelterModalState({ open: false, mode: "admin_add", shelter: null })
+        }
+        onSuccess={(saved, mode) => {
+          setShelterModalState({ open: false, mode: "admin_add", shelter: null });
+          if (mode === "admin_edit") {
+            setShelters((prev) => prev.map((s) => (s.id === saved.id ? saved : s)));
+            setShelterMsg(`Posko "${saved.name}" berhasil diperbarui.`);
+          } else {
+            setShelters((prev) => [saved, ...prev]);
+            setShelterMsg(`Posko "${saved.name}" berhasil ditambahkan.`);
+          }
+        }}
+      />
     </div>
   );
 }

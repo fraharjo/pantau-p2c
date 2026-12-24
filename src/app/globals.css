@@ -115,3 +115,20 @@ input[type="range"].siaga-slider::-moz-range-thumb {
   right: 10px !important;
   color: #64748b !important;
 }
+
+/* Pin Posko Evakuasi (Kotak Perisai Warna Kategori) */
+.shelter-pin-box {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease;
+}
+.shelter-pin-box:hover {
+  transform: scale(1.08);
+}
+
