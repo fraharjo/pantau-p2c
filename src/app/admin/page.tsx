@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { validateAdminPasswordFormat } from "@/lib/admin-auth";
 import {
   FLOOD_DEPTH_META,
   STATION_META,
@@ -58,8 +59,10 @@ export default function AdminPage() {
   const [passwordInput, setPasswordInput] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [adminSecret, setAdminSecret] = useState<string>("");
+  const [authChecking, setAuthChecking] = useState(true);
   const [authError, setAuthError] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
+  const [lockoutUntil, setLockoutUntil] = useState<number>(0);
 
   const [activeTab, setActiveTab] = useState<AdminTab>("input");
 
@@ -110,12 +113,23 @@ export default function AdminPage() {
           headers: { Authorization: `Bearer ${secret}` },
           cache: "no-store",
         });
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          retryAfterSeconds?: number;
+        };
         if (!res.ok) {
           sessionStorage.removeItem(SESSION_KEY);
-          if (!silent) setAuthError(data.error || "Password admin salah.");
+          if (res.status === 429 && typeof data.retryAfterSeconds === "number") {
+            setLockoutUntil(Date.now() + data.retryAfterSeconds * 1000);
+          }
+          if (!silent) {
+            setAuthError(
+              data.error || "Kata sandi admin salah. Periksa kembali kredensial Anda."
+            );
+          }
           return false;
         }
+        setLockoutUntil(0);
         sessionStorage.setItem(SESSION_KEY, secret);
         setAdminSecret(secret);
         await loadReports();
@@ -131,16 +145,36 @@ export default function AdminPage() {
   );
 
   useEffect(() => {
+    let active = true;
     const saved = sessionStorage.getItem(SESSION_KEY);
-    if (saved) {
-      void verifyAndLogin(saved, true);
+    if (!saved) {
+      setAuthChecking(false);
+      return;
     }
+    void verifyAndLogin(saved, true).finally(() => {
+      if (active) setAuthChecking(false);
+    });
+    return () => {
+      active = false;
+    };
   }, [verifyAndLogin]);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
+    if (lockoutUntil > Date.now()) {
+      const mins = Math.max(1, Math.ceil((lockoutUntil - Date.now()) / 60_000));
+      setAuthError(`Terlalu banyak percobaan login gagal. Coba lagi dalam ${mins} menit.`);
+      return;
+    }
     const secret = passwordInput.trim();
-    if (!secret) return;
+    const formatCheck = validateAdminPasswordFormat(secret);
+    if (!formatCheck.valid) {
+      setAuthError(
+        formatCheck.error ??
+          "Format kata sandi tidak valid. Gunakan 6–128 karakter tanpa spasi."
+      );
+      return;
+    }
     await verifyAndLogin(secret, false);
   }
 
@@ -305,6 +339,24 @@ export default function AdminPage() {
   }, [filteredReports, safePage]);
 
   const badgeCountText = reports.length > 99 ? "99+" : String(reports.length);
+
+  if (authChecking) {
+    return (
+      <div className="max-w-md mx-auto min-h-screen bg-[#F4F6F5] shadow-sm flex flex-col justify-center px-4 py-8">
+        <div className="bg-white rounded-3xl border border-[#E5EAE8] p-6 shadow-sm space-y-4 animate-pulse">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-[#E5EAE8]" />
+            <div className="space-y-2 flex-1">
+              <div className="h-4 w-40 rounded bg-[#E5EAE8]" />
+              <div className="h-3 w-52 rounded bg-[#E5EAE8]" />
+            </div>
+          </div>
+          <div className="h-11 w-full rounded-xl bg-[#F4F6F5]" />
+          <div className="h-11 w-full rounded-xl bg-[#E5EAE8]" />
+        </div>
+      </div>
+    );
+  }
 
   if (!adminSecret) {
     return (

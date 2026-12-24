@@ -341,15 +341,43 @@ export default function PantauApp() {
     }
   }
 
+  const hydratedRef = useRef(false);
+
   useEffect(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
-      const qTab = params.get("tab");
+      const qTab = params.get("tab") ?? window.localStorage.getItem("siaga_p2c_active_tab");
       if (qTab === "kp2c" || qTab === "raw") setTab("raw");
       else if (qTab === "chart" || qTab === "grafik") setTab("chart");
       else if (qTab === "map" || qTab === "peta") setTab("map");
       else if (qTab === "notify" || qTab === "notif") setTab("notify");
       else if (qTab === "home" || qTab === "beranda") setTab("home");
+
+      try {
+        const savedPrefs = window.localStorage.getItem("siaga_p2c_notif_prefs");
+        if (savedPrefs) {
+          const parsed = JSON.parse(savedPrefs) as {
+            minLevel?: AlertLevel;
+            stations?: StationId[];
+          };
+          if (
+            parsed.minLevel === "SIAGA_3" ||
+            parsed.minLevel === "SIAGA_2" ||
+            parsed.minLevel === "SIAGA_1"
+          ) {
+            setMinLevel(parsed.minLevel);
+          }
+          if (Array.isArray(parsed.stations) && parsed.stations.length > 0) {
+            const valid = parsed.stations.filter((s): s is StationId =>
+              ["cileungsi", "cikeas", "p2c", "bekasi"].includes(s)
+            );
+            if (valid.length > 0) setStations(valid);
+          }
+        }
+      } catch {
+        // Ignore malformed localStorage
+      }
+      hydratedRef.current = true;
     }
 
     loadStatus();
@@ -371,6 +399,31 @@ export default function PantauApp() {
       setPushState("unsupported");
     }
   }, []);
+
+  useEffect(() => {
+    if (!hydratedRef.current || typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem("siaga_p2c_active_tab", tab);
+      const url = new URL(window.location.href);
+      if (tab === "home") url.searchParams.delete("tab");
+      else url.searchParams.set("tab", tab === "raw" ? "kp2c" : tab);
+      window.history.replaceState(null, "", url.toString());
+    } catch {
+      // Ignore storage/history error
+    }
+  }, [tab]);
+
+  useEffect(() => {
+    if (!hydratedRef.current || typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(
+        "siaga_p2c_notif_prefs",
+        JSON.stringify({ minLevel, stations })
+      );
+    } catch {
+      // Ignore storage error
+    }
+  }, [minLevel, stations]);
 
   useEffect(() => {
     if (!reportOpen && !simOpen && !shareOpen) return;
@@ -1533,15 +1586,31 @@ export default function PantauApp() {
                 <label className="block text-xs font-bold text-[#181D1B] mb-1.5">
                   Level Siaga Minimum
                 </label>
-                <select
-                  value={minLevel}
-                  onChange={(e) => setMinLevel(e.target.value as AlertLevel)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] px-3 text-xs font-semibold text-[#181D1B]"
-                >
-                  <option value="SIAGA_3">Siaga 3 ke atas (Waspada)</option>
-                  <option value="SIAGA_2">Siaga 2 ke atas (Siaga Tinggi)</option>
-                  <option value="SIAGA_1">Siaga 1 saja (Bahaya Kritis)</option>
-                </select>
+                <div className="relative">
+                  <select
+                    value={minLevel}
+                    onChange={(e) => setMinLevel(e.target.value as AlertLevel)}
+                    className="w-full min-h-[44px] appearance-none rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] pl-3.5 pr-10 text-xs font-semibold text-[#181D1B]"
+                  >
+                    <option value="SIAGA_3">Siaga 3 ke atas (Waspada)</option>
+                    <option value="SIAGA_2">Siaga 2 ke atas (Siaga Tinggi)</option>
+                    <option value="SIAGA_1">Siaga 1 saja (Bahaya Kritis)</option>
+                  </select>
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[#5F6B66]"
+                  >
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </div>
               </div>
 
               <div>
