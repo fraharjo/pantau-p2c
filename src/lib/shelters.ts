@@ -26,6 +26,17 @@ export const CORRIDOR_POIS: CorridorPoi[] = [
   { name: "GOR Basket Jatiasih", area: "Jatimekar, Jatiasih, Kota Bekasi", lat: -6.289, lng: 106.956 },
   { name: "Mall Metropolitan Bekasi (Parkir Tinggi)", area: "Pekayon Jaya, Bekasi Selatan, Kota Bekasi", lat: -6.2485, lng: 106.9905 },
   { name: "Kantor Kel. Jatirasa", area: "Jatirasa, Jatiasih, Kota Bekasi", lat: -6.2974, lng: 106.9652 },
+  { name: "Perumahan Bumi Mutiara", area: "Bojongkulur, Gunung Putri, Kab. Bogor", lat: -6.3185, lng: 106.9735 },
+  { name: "Vila Nusa Indah 1", area: "Bojongkulur, Gunung Putri, Kab. Bogor", lat: -6.3062, lng: 106.9708 },
+  { name: "Vila Nusa Indah 2", area: "Bojongkulur, Gunung Putri, Kab. Bogor", lat: -6.3125, lng: 106.9715 },
+  { name: "Vila Nusa Indah 3", area: "Bojongkulur, Gunung Putri, Kab. Bogor", lat: -6.3175, lng: 106.9775 },
+  { name: "Pondok Mitra Lestari (PML)", area: "Jatirasa, Jatiasih, Kota Bekasi", lat: -6.2885, lng: 106.9675 },
+  { name: "Jatiluhur (Jatiasih)", area: "Jatiluhur, Jatiasih, Kota Bekasi", lat: -6.3132, lng: 106.9545 },
+  { name: "Perumahan Mahkota Pesona", area: "Bojongkulur, Gunung Putri, Kab. Bogor", lat: -6.3228, lng: 106.9672 },
+  { name: "Kota Wisata Cibubur", area: "Ciangsana, Gunung Putri, Kab. Bogor", lat: -6.3645, lng: 106.9592 },
+  { name: "Margahayu (Bekasi Timur)", area: "Margahayu, Bekasi Timur, Kota Bekasi", lat: -6.2505, lng: 107.0085 },
+  { name: "Teluk Pucung (Bekasi Utara)", area: "Teluk Pucung, Bekasi Utara, Kota Bekasi", lat: -6.2245, lng: 107.0092 },
+  { name: "Kebalen (Babelan)", area: "Kebalen, Babelan, Kab. Bekasi", lat: -6.2035, lng: 107.0185 },
 ];
 
 export const FACILITY_OPTIONS = [

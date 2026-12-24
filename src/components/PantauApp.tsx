@@ -39,8 +39,6 @@ import {
 } from "@/lib/flood";
 import {
   CORRIDOR_POIS,
-  P2C_CENTER,
-  calcDistanceKm,
   formatDistanceFromP2c,
 } from "@/lib/shelters";
 import type {
@@ -777,218 +775,92 @@ export default function PantauApp() {
     }
   }
 
-  async function runGeocodeQuery(queryText: string) {
-    const baseNom =
-      "https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=id&limit=5&accept-language=id";
-    const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(
-      queryText
-    )}&lat=${P2C_CENTER.lat}&lon=${P2C_CENTER.lng}&limit=6`;
-    const nomUrl = `${baseNom}&viewbox=106.75,-6.45,107.15,-6.15&bounded=1&q=${encodeURIComponent(
-      queryText
-    )}`;
-
-    const [photonRes, nomRes] = await Promise.allSettled([
-      fetch(photonUrl),
-      fetch(nomUrl),
-    ]);
-
-    const items: Array<{
-      displayName: string;
-      shortName: string;
-      source: string;
-      lat: number;
-      lng: number;
-    }> = [];
-
-    if (nomRes.status === "fulfilled" && nomRes.value.ok) {
-      const nomData = (await nomRes.value.json()) as Array<{
-        display_name: string;
-        name?: string;
-        lat: string;
-        lon: string;
-      }>;
-      for (const item of nomData) {
-        const lat = Number(Number(item.lat).toFixed(6));
-        const lng = Number(Number(item.lon).toFixed(6));
-        if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
-        const shortName =
-          item.name?.trim() || item.display_name.split(",")[0]?.trim() || item.display_name;
-        items.push({
-          displayName: item.display_name,
-          shortName,
-          source: "OpenStreetMap",
-          lat,
-          lng,
-        });
-      }
-    }
-
-    if (photonRes.status === "fulfilled" && photonRes.value.ok) {
-      const photonData = (await photonRes.value.json()) as {
-        features?: Array<{
-          geometry?: { coordinates?: [number, number] };
-          properties?: {
-            name?: string;
-            street?: string;
-            district?: string;
-            locality?: string;
-            city?: string;
-            county?: string;
-            state?: string;
-            countrycode?: string;
-          };
-        }>;
-      };
-      for (const f of photonData.features ?? []) {
-        const coords = f.geometry?.coordinates;
-        if (!coords || coords.length < 2) continue;
-        const p = f.properties ?? {};
-        if (p.countrycode && p.countrycode.toUpperCase() !== "ID") continue;
-        const lng = Number(Number(coords[0]).toFixed(6));
-        const lat = Number(Number(coords[1]).toFixed(6));
-        if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
-        const shortName =
-          p.name || p.street || p.district || p.locality || p.city || "Lokasi";
-        const parts = [
-          p.name,
-          p.street,
-          p.district || p.locality,
-          p.city || p.county,
-          p.state,
-        ].filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx);
-        items.push({
-          displayName: parts.join(", ") || shortName,
-          shortName,
-          source: "Peta Sekitar",
-          lat,
-          lng,
-        });
-      }
-    }
-
-    return items;
-  }
-
   async function handleSearchLocation(e: React.FormEvent) {
     e.preventDefault();
     const q = locQuery.trim();
     if (!q) return;
+
+    const stopWords = new Set([
+      "cluster",
+      "perumahan",
+      "perum",
+      "komplek",
+      "kompleks",
+      "blok",
+      "jalan",
+      "jln",
+      "jl",
+      "no",
+      "rt",
+      "rw",
+      "kel",
+      "kec",
+    ]);
+
+    const tokens = q
+      .toLowerCase()
+      .split(/[\s,./-]+/)
+      .filter((t) => t.length >= 3 && !stopWords.has(t));
+
+    // Show local corridor POIs immediately (0 ms) while remote search runs
+    const localMatches = CORRIDOR_POIS.filter((poi) => {
+      const hay = `${poi.name} ${poi.area}`.toLowerCase();
+      return tokens.some((t) => hay.includes(t));
+    }).map((poi) => ({
+      displayName: `${poi.name}, ${poi.area}`,
+      shortName: poi.name,
+      source: "Koridor P2C",
+      lat: poi.lat,
+      lng: poi.lng,
+    }));
+
+    setLocResults(localMatches);
     setLocLoading(true);
-    setLocResults([]);
-    setGpsStatus("");
+    setGpsStatus(
+      localMatches.length > 0
+        ? "Menampilkan hasil terdekat, mencari hasil tambahan..."
+        : ""
+    );
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 4500);
+
     try {
-      const stopWords = new Set([
-        "cluster",
-        "perumahan",
-        "perum",
-        "komplek",
-        "kompleks",
-        "blok",
-        "jalan",
-        "jln",
-        "jl",
-        "no",
-        "rt",
-        "rw",
-        "kel",
-        "kec",
-      ]);
-
-      const tokens = q
-        .toLowerCase()
-        .split(/[\s,./-]+/)
-        .filter((t) => t.length >= 3 && !stopWords.has(t));
-
-      const localMatches = CORRIDOR_POIS.filter((poi) => {
-        const hay = `${poi.name} ${poi.area}`.toLowerCase();
-        return tokens.some((t) => hay.includes(t));
-      }).map((poi) => ({
-        displayName: `${poi.name}, ${poi.area}`,
-        shortName: poi.name,
-        source: "Koridor P2C",
-        lat: poi.lat,
-        lng: poi.lng,
-      }));
-
-      let remoteItems = await runGeocodeQuery(q);
-
-      // Progressive query relaxation if strict query returned nothing
-      if (remoteItems.length === 0) {
-        const cleaned = q
-          .split(/\s+/)
-          .filter((w) => {
-            const lw = w.toLowerCase().replace(/[^a-z0-9]/g, "");
-            return lw.length > 0 && !stopWords.has(lw) && !/^\d+[a-z]?$/.test(lw);
-          })
-          .join(" ");
-
-        if (cleaned && cleaned.toLowerCase() !== q.toLowerCase()) {
-          remoteItems = await runGeocodeQuery(cleaned);
-        }
-
-        // Last resort: search the last significant area word (e.g. "Jatiluhur")
-        if (remoteItems.length === 0 && tokens.length >= 2) {
-          const areaFallback = tokens[tokens.length - 1];
-          remoteItems = await runGeocodeQuery(`${areaFallback} Bekasi`);
-          if (remoteItems.length === 0) {
-            remoteItems = await runGeocodeQuery(areaFallback);
-          }
-        }
-      }
-
-      // Broad Nominatim fallback if still empty
-      if (remoteItems.length === 0 && localMatches.length === 0) {
-        const broadRes = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=id&limit=5&accept-language=id&q=${encodeURIComponent(
-            q
-          )}`
-        );
-        if (broadRes.ok) {
-          const broadData = (await broadRes.json()) as Array<{
-            display_name: string;
-            name?: string;
-            lat: string;
-            lon: string;
-          }>;
-          remoteItems = broadData.map((item) => ({
-            displayName: item.display_name,
-            shortName: item.name?.trim() || item.display_name.split(",")[0]?.trim() || item.display_name,
-            source: "OpenStreetMap",
-            lat: Number(Number(item.lat).toFixed(6)),
-            lng: Number(Number(item.lon).toFixed(6)),
-          }));
-        }
-      }
-
-      // Combine, deduplicate by coordinate proximity, and sort closest to P2C
-      const combined = [...localMatches, ...remoteItems];
-      const deduped: typeof combined = [];
-      for (const item of combined) {
-        const dup = deduped.some(
-          (d) => Math.abs(d.lat - item.lat) < 0.0005 && Math.abs(d.lng - item.lng) < 0.0005
-        );
-        if (!dup) deduped.push(item);
-      }
-      deduped.sort(
-        (a, b) =>
-          calcDistanceKm(P2C_CENTER.lat, P2C_CENTER.lng, a.lat, a.lng) -
-          calcDistanceKm(P2C_CENTER.lat, P2C_CENTER.lng, b.lat, b.lng)
-      );
-
-      const finalResults = deduped.slice(0, 6);
-      setLocResults(finalResults);
-      if (finalResults.length === 0) {
+      const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`, {
+        signal: controller.signal,
+        cache: "no-store",
+      });
+      if (!res.ok) throw new Error("Gagal mencari lokasi");
+      const data = (await res.json()) as {
+        results?: Array<{
+          displayName: string;
+          shortName?: string;
+          source?: string;
+          lat: number;
+          lng: number;
+        }>;
+      };
+      const results = Array.isArray(data.results) ? data.results : localMatches;
+      setLocResults(results);
+      if (results.length === 0) {
         setGpsStatus(
           "Lokasi tidak ditemukan. Coba ketik nama kelurahan/area (mis. Jatiluhur, Bojongkulur) atau gunakan GPS."
         );
       } else {
         setGpsStatus(
-          `${finalResults.length} lokasi ditemukan. Pilih salah satu untuk melihat preview di peta.`
+          `${results.length} lokasi ditemukan. Pilih salah satu untuk melihat preview di peta.`
         );
       }
     } catch {
-      setGpsStatus("Gagal mencari lokasi. Coba pakai tombol GPS.");
+      if (localMatches.length > 0) {
+        setGpsStatus(
+          `${localMatches.length} lokasi terdekat ditemukan. Pilih salah satu atau geser pin di peta.`
+        );
+      } else {
+        setGpsStatus("Pencarian terlalu lama/gagal. Coba pakai GPS atau ketuk peta langsung.");
+      }
     } finally {
+      window.clearTimeout(timer);
       setLocLoading(false);
     }
   }
