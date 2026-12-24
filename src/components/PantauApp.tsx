@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ImpactChart, { type ChartPoint } from "@/components/ImpactChart";
 import FloodMap from "@/components/FloodMap";
+import ShareStatusModal from "@/components/ShareStatusModal";
 import StationBarChart from "@/components/StationBarChart";
 import {
   ALERT_LABEL,
@@ -279,8 +280,9 @@ export default function PantauApp() {
   const [stations, setStations] = useState<StationId[]>(["cileungsi", "cikeas", "p2c", "bekasi"]);
   const [testPushBusy, setTestPushBusy] = useState(false);
 
-  // KP2C copy feedback
+  // KP2C copy feedback & Share Status Modal
   const [copiedRaw, setCopiedRaw] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   // Flood area crowd reports
   const [floodReports, setFloodReports] = useState<FloodAreaReport[]>([]);
@@ -371,13 +373,13 @@ export default function PantauApp() {
   }, []);
 
   useEffect(() => {
-    if (!reportOpen && !simOpen) return;
+    if (!reportOpen && !simOpen && !shareOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = prevOverflow;
     };
-  }, [reportOpen, simOpen]);
+  }, [reportOpen, simOpen, shareOpen]);
 
   const latest = status?.latestReport ?? null;
   const effectiveReadings = useMemo(
@@ -910,7 +912,7 @@ export default function PantauApp() {
             ) : (
               <>
                 {/* Banner Peringatan Utama */}
-                <section className={`rounded-2xl p-4 ${bannerStyles.bg}`}>
+                <section className={`rounded-2xl p-4 space-y-3 ${bannerStyles.bg}`}>
                   <div className="flex items-start gap-3">
                     <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0 mt-0.5">
                       {highestStatus.info.severity === "NORMAL" ? (
@@ -961,6 +963,33 @@ export default function PantauApp() {
                           "Aliran Sungai Cileungsi, Cikeas, P2C, dan Bendung Bekasi masih dalam batas normal."}
                       </p>
                     </div>
+                  </div>
+
+                  <div className="pt-1 flex items-center justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setShareOpen(true)}
+                      className="inline-flex items-center gap-2 rounded-xl bg-white/95 hover:bg-white active:scale-95 transition px-3.5 py-2 text-[12.5px] font-extrabold text-[#181D1B] shadow-sm min-h-[40px]"
+                    >
+                      <svg
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <circle cx="18" cy="5" r="3" />
+                        <circle cx="6" cy="12" r="3" />
+                        <circle cx="18" cy="19" r="3" />
+                        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                        <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                      </svg>
+                      <span>Bagikan Kartu Status</span>
+                    </button>
                   </div>
                 </section>
 
@@ -1876,6 +1905,22 @@ export default function PantauApp() {
           </div>
         </div>
       )}
+
+      <ShareStatusModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        report={latest}
+        effectiveReadings={effectiveReadings}
+        headerTime={headerTime}
+        highestStationId={highestStatus.stationId}
+        highestSeverity={highestStatus.info.severity}
+        highestLabel={highestStatus.info.label}
+        summaryText={
+          arrivalInfo?.body ??
+          "Aliran Sungai Cileungsi, Cikeas, P2C, dan Bendung Bekasi masih dalam batas normal."
+        }
+        explicitSiagaLabels={explicitSiagaLabels}
+      />
     </div>
   );
 }
