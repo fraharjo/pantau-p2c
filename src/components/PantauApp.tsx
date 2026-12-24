@@ -2344,17 +2344,15 @@ export default function PantauApp() {
 
             {gpsStatus && <p className="text-[11px] text-[#1F655E] font-medium">{gpsStatus}</p>}
 
-            {repLat !== null && repLng !== null && (
-              <LocationPreviewMap
-                lat={repLat}
-                lng={repLng}
-                onChange={(nextLat, nextLng) => {
-                  setRepLat(nextLat);
-                  setRepLng(nextLng);
-                  void reverseGeocode(nextLat, nextLng);
-                }}
-              />
-            )}
+            <LocationPreviewMap
+              lat={repLat}
+              lng={repLng}
+              onChange={(nextLat, nextLng) => {
+                setRepLat(nextLat);
+                setRepLng(nextLng);
+                void reverseGeocode(nextLat, nextLng);
+              }}
+            />
 
             <form onSubmit={handleSubmitFloodReport} className="space-y-3">
               <div>
