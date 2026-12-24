@@ -265,30 +265,31 @@ export default function FloodMap({
           aria-label="Peta interaktif lokasi laporan banjir dan posko evakuasi"
         />
 
-        {/* Floating GPS Lokasi Saya Button */}
+        {/* Floating GPS Icon Button (Bottom Right, above Leaflet attribution) */}
         <button
           type="button"
           onClick={handleGpsCenterMap}
           disabled={gpsBusy}
+          title="Pusatkan ke lokasi GPS saya"
           aria-label="Pusatkan peta ke lokasi GPS saya"
-          className="absolute top-3 right-3 z-[400] min-h-[38px] px-2.5 py-1.5 rounded-xl bg-white/95 hover:bg-white border border-[#D5DDD9] shadow-md text-[11px] font-bold text-[#1F655E] flex items-center gap-1.5 active:scale-95 transition disabled:opacity-60"
+          className="absolute bottom-7 right-3 z-[400] w-11 h-11 rounded-xl bg-white/95 hover:bg-white border border-[#D5DDD9] shadow-md text-[#1F655E] flex items-center justify-center active:scale-95 transition disabled:opacity-60"
         >
           <svg
-            width="14"
-            height="14"
+            width="20"
+            height="20"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
             strokeWidth="2.3"
             strokeLinecap="round"
             strokeLinejoin="round"
+            className={gpsBusy ? "animate-spin" : ""}
             aria-hidden="true"
           >
             <circle cx="12" cy="12" r="3" />
             <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
             <circle cx="12" cy="12" r="7" />
           </svg>
-          <span>{gpsBusy ? "Mencari..." : "Lokasi Saya"}</span>
         </button>
 
         {gpsToast && (
@@ -298,7 +299,7 @@ export default function FloodMap({
         )}
 
         {reports.length === 0 && (!showShelterLayer || shelters.length === 0) && (
-          <div className="pointer-events-none absolute top-3 left-12 z-[400] rounded-lg bg-white/95 border border-[#E5E7EB] px-2.5 py-1.5 text-[11.5px] text-[#5F6B66] shadow-sm">
+          <div className="pointer-events-none absolute top-3 left-12 right-3 z-[400] rounded-lg bg-white/95 border border-[#E5E7EB] px-2.5 py-1.5 text-[11.5px] text-[#5F6B66] shadow-sm">
             Belum ada pin. Ketuk peta atau tombol <strong>+ Lapor Banjir</strong>.
           </div>
         )}
