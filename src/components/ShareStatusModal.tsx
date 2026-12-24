@@ -8,7 +8,10 @@ import {
   sortStationReadingsChronological,
   type StationBarSeverity,
 } from "@/lib/flood";
+import { generateQrMatrix } from "@/lib/qr";
 import type { Kp2cReport, StationId, StationReading } from "@/lib/types";
+
+const SHARE_QR_MATRIX = generateQrMatrix("https://siaga-p2c.vercel.app");
 
 type ShareFormat = "4:5" | "9:16";
 type ShareCardStyle = "clean" | "poster";
@@ -223,37 +226,31 @@ function drawWaveIconCanvas(
 
 function drawMiniQrCanvas(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
   ctx.save();
-  drawRoundRect(ctx, x, y, size, size, 12);
-  ctx.fillStyle = "#F4F6F5";
+  drawRoundRect(ctx, x, y, size, size, 10);
+  ctx.fillStyle = "#FFFFFF";
   ctx.fill();
   ctx.strokeStyle = "#D5DDD9";
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2;
   ctx.stroke();
 
-  const u = size / 10;
+  const modules = SHARE_QR_MATRIX.length;
+  const quiet = 2;
+  const total = modules + quiet * 2;
+  const cell = size / total;
+
   ctx.fillStyle = "#181D1B";
-  [
-    [1.2, 1.2],
-    [6.2, 1.2],
-    [1.2, 6.2],
-  ].forEach(([px, py]) => {
-    ctx.fillRect(x + px * u, y + py * u, 2.6 * u, 2.6 * u);
-    ctx.fillStyle = "#FFFFFF";
-    ctx.fillRect(x + (px + 0.65) * u, y + (py + 0.65) * u, 1.3 * u, 1.3 * u);
-    ctx.fillStyle = "#181D1B";
-  });
-  [
-    [4.6, 1.8],
-    [4.6, 4.6],
-    [6.4, 4.6],
-    [8.0, 4.6],
-    [4.6, 6.6],
-    [6.4, 6.6],
-    [7.8, 7.6],
-    [4.6, 8.0],
-  ].forEach(([px, py]) => {
-    ctx.fillRect(x + px * u, y + py * u, 1.1 * u, 1.1 * u);
-  });
+  for (let r = 0; r < modules; r++) {
+    for (let c = 0; c < modules; c++) {
+      if (SHARE_QR_MATRIX[r][c]) {
+        ctx.fillRect(
+          x + (c + quiet) * cell,
+          y + (r + quiet) * cell,
+          Math.ceil(cell),
+          Math.ceil(cell)
+        );
+      }
+    }
+  }
   ctx.restore();
 }
 
@@ -308,26 +305,33 @@ function drawTrendCanvas(
 }
 
 function MiniQrSvg() {
+  const modules = SHARE_QR_MATRIX.length;
+  const quiet = 2;
+  const total = modules + quiet * 2;
   return (
-    <svg width="34" height="34" viewBox="0 0 28 28" fill="none" aria-hidden="true" className="shrink-0">
-      <rect width="28" height="28" rx="4" fill="#F4F6F5" stroke="#D5DDD9" strokeWidth="1" />
-      <rect x="4" y="4" width="7" height="7" rx="1" fill="#181D1B" />
-      <rect x="6" y="6" width="3" height="3" fill="#FFFFFF" />
-      <rect x="17" y="4" width="7" height="7" rx="1" fill="#181D1B" />
-      <rect x="19" y="6" width="3" height="3" fill="#FFFFFF" />
-      <rect x="4" y="17" width="7" height="7" rx="1" fill="#181D1B" />
-      <rect x="6" y="19" width="3" height="3" fill="#FFFFFF" />
-      <rect x="13" y="5" width="2" height="2" fill="#181D1B" />
-      <rect x="13" y="9" width="2" height="4" fill="#181D1B" />
-      <rect x="5" y="13" width="4" height="2" fill="#181D1B" />
-      <rect x="11" y="13" width="4" height="2" fill="#181D1B" />
-      <rect x="17" y="13" width="3" height="2" fill="#181D1B" />
-      <rect x="22" y="13" width="2" height="4" fill="#181D1B" />
-      <rect x="13" y="17" width="3" height="3" fill="#181D1B" />
-      <rect x="18" y="17" width="2" height="2" fill="#181D1B" />
-      <rect x="13" y="22" width="2" height="2" fill="#181D1B" />
-      <rect x="17" y="21" width="4" height="3" fill="#181D1B" />
-      <rect x="22" y="19" width="2" height="5" fill="#181D1B" />
+    <svg
+      width="42"
+      height="42"
+      viewBox={`0 0 ${total} ${total}`}
+      fill="none"
+      aria-label="QR Code Siaga P2C"
+      className="shrink-0 rounded-md border border-[#D5DDD9] bg-white"
+    >
+      <rect width={total} height={total} fill="#FFFFFF" />
+      {SHARE_QR_MATRIX.map((row, r) =>
+        row.map((dark, c) =>
+          dark ? (
+            <rect
+              key={`${r}-${c}`}
+              x={c + quiet}
+              y={r + quiet}
+              width="1"
+              height="1"
+              fill="#181D1B"
+            />
+          ) : null
+        )
+      )}
     </svg>
   );
 }
