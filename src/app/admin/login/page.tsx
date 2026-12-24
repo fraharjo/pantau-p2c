@@ -22,6 +22,11 @@ export default function AdminLoginPage() {
     }
 
     const secret = passwordInput.trim();
+    if (!secret) {
+      setAuthError("Kata sandi admin wajib diisi.");
+      return;
+    }
+
     const formatCheck = validateAdminPasswordFormat(secret);
     if (!formatCheck.valid) {
       setAuthError(
@@ -91,7 +96,7 @@ export default function AdminLoginPage() {
           </div>
         </div>
 
-        <form onSubmit={handleLogin} className="space-y-3">
+        <form onSubmit={handleLogin} noValidate className="space-y-3">
           <div>
             <label className="block text-xs font-bold text-[#181D1B] mb-1.5">
               Kata Sandi Admin
@@ -100,10 +105,14 @@ export default function AdminLoginPage() {
               <input
                 type={showPassword ? "text" : "password"}
                 value={passwordInput}
-                onChange={(e) => setPasswordInput(e.target.value)}
+                onChange={(e) => {
+                  setPasswordInput(e.target.value);
+                  if (authError) setAuthError("");
+                }}
                 placeholder="Masukkan password admin..."
-                required
-                className="w-full min-h-[44px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] pl-3 pr-16 text-xs text-[#181D1B]"
+                className={`w-full min-h-[44px] rounded-xl border bg-[#F4F6F5] pl-3 pr-16 text-xs text-[#181D1B] ${
+                  authError ? "border-[#B91C1C]" : "border-[#E5EAE8]"
+                }`}
               />
               <button
                 type="button"
