@@ -1,13 +1,17 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
+  EvacuationShelter,
   FloodAreaReport,
   FloodDepth,
   IngestionLog,
   Kp2cReport,
   PushSubscriptionRecord,
+  ShelterCategory,
+  ShelterStatus,
   StationId,
 } from "@/lib/types";
 import { SEED_KP2C_REPORTS } from "@/lib/seed";
+import { SEED_SHELTERS } from "@/lib/shelters";
 
 export interface Store {
   mode: "supabase" | "memory";
@@ -23,15 +27,26 @@ export interface Store {
   getFloodReports(limit?: number): Promise<FloodAreaReport[]>;
   saveFloodReport(report: Omit<FloodAreaReport, "id">): Promise<FloodAreaReport>;
   deleteFloodReport(id: string): Promise<boolean>;
+  getShelters(includePending?: boolean): Promise<EvacuationShelter[]>;
+  createShelter(
+    shelter: Omit<EvacuationShelter, "id" | "createdAt">
+  ): Promise<EvacuationShelter>;
+  updateShelter(
+    id: string,
+    patch: Partial<Omit<EvacuationShelter, "id" | "createdAt">>
+  ): Promise<EvacuationShelter | null>;
+  deleteShelter(id: string): Promise<boolean>;
 }
 
 export function createMemoryStore(initialReports: Kp2cReport[] = []): Store {
   const reports: Kp2cReport[] = [...initialReports];
   const logs: IngestionLog[] = [];
   const floodReports: FloodAreaReport[] = [];
+  const shelters: EvacuationShelter[] = [...SEED_SHELTERS];
   const subs = new Map<string, PushSubscriptionRecord>();
   let logSeq = 1;
   let floodSeq = 1;
+  let shelterSeq = 1;
 
   const sortReportsDesc = () =>
     [...reports].sort((a, b) => Date.parse(b.postedAt) - Date.parse(a.postedAt));
@@ -85,6 +100,33 @@ export function createMemoryStore(initialReports: Kp2cReport[] = []): Store {
       const idx = floodReports.findIndex((r) => r.id === id);
       if (idx < 0) return false;
       floodReports.splice(idx, 1);
+      return true;
+    },
+    async getShelters(includePending = false) {
+      const list = includePending
+        ? shelters
+        : shelters.filter((s) => !s.pending);
+      return [...list].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    },
+    async createShelter(shelter) {
+      const saved: EvacuationShelter = {
+        ...shelter,
+        id: `shelter-${shelterSeq++}`,
+        createdAt: new Date().toISOString(),
+      };
+      shelters.unshift(saved);
+      return saved;
+    },
+    async updateShelter(id, patch) {
+      const idx = shelters.findIndex((s) => s.id === id);
+      if (idx < 0) return null;
+      shelters[idx] = { ...shelters[idx], ...patch };
+      return shelters[idx];
+    },
+    async deleteShelter(id) {
+      const idx = shelters.findIndex((s) => s.id === id);
+      if (idx < 0) return false;
+      shelters.splice(idx, 1);
       return true;
     },
   };
@@ -269,6 +311,119 @@ function createSupabaseStore(client: SupabaseClient): Store {
         .eq("id", id);
       if (error) throw error;
       return (count ?? 0) > 0;
+    },
+    async getShelters(includePending = false) {
+      try {
+        let query = client
+          .from("evacuation_posts")
+          .select("id, name, category, status, lat, lng, facilities, pic, pending, created_at")
+          .order("created_at", { ascending: false });
+        if (!includePending) {
+          query = query.eq("pending", false);
+        }
+        const { data, error } = await query;
+        if (error) throw error;
+        return (data ?? []).map((row) => ({
+          id: String(row.id),
+          name: String(row.name),
+          category: row.category as ShelterCategory,
+          status: row.status as ShelterStatus,
+          lat: Number(row.lat),
+          lng: Number(row.lng),
+          facilities: Array.isArray(row.facilities) ? row.facilities.map(String) : [],
+          pic: String(row.pic ?? ""),
+          pending: Boolean(row.pending),
+          createdAt: String(row.created_at),
+        }));
+      } catch {
+        // Fallback to memory store if evacuation_posts table is not yet migrated in Supabase
+        if (!globalMemoryStore) globalMemoryStore = createMemoryStore(SEED_KP2C_REPORTS);
+        return globalMemoryStore.getShelters(includePending);
+      }
+    },
+    async createShelter(shelter) {
+      try {
+        const { data, error } = await client
+          .from("evacuation_posts")
+          .insert({
+            name: shelter.name,
+            category: shelter.category,
+            status: shelter.status,
+            lat: shelter.lat,
+            lng: shelter.lng,
+            facilities: shelter.facilities,
+            pic: shelter.pic,
+            pending: shelter.pending,
+          })
+          .select("id, name, category, status, lat, lng, facilities, pic, pending, created_at")
+          .single();
+        if (error) throw error;
+        return {
+          id: String(data.id),
+          name: String(data.name),
+          category: data.category as ShelterCategory,
+          status: data.status as ShelterStatus,
+          lat: Number(data.lat),
+          lng: Number(data.lng),
+          facilities: Array.isArray(data.facilities) ? data.facilities.map(String) : [],
+          pic: String(data.pic ?? ""),
+          pending: Boolean(data.pending),
+          createdAt: String(data.created_at),
+        };
+      } catch {
+        if (!globalMemoryStore) globalMemoryStore = createMemoryStore(SEED_KP2C_REPORTS);
+        return globalMemoryStore.createShelter(shelter);
+      }
+    },
+    async updateShelter(id, patch) {
+      try {
+        const updateRow: Record<string, unknown> = {};
+        if (patch.name !== undefined) updateRow.name = patch.name;
+        if (patch.category !== undefined) updateRow.category = patch.category;
+        if (patch.status !== undefined) updateRow.status = patch.status;
+        if (patch.lat !== undefined) updateRow.lat = patch.lat;
+        if (patch.lng !== undefined) updateRow.lng = patch.lng;
+        if (patch.facilities !== undefined) updateRow.facilities = patch.facilities;
+        if (patch.pic !== undefined) updateRow.pic = patch.pic;
+        if (patch.pending !== undefined) updateRow.pending = patch.pending;
+
+        const { data, error } = await client
+          .from("evacuation_posts")
+          .update(updateRow)
+          .eq("id", id)
+          .select("id, name, category, status, lat, lng, facilities, pic, pending, created_at")
+          .maybeSingle();
+        if (error) throw error;
+        if (!data) return null;
+        return {
+          id: String(data.id),
+          name: String(data.name),
+          category: data.category as ShelterCategory,
+          status: data.status as ShelterStatus,
+          lat: Number(data.lat),
+          lng: Number(data.lng),
+          facilities: Array.isArray(data.facilities) ? data.facilities.map(String) : [],
+          pic: String(data.pic ?? ""),
+          pending: Boolean(data.pending),
+          createdAt: String(data.created_at),
+        };
+      } catch {
+        if (!globalMemoryStore) globalMemoryStore = createMemoryStore(SEED_KP2C_REPORTS);
+        return globalMemoryStore.updateShelter(id, patch);
+      }
+    },
+    async deleteShelter(id) {
+      try {
+        const { error, count } = await client
+          .from("evacuation_posts")
+          .delete({ count: "exact" })
+          .eq("id", id);
+        if (error) throw error;
+        return (count ?? 0) > 0;
+      } catch {
+        if (!globalMemoryStore) globalMemoryStore = createMemoryStore(SEED_KP2C_REPORTS);
+        return globalMemoryStore.deleteShelter(id);
+      }
     },
   };
 }
