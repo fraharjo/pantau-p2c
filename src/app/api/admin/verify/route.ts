@@ -6,14 +6,17 @@ import {
   extractAdminPassword,
   getAdminSecret,
   getClientIp,
-  isAdminAuthorized,
   recordAdminLoginFailure,
   validateAdminPasswordFormat,
 } from "@/lib/admin-auth";
+import {
+  ADMIN_SESSION_COOKIE,
+  createAdminSessionToken,
+} from "@/lib/admin-server";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+async function handleVerify(req: NextRequest, providedOverride?: string) {
   if (!getAdminSecret()) {
     return NextResponse.json(
       { error: "Konfigurasi autentikasi server belum tersedia." },
@@ -37,7 +40,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const provided = extractAdminPassword(req);
+  const provided = (providedOverride ?? extractAdminPassword(req)).trim();
   const formatCheck = validateAdminPasswordFormat(provided);
   if (!formatCheck.valid) {
     const rec = recordAdminLoginFailure(ip);
@@ -60,7 +63,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  if (!isAdminAuthorized(req)) {
+  if (provided !== getAdminSecret()) {
     const rec = recordAdminLoginFailure(ip);
     if (rec.locked) {
       const mins = Math.max(1, Math.ceil(rec.retryAfterSeconds / 60));
@@ -85,5 +88,37 @@ export async function GET(req: NextRequest) {
   }
 
   clearAdminLoginFailures(ip);
-  return NextResponse.json({ status: "ok" });
+  const token = createAdminSessionToken();
+  const res = NextResponse.json({ status: "ok" });
+  if (token) {
+    res.cookies.set(ADMIN_SESSION_COOKIE, token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 7 * 24 * 60 * 60,
+    });
+  }
+  return res;
+}
+
+export async function GET(req: NextRequest) {
+  return handleVerify(req);
+}
+
+export async function POST(req: NextRequest) {
+  const body = (await req.json().catch(() => ({}))) as { password?: string };
+  return handleVerify(req, typeof body.password === "string" ? body.password : undefined);
+}
+
+export async function DELETE() {
+  const res = NextResponse.json({ status: "ok" });
+  res.cookies.set(ADMIN_SESSION_COOKIE, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 0,
+  });
+  return res;
 }

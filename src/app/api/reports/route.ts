@@ -44,8 +44,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const { isAdminAuthorized } = await import("@/lib/admin-auth");
-  if (!isAdminAuthorized(req)) {
+  const { isAdminRequestAuthorized } = await import("@/lib/admin-server");
+  if (!(await isAdminRequestAuthorized(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

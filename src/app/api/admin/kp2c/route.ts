@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isAdminAuthorized } from "@/lib/admin-auth";
+import { isAdminRequestAuthorized } from "@/lib/admin-server";
 import {
   addDaysToDateKey,
   annotateReadingRollover,
@@ -26,7 +26,7 @@ function buildPostedAtIso(reportDateKey: string | null, latestTime: string | nul
 }
 
 export async function POST(req: NextRequest) {
-  if (!isAdminAuthorized(req)) {
+  if (!(await isAdminRequestAuthorized(req))) {
     return NextResponse.json(
       { error: "Akses ditolak. Silakan login sebagai admin terlebih dahulu." },
       { status: 401 }
