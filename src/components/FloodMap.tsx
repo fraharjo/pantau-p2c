@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FLOOD_DEPTH_META } from "@/lib/flood";
 import { SHELTER_CATEGORY_COLOR } from "@/lib/shelters";
 import type { EvacuationShelter, FloodAreaReport } from "@/lib/types";
@@ -58,9 +58,12 @@ export default function FloodMap({
   const mapRef = useRef<L.Map | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
   const shelterLayerRef = useRef<L.LayerGroup | null>(null);
+  const userLocLayerRef = useRef<L.LayerGroup | null>(null);
   const markersByIdRef = useRef<Record<string, L.Marker>>({});
   const shelterMarkersByIdRef = useRef<Record<string, L.Marker>>({});
   const onMapClickRef = useRef(onMapClick);
+  const [gpsBusy, setGpsBusy] = useState(false);
+  const [gpsToast, setGpsToast] = useState("");
 
   useEffect(() => {
     onMapClickRef.current = onMapClick;
@@ -92,6 +95,7 @@ export default function FloodMap({
 
       const markersLayer = leaflet.layerGroup().addTo(map);
       const shelterLayer = leaflet.layerGroup().addTo(map);
+      const userLocLayer = leaflet.layerGroup().addTo(map);
 
       map.on("click", (e: L.LeafletMouseEvent) => {
         if (!onMapClickRef.current) return;
@@ -103,6 +107,7 @@ export default function FloodMap({
       mapRef.current = map;
       markersLayerRef.current = markersLayer;
       shelterLayerRef.current = shelterLayer;
+      userLocLayerRef.current = userLocLayer;
 
       syncFloodMarkers(
         leaflet,
@@ -207,6 +212,50 @@ export default function FloodMap({
     });
   }, [fitSheltersSeq, shelters]);
 
+  function handleGpsCenterMap() {
+    if (!("geolocation" in navigator)) {
+      setGpsToast("Browser tidak mendukung GPS.");
+      window.setTimeout(() => setGpsToast(""), 2600);
+      return;
+    }
+    setGpsBusy(true);
+    setGpsToast("Mencari lokasi GPS...");
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        const map = mapRef.current;
+        const userLayer = userLocLayerRef.current;
+        if (map && userLayer) {
+          const leaflet = (await import("leaflet")).default;
+          userLayer.clearLayers();
+          const icon = leaflet.divIcon({
+            className: "custom-user-gps-pin",
+            html: '<div class="flood-pin-wrap"><span class="flood-pin-pulse" style="background-color:#2563EB;"></span><span class="flood-pin-dot" style="background-color:#2563EB;border:2px solid #FFFFFF;"></span></div>',
+            iconSize: [24, 24],
+            iconAnchor: [12, 12],
+          });
+          leaflet
+            .marker([lat, lng], { icon })
+            .addTo(userLayer)
+            .bindPopup(
+              `<div style="font-size:12px;font-weight:700;color:#181D1B;">Lokasi Anda Saat Ini<div style="font-size:10.5px;font-weight:500;color:#5F6B66;margin-top:2px;">${lat.toFixed(5)}, ${lng.toFixed(5)}</div></div>`
+            )
+            .openPopup();
+          map.flyTo([lat, lng], 16, { duration: 0.6 });
+        }
+        setGpsBusy(false);
+        setGpsToast("");
+      },
+      () => {
+        setGpsBusy(false);
+        setGpsToast("Izin GPS ditolak atau gagal.");
+        window.setTimeout(() => setGpsToast(""), 2800);
+      },
+      { enableHighAccuracy: true, timeout: 9000 }
+    );
+  }
+
   return (
     <div className="space-y-3">
       <div className="relative isolate z-0 rounded-xl border border-[#E5E7EB] overflow-hidden bg-[#E8ECEA]">
@@ -215,6 +264,38 @@ export default function FloodMap({
           className="w-full h-[320px]"
           aria-label="Peta interaktif lokasi laporan banjir dan posko evakuasi"
         />
+
+        {/* Floating GPS Lokasi Saya Button */}
+        <button
+          type="button"
+          onClick={handleGpsCenterMap}
+          disabled={gpsBusy}
+          aria-label="Pusatkan peta ke lokasi GPS saya"
+          className="absolute top-3 right-3 z-[400] min-h-[38px] px-2.5 py-1.5 rounded-xl bg-white/95 hover:bg-white border border-[#D5DDD9] shadow-md text-[11px] font-bold text-[#1F655E] flex items-center gap-1.5 active:scale-95 transition disabled:opacity-60"
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+            <circle cx="12" cy="12" r="7" />
+          </svg>
+          <span>{gpsBusy ? "Mencari..." : "Lokasi Saya"}</span>
+        </button>
+
+        {gpsToast && (
+          <div className="pointer-events-none absolute bottom-3 left-3 z-[400] rounded-lg bg-[#181D1B]/90 text-white px-2.5 py-1.5 text-[11px] font-semibold shadow-sm">
+            {gpsToast}
+          </div>
+        )}
 
         {reports.length === 0 && (!showShelterLayer || shelters.length === 0) && (
           <div className="pointer-events-none absolute top-3 left-12 z-[400] rounded-lg bg-white/95 border border-[#E5E7EB] px-2.5 py-1.5 text-[11.5px] text-[#5F6B66] shadow-sm">

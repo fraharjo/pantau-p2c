@@ -7,6 +7,7 @@ import ShareStatusModal from "@/components/ShareStatusModal";
 import StationBarChart from "@/components/StationBarChart";
 import EmergencySheet from "@/components/EmergencySheet";
 import ShelterModal from "@/components/ShelterModal";
+import LocationPreviewMap from "@/components/LocationPreviewMap";
 import {
   ALERT_LABEL,
   FLOOD_DEPTH_META,
@@ -36,7 +37,12 @@ import {
   shiftStripStart,
   type StationBarSeverity,
 } from "@/lib/flood";
-import { formatDistanceFromP2c } from "@/lib/shelters";
+import {
+  CORRIDOR_POIS,
+  P2C_CENTER,
+  calcDistanceKm,
+  formatDistanceFromP2c,
+} from "@/lib/shelters";
 import type {
   AlertLevel,
   EvacuationShelter,
@@ -310,7 +316,7 @@ export default function PantauApp() {
   const [repMsg, setRepMsg] = useState("");
   const [locQuery, setLocQuery] = useState("");
   const [locResults, setLocResults] = useState<
-    Array<{ displayName: string; lat: number; lng: number }>
+    Array<{ displayName: string; shortName?: string; source?: string; lat: number; lng: number }>
   >([]);
   const [locLoading, setLocLoading] = useState(false);
   const [gpsStatus, setGpsStatus] = useState("");
@@ -771,6 +777,98 @@ export default function PantauApp() {
     }
   }
 
+  async function runGeocodeQuery(queryText: string) {
+    const baseNom =
+      "https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=id&limit=5&accept-language=id";
+    const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(
+      queryText
+    )}&lat=${P2C_CENTER.lat}&lon=${P2C_CENTER.lng}&limit=6`;
+    const nomUrl = `${baseNom}&viewbox=106.75,-6.45,107.15,-6.15&bounded=1&q=${encodeURIComponent(
+      queryText
+    )}`;
+
+    const [photonRes, nomRes] = await Promise.allSettled([
+      fetch(photonUrl),
+      fetch(nomUrl),
+    ]);
+
+    const items: Array<{
+      displayName: string;
+      shortName: string;
+      source: string;
+      lat: number;
+      lng: number;
+    }> = [];
+
+    if (nomRes.status === "fulfilled" && nomRes.value.ok) {
+      const nomData = (await nomRes.value.json()) as Array<{
+        display_name: string;
+        name?: string;
+        lat: string;
+        lon: string;
+      }>;
+      for (const item of nomData) {
+        const lat = Number(Number(item.lat).toFixed(6));
+        const lng = Number(Number(item.lon).toFixed(6));
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+        const shortName =
+          item.name?.trim() || item.display_name.split(",")[0]?.trim() || item.display_name;
+        items.push({
+          displayName: item.display_name,
+          shortName,
+          source: "OpenStreetMap",
+          lat,
+          lng,
+        });
+      }
+    }
+
+    if (photonRes.status === "fulfilled" && photonRes.value.ok) {
+      const photonData = (await photonRes.value.json()) as {
+        features?: Array<{
+          geometry?: { coordinates?: [number, number] };
+          properties?: {
+            name?: string;
+            street?: string;
+            district?: string;
+            locality?: string;
+            city?: string;
+            county?: string;
+            state?: string;
+            countrycode?: string;
+          };
+        }>;
+      };
+      for (const f of photonData.features ?? []) {
+        const coords = f.geometry?.coordinates;
+        if (!coords || coords.length < 2) continue;
+        const p = f.properties ?? {};
+        if (p.countrycode && p.countrycode.toUpperCase() !== "ID") continue;
+        const lng = Number(Number(coords[0]).toFixed(6));
+        const lat = Number(Number(coords[1]).toFixed(6));
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+        const shortName =
+          p.name || p.street || p.district || p.locality || p.city || "Lokasi";
+        const parts = [
+          p.name,
+          p.street,
+          p.district || p.locality,
+          p.city || p.county,
+          p.state,
+        ].filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx);
+        items.push({
+          displayName: parts.join(", ") || shortName,
+          shortName,
+          source: "Peta Sekitar",
+          lat,
+          lng,
+        });
+      }
+    }
+
+    return items;
+  }
+
   async function handleSearchLocation(e: React.FormEvent) {
     e.preventDefault();
     const q = locQuery.trim();
@@ -779,37 +877,113 @@ export default function PantauApp() {
     setLocResults([]);
     setGpsStatus("");
     try {
-      const base =
-        "https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=id&limit=5&accept-language=id";
-      const boundedRes = await fetch(
-        `${base}&viewbox=106.75,-6.45,107.15,-6.15&bounded=1&q=${encodeURIComponent(q)}`
-      );
-      if (!boundedRes.ok) throw new Error("Gagal mencari lokasi");
-      let data = (await boundedRes.json()) as Array<{
-        display_name: string;
-        lat: string;
-        lon: string;
-      }>;
+      const stopWords = new Set([
+        "cluster",
+        "perumahan",
+        "perum",
+        "komplek",
+        "kompleks",
+        "blok",
+        "jalan",
+        "jln",
+        "jl",
+        "no",
+        "rt",
+        "rw",
+        "kel",
+        "kec",
+      ]);
 
-      if (data.length === 0) {
-        const broadRes = await fetch(`${base}&q=${encodeURIComponent(q)}`);
-        if (!broadRes.ok) throw new Error("Gagal mencari lokasi");
-        data = (await broadRes.json()) as Array<{
-          display_name: string;
-          lat: string;
-          lon: string;
-        }>;
+      const tokens = q
+        .toLowerCase()
+        .split(/[\s,./-]+/)
+        .filter((t) => t.length >= 3 && !stopWords.has(t));
+
+      const localMatches = CORRIDOR_POIS.filter((poi) => {
+        const hay = `${poi.name} ${poi.area}`.toLowerCase();
+        return tokens.some((t) => hay.includes(t));
+      }).map((poi) => ({
+        displayName: `${poi.name}, ${poi.area}`,
+        shortName: poi.name,
+        source: "Koridor P2C",
+        lat: poi.lat,
+        lng: poi.lng,
+      }));
+
+      let remoteItems = await runGeocodeQuery(q);
+
+      // Progressive query relaxation if strict query returned nothing
+      if (remoteItems.length === 0) {
+        const cleaned = q
+          .split(/\s+/)
+          .filter((w) => {
+            const lw = w.toLowerCase().replace(/[^a-z0-9]/g, "");
+            return lw.length > 0 && !stopWords.has(lw) && !/^\d+[a-z]?$/.test(lw);
+          })
+          .join(" ");
+
+        if (cleaned && cleaned.toLowerCase() !== q.toLowerCase()) {
+          remoteItems = await runGeocodeQuery(cleaned);
+        }
+
+        // Last resort: search the last significant area word (e.g. "Jatiluhur")
+        if (remoteItems.length === 0 && tokens.length >= 2) {
+          const areaFallback = tokens[tokens.length - 1];
+          remoteItems = await runGeocodeQuery(`${areaFallback} Bekasi`);
+          if (remoteItems.length === 0) {
+            remoteItems = await runGeocodeQuery(areaFallback);
+          }
+        }
       }
 
-      const mapped = data.map((item) => ({
-        displayName: item.display_name,
-        lat: Number(Number(item.lat).toFixed(6)),
-        lng: Number(Number(item.lon).toFixed(6)),
-      }));
-      setLocResults(mapped);
-      if (mapped.length === 0) {
+      // Broad Nominatim fallback if still empty
+      if (remoteItems.length === 0 && localMatches.length === 0) {
+        const broadRes = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=id&limit=5&accept-language=id&q=${encodeURIComponent(
+            q
+          )}`
+        );
+        if (broadRes.ok) {
+          const broadData = (await broadRes.json()) as Array<{
+            display_name: string;
+            name?: string;
+            lat: string;
+            lon: string;
+          }>;
+          remoteItems = broadData.map((item) => ({
+            displayName: item.display_name,
+            shortName: item.name?.trim() || item.display_name.split(",")[0]?.trim() || item.display_name,
+            source: "OpenStreetMap",
+            lat: Number(Number(item.lat).toFixed(6)),
+            lng: Number(Number(item.lon).toFixed(6)),
+          }));
+        }
+      }
+
+      // Combine, deduplicate by coordinate proximity, and sort closest to P2C
+      const combined = [...localMatches, ...remoteItems];
+      const deduped: typeof combined = [];
+      for (const item of combined) {
+        const dup = deduped.some(
+          (d) => Math.abs(d.lat - item.lat) < 0.0005 && Math.abs(d.lng - item.lng) < 0.0005
+        );
+        if (!dup) deduped.push(item);
+      }
+      deduped.sort(
+        (a, b) =>
+          calcDistanceKm(P2C_CENTER.lat, P2C_CENTER.lng, a.lat, a.lng) -
+          calcDistanceKm(P2C_CENTER.lat, P2C_CENTER.lng, b.lat, b.lng)
+      );
+
+      const finalResults = deduped.slice(0, 6);
+      setLocResults(finalResults);
+      if (finalResults.length === 0) {
         setGpsStatus(
-          "Lokasi tidak ditemukan. Coba tambahkan nama kecamatan/kota (mis. Bojongkulur)."
+          "Lokasi tidak ditemukan. Coba ketik nama kelurahan/area (mis. Jatiluhur, Bojongkulur) atau gunakan GPS."
+        );
+      } else {
+        setGpsStatus(
+          `${finalResults.length} lokasi ditemukan. Pilih salah satu untuk melihat preview di peta.`
         );
       }
     } catch {
@@ -821,14 +995,19 @@ export default function PantauApp() {
 
   function handlePickSearchResult(item: {
     displayName: string;
+    shortName?: string;
     lat: number;
     lng: number;
   }) {
     setRepLat(item.lat);
     setRepLng(item.lng);
-    setRepArea(item.displayName.split(",").slice(0, 3).join(", ").trim());
+    setRepArea(
+      item.shortName && item.shortName.length > 2
+        ? `${item.shortName}, ${item.displayName.split(",").slice(1, 3).join(", ").trim()}`.replace(/,\s*$/, "")
+        : item.displayName.split(",").slice(0, 3).join(", ").trim()
+    );
     setLocResults([]);
-    setGpsStatus("Lokasi dipilih dari pencarian.");
+    setGpsStatus("Lokasi dipilih. Cek atau geser pin pada preview peta di bawah.");
   }
 
   function handleUseGps() {
@@ -2118,29 +2297,64 @@ export default function PantauApp() {
             </form>
 
             {locResults.length > 0 && (
-              <div className="rounded-xl border border-[#E5EAE8] divide-y divide-[#E5EAE8] max-h-36 overflow-y-auto">
-                {locResults.map((item, idx) => (
-                  <button
-                    key={`${item.lat}-${item.lng}-${idx}`}
-                    type="button"
-                    onClick={() => handlePickSearchResult(item)}
-                    className="w-full text-left px-3 py-2 text-xs text-[#181D1B] hover:bg-[#F4F6F5]"
-                  >
-                    {item.displayName}
-                  </button>
-                ))}
+              <div className="rounded-xl border border-[#CDE3DE] bg-[#F8FAF9] divide-y divide-[#E5EAE8] max-h-52 overflow-y-auto shadow-sm">
+                {locResults.map((item, idx) => {
+                  const isPicked =
+                    repLat !== null &&
+                    repLng !== null &&
+                    Math.abs(repLat - item.lat) < 0.0001 &&
+                    Math.abs(repLng - item.lng) < 0.0001;
+                  return (
+                    <button
+                      key={`${item.lat}-${item.lng}-${idx}`}
+                      type="button"
+                      onClick={() => handlePickSearchResult(item)}
+                      className={`w-full text-left px-3 py-2.5 transition-colors space-y-1 ${
+                        isPicked ? "bg-[#EEF6F4]" : "hover:bg-white"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-xs font-bold text-[#181D1B] break-words">
+                          {item.shortName || item.displayName.split(",")[0]}
+                        </span>
+                        <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-[#CDE3DE] text-[#1F655E]">
+                          {formatDistanceFromP2c(item.lat, item.lng)}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#5F6B66] line-clamp-2 break-words">
+                        {item.displayName}
+                      </p>
+                      <p className="text-[10px] font-mono text-[#6B7772] tabular-nums">
+                        {item.lat.toFixed(5)}, {item.lng.toFixed(5)}
+                        {item.source ? ` · ${item.source}` : ""}
+                      </p>
+                    </button>
+                  );
+                })}
               </div>
             )}
 
             <button
               type="button"
               onClick={handleUseGps}
-              className="w-full min-h-[44px] rounded-xl border border-[#CDE3DE] bg-[#EEF6F4] text-xs font-bold text-[#1F655E]"
+              className="w-full min-h-[44px] rounded-xl border border-[#CDE3DE] bg-[#EEF6F4] hover:bg-[#E2EFEA] text-xs font-bold text-[#1F655E] transition-colors"
             >
               Gunakan GPS Saya
             </button>
 
-            {gpsStatus && <p className="text-[11px] text-[#1F655E]">{gpsStatus}</p>}
+            {gpsStatus && <p className="text-[11px] text-[#1F655E] font-medium">{gpsStatus}</p>}
+
+            {repLat !== null && repLng !== null && (
+              <LocationPreviewMap
+                lat={repLat}
+                lng={repLng}
+                onChange={(nextLat, nextLng) => {
+                  setRepLat(nextLat);
+                  setRepLng(nextLng);
+                  void reverseGeocode(nextLat, nextLng);
+                }}
+              />
+            )}
 
             <form onSubmit={handleSubmitFloodReport} className="space-y-3">
               <div>
