@@ -544,10 +544,6 @@ export default function ShareStatusModal({
         ctx.lineWidth = 3;
         ctx.stroke();
 
-        ctx.fillStyle = "#181D1B";
-        ctx.font = '700 28px "Inter", system-ui, sans-serif';
-        ctx.fillText(st.name, cx + 28, cy + 54);
-
         ctx.font = '800 22px "Inter", system-ui, sans-serif';
         const sbw = ctx.measureText(st.status).width + 28;
         drawRoundRect(ctx, cx + cardW - 28 - sbw, cy + 26, sbw, 40, 12);
@@ -555,6 +551,11 @@ export default function ShareStatusModal({
         ctx.fill();
         ctx.fillStyle = isAlert ? "#FFFFFF" : "#168055";
         ctx.fillText(st.status, cx + cardW - 28 - sbw + 14, cy + 54);
+
+        ctx.fillStyle = "#181D1B";
+        ctx.font = '700 24px "Inter", system-ui, sans-serif';
+        const nameMaxW = Math.max(120, cardW - 56 - sbw - 16);
+        wrapCanvasText(ctx, st.name, cx + 28, cy + 50, nameMaxW, 29);
 
         ctx.fillStyle = "#181D1B";
         ctx.font = '800 76px "JetBrains Mono", monospace';
