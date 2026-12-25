@@ -6,6 +6,12 @@ on:
     # untuk menghindari antrean puncak GitHub Actions di menit :00 / :30
     - cron: "17,47 * * * *"
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Paksa cek Weir sekarang (abaikan mode hemat)"
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: poll-kp2c
@@ -33,4 +39,5 @@ jobs:
           APP_URL: ${{ secrets.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           WEIR_API_KEY: ${{ secrets.WEIR_API_KEY }}
+          FORCE_POLL: ${{ inputs.force || 'false' }}
         run: node scripts/poll-kp2c-tesseract.mjs

@@ -6,6 +6,7 @@ import { join } from "node:path";
 const APP_URL = (process.env.APP_URL || "").replace(/\/+$/, "");
 const CRON_SECRET = process.env.CRON_SECRET || "";
 const WEIR_API_KEY = (process.env.WEIR_API_KEY || "").trim();
+const FORCE_POLL = process.env.FORCE_POLL === "true" || process.env.FORCE_POLL === "1";
 const JSON_API_URLS = [
   "https://api.fxtwitter.com/2/profile/kp2c_info/media?count=15",
   "https://api.fxtwitter.com/2/profile/kp2c_info/statuses?with_replies=1&count=15",
@@ -401,15 +402,104 @@ async function fetchRssXml() {
   throw new Error(`Semua URL RSS FxTwitter gagal: ${errors.join(" | ")}`);
 }
 
-async function getLatestStoredTweetId() {
+async function getLatestStatusSnapshot() {
   try {
     const res = await fetch(`${APP_URL}/api/status`);
     if (!res.ok) return null;
-    const data = await res.json();
-    return data?.latestReport?.tweetId ?? null;
+    return await res.json();
   } catch {
     return null;
   }
+}
+
+async function sendHeartbeat(message) {
+  try {
+    const headers = { "Content-Type": "application/json" };
+    if (CRON_SECRET) headers.Authorization = `Bearer ${CRON_SECRET}`;
+    await fetch(`${APP_URL}/api/ingest/upload`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ heartbeatOnly: true, message }),
+    });
+  } catch {
+    // Non-fatal if heartbeat fails
+  }
+}
+
+function shouldPollWeirNow(statusData) {
+  if (FORCE_POLL) {
+    return { poll: true, reason: "Force poll aktif (FORCE_POLL=true)" };
+  }
+  const latest = statusData?.latestReport;
+  if (!latest || !statusData?.lastCheckedAt) {
+    return { poll: true, reason: "Belum ada data atau riwayat pengecekan" };
+  }
+
+  // 1. Status siaga aktif atau TMA di atas normal
+  if (statusData.effectiveP2CLevel && statusData.effectiveP2CLevel !== "NORMAL") {
+    return { poll: true, reason: `Status siaga aktif (${statusData.effectiveP2CLevel})` };
+  }
+  if (latest.summaryLevel && latest.summaryLevel !== "NORMAL") {
+    return { poll: true, reason: `Summary level siaga (${latest.summaryLevel})` };
+  }
+
+  const readings = Array.isArray(latest.readings) ? latest.readings : [];
+  for (const stationId of ["cileungsi", "cikeas", "p2c", "bekasi"]) {
+    const series = readings.filter((r) => r.stationId === stationId);
+    const last = series[series.length - 1];
+    if (last && typeof last.tmaCm === "number" && last.tmaCm > NORMAL_LIMIT_CM[stationId]) {
+      return {
+        poll: true,
+        reason: `${stationId} di atas batas normal (${last.tmaCm} cm > ${NORMAL_LIMIT_CM[stationId]} cm)`,
+      };
+    }
+  }
+
+  // 2. Cuaca hujan/gerimis di Hulu Cileungsi atau Hulu Cikeas
+  const rainPattern = /gerimis|hujan|deras|lebat|petir/i;
+  for (const huluId of ["cileungsi", "cikeas"]) {
+    const series = readings.filter((r) => r.stationId === huluId);
+    const last = series[series.length - 1];
+    if (last?.weather && rainPattern.test(last.weather)) {
+      return {
+        poll: true,
+        reason: `Cuaca hulu ${huluId} sedang ${last.weather}`,
+      };
+    }
+  }
+
+  // 3. Kenaikan muka air cepat di hulu (>= 20 cm antara 2 pembacaan terakhir)
+  for (const huluId of ["cileungsi", "cikeas"]) {
+    const series = readings.filter((r) => r.stationId === huluId);
+    if (series.length >= 2) {
+      const prev = series[series.length - 2].tmaCm;
+      const curr = series[series.length - 1].tmaCm;
+      if (typeof prev === "number" && typeof curr === "number" && curr - prev >= 20) {
+        return {
+          poll: true,
+          reason: `Kenaikan cepat di hulu ${huluId} (+${curr - prev} cm: ${prev} -> ${curr} cm)`,
+        };
+      }
+    }
+  }
+
+  // 4. Cek berkala mode hemat tiap ~3 jam (175 menit) saat normal & terang
+  const checkedMs = Date.parse(statusData.lastCheckedAt);
+  if (Number.isNaN(checkedMs)) {
+    return { poll: true, reason: "Timestamp pengecekan terakhir tidak valid" };
+  }
+  const minutesSinceCheck = Math.floor((Date.now() - checkedMs) / 60_000);
+  if (minutesSinceCheck >= 175) {
+    return {
+      poll: true,
+      reason: `Jadwal cek berkala mode normal (${minutesSinceCheck} menit sejak cek terakhir)`,
+    };
+  }
+
+  return {
+    poll: false,
+    reason: `Mode hemat: semua pos Normal, hulu tidak hujan/naik cepat, baru dicek ${minutesSinceCheck} menit lalu. Skip Weir API (0 kredit).`,
+  };
 }
 
 function runTesseract(imagePath) {
@@ -447,7 +537,15 @@ async function main() {
     throw new Error("Secret APP_URL belum diset di GitHub repository secrets.");
   }
 
-  const storedTweetId = await getLatestStoredTweetId();
+  const statusData = await getLatestStatusSnapshot();
+  const storedTweetId = statusData?.latestReport?.tweetId ?? null;
+
+  const gate = shouldPollWeirNow(statusData);
+  console.log(`Adaptive Polling Check: ${gate.reason}`);
+  if (!gate.poll) {
+    return;
+  }
+
   let items;
 
   if (WEIR_API_KEY) {
@@ -455,6 +553,7 @@ async function main() {
       items = await fetchViaWeir(storedTweetId);
       if (items.length === 0) {
         console.log(`Tidak ada post baru setelah tweetId ${storedTweetId ?? "(kosong)"}.`);
+        await sendHeartbeat("Cek Weir otomatis: belum ada postingan baru.");
         return;
       }
     } catch (weirErr) {
@@ -490,6 +589,7 @@ async function main() {
 
   if (relevant.length === 0) {
     console.log(`Tidak ada laporan TMA bergambar resmi dari @kp2c_info (${items.length} item dicek).`);
+    await sendHeartbeat("Cek Weir otomatis: tidak ada laporan TMA baru.");
     return;
   }
 
@@ -498,6 +598,7 @@ async function main() {
 
   if (storedTweetId === latest.tweetId) {
     console.log(`Skip duplikat: tweetId ${latest.tweetId} sudah ada di server.`);
+    await sendHeartbeat(`Cek otomatis: tweet ${latest.tweetId} sudah terbaru.`);
     return;
   }
 

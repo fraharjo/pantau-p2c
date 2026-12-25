@@ -40,7 +40,17 @@ export async function POST(req: NextRequest) {
         rawText?: string;
         readings?: unknown;
         skipPush?: boolean;
+        heartbeatOnly?: boolean;
+        message?: string;
       };
+      if (body.heartbeatOnly) {
+        await store.logIngestion({
+          status: "ok",
+          message: body.message || "Cek otomatis: belum ada laporan baru.",
+          checkedAt,
+        });
+        return NextResponse.json({ status: "ok", heartbeat: true, checkedAt });
+      }
       skipPush = Boolean(body.skipPush);
       const id = body.tweetId?.trim() || tweetId;
       if (await store.hasTweetId(id)) {
