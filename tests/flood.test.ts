@@ -385,29 +385,27 @@ Jam 19.00 tma 200`;
 
   it("falls back across history when latestReport omits Bendung Bekasi", () => {
     const earlierReport: Kp2cReport = {
-      id: "r1",
       tweetId: "r1",
       tweetUrl: "https://x.com/kp2c_info",
       postedAt: "2026-12-25T06:00:00Z",
       rawText: "Jumat, 25/12/2026",
       summaryLevel: "NORMAL",
       readings: [
-        { stationId: "cileungsi", normalLimitCm: 100, observedTime: "13.00", tmaCm: 60 },
+        { stationId: "cileungsi", normalLimitCm: 100, observedTime: "13.00", tmaCm: 60, weather: "" },
         { stationId: "bekasi", normalLimitCm: 250, observedTime: "13.00", tmaCm: 215, weather: "mendung" },
       ],
     };
 
     const latestPartialReport: Kp2cReport = {
-      id: "r2",
       tweetId: "r2",
       tweetUrl: "https://x.com/kp2c_info",
       postedAt: "2026-12-25T07:00:00Z",
       rawText: "Jumat, 25/12/2026",
       summaryLevel: "NORMAL",
       readings: [
-        { stationId: "cileungsi", normalLimitCm: 100, observedTime: "14.00", tmaCm: 65 },
-        { stationId: "cikeas", normalLimitCm: 200, observedTime: "14.00", tmaCm: 130 },
-        { stationId: "p2c", normalLimitCm: 350, observedTime: "14.00", tmaCm: 160 },
+        { stationId: "cileungsi", normalLimitCm: 100, observedTime: "14.00", tmaCm: 65, weather: "" },
+        { stationId: "cikeas", normalLimitCm: 200, observedTime: "14.00", tmaCm: 130, weather: "" },
+        { stationId: "p2c", normalLimitCm: 350, observedTime: "14.00", tmaCm: 160, weather: "" },
       ],
     };
 
@@ -424,7 +422,6 @@ Jam 19.00 tma 200`;
 
   it("merges report.readings and rawText without dropping Bendung Bekasi", () => {
     const report: Kp2cReport = {
-      id: "r3",
       tweetId: "r3",
       tweetUrl: "https://x.com/kp2c_info",
       postedAt: "2026-12-25T08:00:00Z",
@@ -436,7 +433,7 @@ Bawah Bendung Bekasi
 14.00 WIB tma: 210 (mendung)`,
       summaryLevel: "NORMAL",
       readings: [
-        { stationId: "cileungsi", normalLimitCm: 100, observedTime: "14.00", tmaCm: 55 },
+        { stationId: "cileungsi", normalLimitCm: 100, observedTime: "14.00", tmaCm: 55, weather: "" },
       ],
     };
 

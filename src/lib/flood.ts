@@ -199,7 +199,7 @@ export function getLatestStationReadingAcrossHistory(
     (a, b) => Date.parse(b.postedAt) - Date.parse(a.postedAt)
   );
   for (const report of newestFirst) {
-    if (latestReport && report.id === latestReport.id) continue;
+    if (latestReport && report.tweetId === latestReport.tweetId) continue;
     const match = getLatestStationReading(report, stationId);
     if (match) return match;
   }
@@ -224,7 +224,7 @@ export function getLatestDayMergedReadings(
   history: Kp2cReport[]
 ): Kp2cReport["readings"] {
   const allReports = [...history];
-  if (latestReport && !allReports.some((r) => r.id === latestReport.id)) {
+  if (latestReport && !allReports.some((r) => r.tweetId === latestReport.tweetId)) {
     allReports.push(latestReport);
   }
   if (allReports.length === 0) return [];
