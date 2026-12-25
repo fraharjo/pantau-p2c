@@ -426,66 +426,68 @@ async function sendHeartbeat(message) {
   }
 }
 
-function shouldPollWeirNow(statusData) {
-  if (FORCE_POLL) {
-    return { poll: true, reason: "Force poll aktif (FORCE_POLL=true)" };
+export function shouldPollNow(
+  statusData,
+  nowMs = Date.now(),
+  forcePoll = FORCE_POLL
+) {
+  if (forcePoll) {
+    return { poll: true, tier: "force", reason: "Force poll aktif (FORCE_POLL=true)" };
   }
   const latest = statusData?.latestReport;
   if (!latest || !statusData?.lastCheckedAt) {
-    return { poll: true, reason: "Belum ada data atau riwayat pengecekan" };
+    return { poll: true, tier: "high", reason: "Belum ada data atau riwayat pengecekan" };
   }
 
   const checkedMs = Date.parse(statusData.lastCheckedAt);
   if (Number.isNaN(checkedMs)) {
-    return { poll: true, reason: "Timestamp pengecekan terakhir tidak valid" };
+    return { poll: true, tier: "high", reason: "Timestamp pengecekan terakhir tidak valid" };
   }
-  const minutesSinceCheck = Math.floor((Date.now() - checkedMs) / 60_000);
+  const minutesSinceCheck = Math.floor((nowMs - checkedMs) / 60_000);
   const isManualLatest = Boolean(latest.tweetId && !/^\d+$/.test(latest.tweetId));
 
-  // Cooldown minimal 14 menit agar tidak memanggil Weir tepat setelah input manual admin atau cek sebelumnya
+  // Cooldown minimal 14 menit agar tidak memanggil sumber eksternal tepat setelah cek sebelumnya / input manual
   if (minutesSinceCheck >= 0 && minutesSinceCheck < 14) {
     return {
       poll: false,
+      tier: "cooldown",
       reason: isManualLatest
-        ? `Skip Weir API (0 kredit): data terbaru baru saja diinput manual admin ${minutesSinceCheck} menit lalu.`
-        : `Skip Weir API (0 kredit): baru saja dicek ${minutesSinceCheck} menit lalu.`,
+        ? `Skip polling (cooldown): data terbaru baru saja diinput manual admin ${minutesSinceCheck} menit lalu.`
+        : `Skip polling (cooldown): baru saja dicek ${minutesSinceCheck} menit lalu.`,
     };
   }
 
-  // 1. Status siaga aktif atau TMA di atas normal
+  // Tier 1 (High Risk — tiap 15-30 menit): Status siaga aktif, TMA >= 80% batas normal, atau naik cepat >= 20 cm
   if (statusData.effectiveP2CLevel && statusData.effectiveP2CLevel !== "NORMAL") {
-    return { poll: true, reason: `Status siaga aktif (${statusData.effectiveP2CLevel})` };
+    return { poll: true, tier: "high", reason: `Status siaga aktif (${statusData.effectiveP2CLevel})` };
   }
   if (latest.summaryLevel && latest.summaryLevel !== "NORMAL") {
-    return { poll: true, reason: `Summary level siaga (${latest.summaryLevel})` };
+    return { poll: true, tier: "high", reason: `Summary level siaga (${latest.summaryLevel})` };
   }
 
   const readings = Array.isArray(latest.readings) ? latest.readings : [];
   for (const stationId of ["cileungsi", "cikeas", "p2c", "bekasi"]) {
     const series = readings.filter((r) => r.stationId === stationId);
     const last = series[series.length - 1];
-    if (last && typeof last.tmaCm === "number" && last.tmaCm > NORMAL_LIMIT_CM[stationId]) {
-      return {
-        poll: true,
-        reason: `${stationId} di atas batas normal (${last.tmaCm} cm > ${NORMAL_LIMIT_CM[stationId]} cm)`,
-      };
+    const limit = NORMAL_LIMIT_CM[stationId];
+    if (last && typeof last.tmaCm === "number") {
+      if (last.tmaCm > limit) {
+        return {
+          poll: true,
+          tier: "high",
+          reason: `${stationId} di atas batas normal (${last.tmaCm} cm > ${limit} cm)`,
+        };
+      }
+      if (last.tmaCm >= Math.round(limit * 0.8)) {
+        return {
+          poll: true,
+          tier: "high",
+          reason: `${stationId} mendekati batas normal (${last.tmaCm} cm >= 80% dari ${limit} cm)`,
+        };
+      }
     }
   }
 
-  // 2. Cuaca hujan/gerimis di Hulu Cileungsi atau Hulu Cikeas
-  const rainPattern = /gerimis|hujan|deras|lebat|petir/i;
-  for (const huluId of ["cileungsi", "cikeas"]) {
-    const series = readings.filter((r) => r.stationId === huluId);
-    const last = series[series.length - 1];
-    if (last?.weather && rainPattern.test(last.weather)) {
-      return {
-        poll: true,
-        reason: `Cuaca hulu ${huluId} sedang ${last.weather}`,
-      };
-    }
-  }
-
-  // 3. Kenaikan muka air cepat di hulu (>= 20 cm antara 2 pembacaan terakhir)
   for (const huluId of ["cileungsi", "cikeas"]) {
     const series = readings.filter((r) => r.stationId === huluId);
     if (series.length >= 2) {
@@ -494,26 +496,67 @@ function shouldPollWeirNow(statusData) {
       if (typeof prev === "number" && typeof curr === "number" && curr - prev >= 20) {
         return {
           poll: true,
+          tier: "high",
           reason: `Kenaikan cepat di hulu ${huluId} (+${curr - prev} cm: ${prev} -> ${curr} cm)`,
         };
       }
     }
   }
 
-  // 4. Cek berkala mode hemat tiap ~3 jam (175 menit) saat normal & terang
+  // Tier 2 (Watch / Hujan di Hulu — tiap ~60 menit): cuaca hujan/gerimis tapi TMA masih < 80% normal
+  const rainPattern = /gerimis|hujan|deras|lebat|petir/i;
+  for (const huluId of ["cileungsi", "cikeas"]) {
+    const series = readings.filter((r) => r.stationId === huluId);
+    const last = series[series.length - 1];
+    if (last?.weather && rainPattern.test(last.weather)) {
+      if (minutesSinceCheck >= 55) {
+        return {
+          poll: true,
+          tier: "rain",
+          reason: `Mode pantau hujan hulu ${huluId} (${last.weather}), cek berkala ${minutesSinceCheck} menit`,
+        };
+      }
+      return {
+        poll: false,
+        tier: "rain",
+        reason: `Mode pantau hujan (${last.weather}, TMA masih < 80% batas normal): baru dicek ${minutesSinceCheck} menit lalu (cek tiap ~60 menit).`,
+      };
+    }
+  }
+
+  // Tier 3 (Normal & Cerah — tiap ~3 jam / 175 menit)
   if (minutesSinceCheck >= 175) {
     return {
       poll: true,
+      tier: "normal",
       reason: `Jadwal cek berkala mode normal (${minutesSinceCheck} menit sejak cek terakhir)`,
     };
   }
 
   return {
     poll: false,
+    tier: "normal",
     reason: isManualLatest
-      ? `Mode hemat: data terbaru sudah diinput manual admin (${minutesSinceCheck} menit lalu) & kondisi Normal. Skip Weir API (0 kredit).`
-      : `Mode hemat: semua pos Normal, hulu tidak hujan/naik cepat, baru dicek ${minutesSinceCheck} menit lalu. Skip Weir API (0 kredit).`,
+      ? `Mode hemat: data terbaru sudah diinput manual admin (${minutesSinceCheck} menit lalu) & kondisi Normal. Skip polling.`
+      : `Mode hemat: semua pos Normal (< 80% batas), hulu cerah, baru dicek ${minutesSinceCheck} menit lalu. Skip polling.`,
   };
+}
+
+function ensureTesseractInstalled() {
+  try {
+    execFileSync("tesseract", ["--version"], { stdio: "ignore" });
+    return;
+  } catch {
+    if (process.env.GITHUB_ACTIONS !== "true") {
+      throw new Error("Binary tesseract tidak ditemukan di PATH.");
+    }
+  }
+
+  console.log("Tweet baru terdeteksi -> menginstal tesseract-ocr (ind+eng) secara on-demand...");
+  execFileSync("sudo", ["apt-get", "update", "-qq"], { stdio: "inherit" });
+  execFileSync("sudo", ["apt-get", "install", "-y", "-qq", "tesseract-ocr", "tesseract-ocr-ind"], {
+    stdio: "inherit",
+  });
 }
 
 function runTesseract(imagePath) {
@@ -546,6 +589,15 @@ async function fetchTweetsViaRelay() {
   return Array.isArray(data?.tweets) ? data.tweets : [];
 }
 
+function filterRelevantKp2cTweets(items) {
+  return items.filter(
+    (t) =>
+      /\/kp2c_info\/status\/\d+/i.test(t.tweetUrl) &&
+      t.imageUrls.length > 0 &&
+      /infokp2c|#tma|\btma\b|cileungsi|cikeas/i.test(t.text)
+  );
+}
+
 async function main() {
   if (!APP_URL) {
     throw new Error("Secret APP_URL belum diset di GitHub repository secrets.");
@@ -562,65 +614,105 @@ async function main() {
     BigInt(a) < BigInt(b) ? 1 : -1
   )[0] ?? null;
 
-  const gate = shouldPollWeirNow(statusData);
-  console.log(`Adaptive Polling Check: ${gate.reason}`);
+  const gate = shouldPollNow(statusData);
+  console.log(`Adaptive Polling Check [${gate.tier}]: ${gate.reason}`);
   if (!gate.poll) {
     return;
   }
 
-  let items;
+  let items = null;
+  let sourceName = "";
 
-  if (WEIR_API_KEY) {
+  // 1. Sumber utama gratis: FxTwitter JSON API v2
+  try {
+    items = await fetchViaJsonApi();
+    sourceName = "FxTwitter JSON API v2";
+    console.log(`${sourceName} berhasil (${items.length} item).`);
+  } catch (apiErr) {
+    console.log(`FxTwitter JSON API v2 gagal (${apiErr instanceof Error ? apiErr.message : apiErr}). Mencoba RSS langsung...`);
+
+    // 2. Cadangan gratis: RSS langsung (fxtwitter.com / fixupx.com)
+    try {
+      const xml = await fetchRssXml();
+      items = parseRssItems(xml);
+      if (items.length === 0) {
+        throw new Error("RSS mengembalikan 0 item");
+      }
+      sourceName = "RSS langsung";
+      console.log(`${sourceName} berhasil (${items.length} item).`);
+    } catch (rssErr) {
+      console.log(`RSS langsung gagal (${rssErr instanceof Error ? rssErr.message : rssErr}).`);
+    }
+  }
+
+  // Jika FORCE_POLL=true dan sumber gratis hanya mengembalikan tweet lama (cache), coba WeirApp untuk data real-time
+  if (items && FORCE_POLL && WEIR_API_KEY) {
+    const freeRelevant = filterRelevantKp2cTweets(items);
+    const hasNewFree = freeRelevant.length > 0 && !knownTweetIds.has(freeRelevant[0].tweetId);
+    if (!hasNewFree) {
+      console.log("FORCE_POLL aktif & sumber gratis belum ada post baru -> cek WeirApp real-time...");
+      try {
+        const weirItems = await fetchViaWeir(latestNumericTweetId);
+        if (weirItems.length > 0) {
+          items = weirItems;
+          sourceName = "WeirApp (force)";
+        }
+      } catch (weirErr) {
+        console.log(`WeirApp (force) gagal (${weirErr instanceof Error ? weirErr.message : weirErr}). Tetap gunakan hasil ${sourceName}.`);
+      }
+    }
+  }
+
+  // 3. Cadangan berbayar (WeirApp) HANYA jika FxTwitter JSON & RSS gagal
+  if (!items && WEIR_API_KEY) {
+    console.log("Sumber gratis gagal -> mencoba fallback WeirApp API...");
     try {
       items = await fetchViaWeir(latestNumericTweetId);
+      sourceName = "WeirApp API";
       if (items.length === 0) {
-        console.log(`Tidak ada post baru setelah tweetId ${latestNumericTweetId ?? "(kosong)"}.`);
-        await sendHeartbeat("Cek Weir otomatis: belum ada postingan baru.");
+        console.log(`WeirApp: tidak ada post baru setelah tweetId ${latestNumericTweetId ?? "(kosong)"}.`);
+        await sendHeartbeat("Cek otomatis (WeirApp fallback): belum ada postingan baru.");
         return;
       }
     } catch (weirErr) {
-      console.log(`Weir API gagal (${weirErr instanceof Error ? weirErr.message : weirErr}). Mencoba fallback FxTwitter...`);
+      console.log(`WeirApp API gagal (${weirErr instanceof Error ? weirErr.message : weirErr}).`);
     }
   }
 
+  // 4. Cadangan ke-4: Relay Vercel /api/ingest/feed
   if (!items) {
+    console.log("Mencoba fallback Relay Vercel /api/ingest/feed...");
     try {
-      items = await fetchViaJsonApi();
-      console.log(`FxTwitter JSON API v2 berhasil (${items.length} item).`);
-    } catch (apiErr) {
-      console.log(`JSON API v2 gagal (${apiErr instanceof Error ? apiErr.message : apiErr}). Mencoba RSS langsung...`);
-      try {
-        const xml = await fetchRssXml();
-        items = parseRssItems(xml);
-        console.log(`RSS langsung berhasil (${items.length} item).`);
-      } catch (rssErr) {
-        console.log(`RSS langsung gagal (${rssErr instanceof Error ? rssErr.message : rssErr}). Mencoba relay Vercel /api/ingest/feed...`);
-        items = await fetchTweetsViaRelay();
-        console.log(`Relay /api/ingest/feed berhasil (${items.length} item).`);
-      }
+      items = await fetchTweetsViaRelay();
+      sourceName = "Relay /api/ingest/feed";
+      console.log(`${sourceName} berhasil (${items.length} item).`);
+    } catch (relayErr) {
+      console.log(`Relay gagal (${relayErr instanceof Error ? relayErr.message : relayErr}).`);
     }
+  }
+
+  // 5. Cadangan terakhir jika SEMUA sumber tweet gagal: server-side Gemini poll
+  if (!items) {
+    console.log("Semua sumber tweet gagal. Menjalankan fallback terakhir POST /api/ingest/poll...");
+    await fallbackGeminiPoll();
+    return;
   }
 
   // Filter hanya postingan resmi @kp2c_info (bukan retweet akun lain) yang punya gambar laporan TMA
-  const relevant = items.filter(
-    (t) =>
-      /\/kp2c_info\/status\/\d+/i.test(t.tweetUrl) &&
-      t.imageUrls.length > 0 &&
-      /infokp2c|#tma|\btma\b|cileungsi|cikeas/i.test(t.text)
-  );
+  const relevant = filterRelevantKp2cTweets(items);
 
   if (relevant.length === 0) {
-    console.log(`Tidak ada laporan TMA bergambar resmi dari @kp2c_info (${items.length} item dicek).`);
-    await sendHeartbeat("Cek Weir otomatis: tidak ada laporan TMA baru.");
+    console.log(`Tidak ada laporan TMA bergambar resmi dari @kp2c_info (${items.length} item dicek via ${sourceName}).`);
+    await sendHeartbeat(`Cek otomatis (${sourceName}): tidak ada laporan TMA baru.`);
     return;
   }
 
   const latest = relevant[0];
-  console.log(`Tweet terbaru ditemukan: ${latest.tweetId} (${latest.imageUrls.length} gambar)`);
+  console.log(`Tweet terbaru ditemukan via ${sourceName}: ${latest.tweetId} (${latest.imageUrls.length} gambar)`);
 
   if (knownTweetIds.has(latest.tweetId)) {
     console.log(`Skip duplikat: tweetId ${latest.tweetId} sudah ada di server.`);
-    await sendHeartbeat(`Cek otomatis: tweet ${latest.tweetId} sudah terbaru.`);
+    await sendHeartbeat(`Cek otomatis (${sourceName}): tweet ${latest.tweetId} sudah terbaru.`);
     return;
   }
 
@@ -636,34 +728,44 @@ async function main() {
     console.log(
       `Skip tweet lama (${latest.postedAt}): data manual admin (${statusData.latestReport.postedAt}) sudah lebih baru.`
     );
-    await sendHeartbeat("Cek otomatis: data manual admin sudah paling baru.");
+    await sendHeartbeat(`Cek otomatis (${sourceName}): data manual admin sudah paling baru.`);
     return;
   }
 
-  const tempDir = mkdtempSync(join(tmpdir(), "kp2c-ocr-"));
-  const ocrParts = [];
-
+  // Install tesseract-ocr secara on-demand HANYA saat benar-benar ada tweet baru yang perlu OCR
+  let combinedText = "";
   try {
-    for (let i = 0; i < latest.imageUrls.length; i++) {
-      const imgUrl = latest.imageUrls[i];
-      console.log(`Mengunduh gambar ${i + 1}/${latest.imageUrls.length}: ${imgUrl}`);
-      const imgRes = await fetch(imgUrl);
-      if (!imgRes.ok) {
-        throw new Error(`Gagal mengunduh gambar ${i + 1} (HTTP ${imgRes.status})`);
-      }
-      const ext = /\.png(\?|$)/i.test(imgUrl) ? "png" : "jpg";
-      const filePath = join(tempDir, `page-${i + 1}.${ext}`);
-      writeFileSync(filePath, Buffer.from(await imgRes.arrayBuffer()));
+    ensureTesseractInstalled();
+    const tempDir = mkdtempSync(join(tmpdir(), "kp2c-ocr-"));
+    const ocrParts = [];
 
-      const text = runTesseract(filePath);
-      console.log(`Tesseract gambar ${i + 1}: ${text.length} karakter terbaca.`);
-      if (text) ocrParts.push(text);
+    try {
+      for (let i = 0; i < latest.imageUrls.length; i++) {
+        const imgUrl = latest.imageUrls[i];
+        console.log(`Mengunduh gambar ${i + 1}/${latest.imageUrls.length}: ${imgUrl}`);
+        const imgRes = await fetch(imgUrl);
+        if (!imgRes.ok) {
+          throw new Error(`Gagal mengunduh gambar ${i + 1} (HTTP ${imgRes.status})`);
+        }
+        const ext = /\.png(\?|$)/i.test(imgUrl) ? "png" : "jpg";
+        const filePath = join(tempDir, `page-${i + 1}.${ext}`);
+        writeFileSync(filePath, Buffer.from(await imgRes.arrayBuffer()));
+
+        const text = runTesseract(filePath);
+        console.log(`Tesseract gambar ${i + 1}: ${text.length} karakter terbaca.`);
+        if (text) ocrParts.push(text);
+      }
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
     }
-  } finally {
-    rmSync(tempDir, { recursive: true, force: true });
+
+    combinedText = ocrParts.join("\n\n").trim();
+  } catch (ocrErr) {
+    console.log(`Tesseract OCR gagal (${ocrErr instanceof Error ? ocrErr.message : ocrErr}). Mencoba fallback Gemini...`);
+    await fallbackGeminiPoll();
+    return;
   }
 
-  const combinedText = ocrParts.join("\n\n").trim();
   const readings = parseReadingsFromText(combinedText);
   const hasP2c = readings.some((r) => r.stationId === "p2c");
 
@@ -683,9 +785,11 @@ async function main() {
     readings,
   };
 
+  const uploadHeaders = { "Content-Type": "application/json" };
+  if (CRON_SECRET) uploadHeaders.Authorization = `Bearer ${CRON_SECRET}`;
   const uploadRes = await fetch(`${APP_URL}/api/ingest/upload`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: uploadHeaders,
     body: JSON.stringify(payload),
   });
   const uploadBody = await uploadRes.text();

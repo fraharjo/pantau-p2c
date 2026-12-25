@@ -2,9 +2,8 @@ name: Poll KP2C Water Level
 
 on:
   schedule:
-    # Jalankan tiap 30 menit di menit :17 dan :47 (5 menit setelah pola posting ~:12)
-    # untuk menghindari antrean puncak GitHub Actions di menit :00 / :30
-    - cron: "17,47 * * * *"
+    # Safety-net fallback tiap 2 jam jika scheduler eksternal (workflow_dispatch tiap 15m) terhenti
+    - cron: "25 */2 * * *"
   workflow_dispatch:
     inputs:
       force:
@@ -29,12 +28,7 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install Tesseract OCR (ind+eng)
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-ind
-
-      - name: Fetch @kp2c_info RSS, run Tesseract OCR, and upload readings
+      - name: Poll @kp2c_info (FxTwitter -> RSS -> WeirApp -> Relay -> Gemini fallback)
         env:
           APP_URL: ${{ secrets.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
