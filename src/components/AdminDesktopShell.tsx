@@ -252,10 +252,10 @@ export default function AdminDesktopShell({
       {/* 2. MAIN CONTENT COLUMN */}
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0 pb-20 lg:pb-0">
         {/* STICKY TOP HEADER BAR (h-16) */}
-        <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-md border-b border-[#E5E7EB] px-4 lg:px-7 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-30 min-h-16 bg-white/95 backdrop-blur-md border-b border-[#E5E7EB] px-4 lg:px-7 py-2.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="min-w-0">
-              <h1 className="text-[17px] lg:text-[18px] font-extrabold text-[#181D1B] leading-tight truncate">
+              <h1 className="text-[15.5px] sm:text-[17px] lg:text-[18px] font-extrabold text-[#181D1B] leading-snug">
                 {title}
               </h1>
               <p className="text-[12px] font-medium text-[#5F6B66] truncate hidden sm:block">
@@ -264,16 +264,18 @@ export default function AdminDesktopShell({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {headerRight ?? (
-              <Link
-                href="/"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE1DC] bg-white hover:bg-[#F4F6F5] active:scale-95 transition px-3.5 py-2 text-[12.5px] font-bold text-[#181D1B] whitespace-nowrap"
-              >
-                <span>← Kembali ke Pantauan</span>
-              </Link>
-            )}
-          </div>
+          {headerRight !== null && (
+            <div className="flex items-center gap-2 shrink-0">
+              {headerRight ?? (
+                <Link
+                  href="/?tab=home"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE1DC] bg-white hover:bg-[#F4F6F5] active:scale-95 transition px-3 py-2 text-[12px] sm:text-[12.5px] font-bold text-[#181D1B] whitespace-nowrap"
+                >
+                  <span>← Kembali ke Pantauan</span>
+                </Link>
+              )}
+            </div>
+          )}
         </header>
 
         {/* MAIN WORKSPACE CONTAINER */}

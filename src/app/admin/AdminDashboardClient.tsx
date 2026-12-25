@@ -482,14 +482,7 @@ export default function AdminDashboardClient() {
       title="Portal Admin · Siaga P2C"
       subtitle="Input manual laporan KP2C, moderasi laporan warga, dan manajemen posko"
       floodCount={reports.length}
-      headerRight={
-        <Link
-          href="/?tab=home"
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE1DC] bg-white hover:bg-[#F4F6F5] active:scale-95 transition px-3.5 py-2 text-[12.5px] font-bold text-[#181D1B] whitespace-nowrap"
-        >
-          <span>Lihat Pantauan Publik</span>
-        </Link>
-      }
+      headerRight={null}
     >
       {/* Dashboard-shaped Loading Skeleton */}
       {initialLoading ? (
@@ -538,7 +531,7 @@ export default function AdminDashboardClient() {
           <div className="rounded-2xl bg-white border border-[#E5E7EB] p-3.5 lg:p-4 flex flex-wrap items-center justify-between gap-3 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
             <div className="flex flex-wrap items-center gap-3 min-w-0">
               <Link
-                href="/?tab=kp2c"
+                href="/?tab=home"
                 className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 px-3 py-2 text-xs font-bold text-[#181D1B] transition-colors whitespace-nowrap"
               >
                 ← Kembali ke Dashboard
