@@ -435,6 +435,23 @@ function shouldPollWeirNow(statusData) {
     return { poll: true, reason: "Belum ada data atau riwayat pengecekan" };
   }
 
+  const checkedMs = Date.parse(statusData.lastCheckedAt);
+  if (Number.isNaN(checkedMs)) {
+    return { poll: true, reason: "Timestamp pengecekan terakhir tidak valid" };
+  }
+  const minutesSinceCheck = Math.floor((Date.now() - checkedMs) / 60_000);
+  const isManualLatest = Boolean(latest.tweetId && !/^\d+$/.test(latest.tweetId));
+
+  // Cooldown minimal 14 menit agar tidak memanggil Weir tepat setelah input manual admin atau cek sebelumnya
+  if (minutesSinceCheck >= 0 && minutesSinceCheck < 14) {
+    return {
+      poll: false,
+      reason: isManualLatest
+        ? `Skip Weir API (0 kredit): data terbaru baru saja diinput manual admin ${minutesSinceCheck} menit lalu.`
+        : `Skip Weir API (0 kredit): baru saja dicek ${minutesSinceCheck} menit lalu.`,
+    };
+  }
+
   // 1. Status siaga aktif atau TMA di atas normal
   if (statusData.effectiveP2CLevel && statusData.effectiveP2CLevel !== "NORMAL") {
     return { poll: true, reason: `Status siaga aktif (${statusData.effectiveP2CLevel})` };
@@ -484,11 +501,6 @@ function shouldPollWeirNow(statusData) {
   }
 
   // 4. Cek berkala mode hemat tiap ~3 jam (175 menit) saat normal & terang
-  const checkedMs = Date.parse(statusData.lastCheckedAt);
-  if (Number.isNaN(checkedMs)) {
-    return { poll: true, reason: "Timestamp pengecekan terakhir tidak valid" };
-  }
-  const minutesSinceCheck = Math.floor((Date.now() - checkedMs) / 60_000);
   if (minutesSinceCheck >= 175) {
     return {
       poll: true,
@@ -498,7 +510,9 @@ function shouldPollWeirNow(statusData) {
 
   return {
     poll: false,
-    reason: `Mode hemat: semua pos Normal, hulu tidak hujan/naik cepat, baru dicek ${minutesSinceCheck} menit lalu. Skip Weir API (0 kredit).`,
+    reason: isManualLatest
+      ? `Mode hemat: data terbaru sudah diinput manual admin (${minutesSinceCheck} menit lalu) & kondisi Normal. Skip Weir API (0 kredit).`
+      : `Mode hemat: semua pos Normal, hulu tidak hujan/naik cepat, baru dicek ${minutesSinceCheck} menit lalu. Skip Weir API (0 kredit).`,
   };
 }
 
@@ -539,6 +553,14 @@ async function main() {
 
   const statusData = await getLatestStatusSnapshot();
   const storedTweetId = statusData?.latestReport?.tweetId ?? null;
+  const historyList = Array.isArray(statusData?.history) ? statusData.history : [];
+  const knownTweetIds = new Set(
+    [storedTweetId, ...historyList.map((r) => r?.tweetId)].filter(Boolean)
+  );
+  const numericTweetIds = [...knownTweetIds].filter((id) => /^\d+$/.test(id));
+  const latestNumericTweetId = numericTweetIds.sort((a, b) =>
+    BigInt(a) < BigInt(b) ? 1 : -1
+  )[0] ?? null;
 
   const gate = shouldPollWeirNow(statusData);
   console.log(`Adaptive Polling Check: ${gate.reason}`);
@@ -550,9 +572,9 @@ async function main() {
 
   if (WEIR_API_KEY) {
     try {
-      items = await fetchViaWeir(storedTweetId);
+      items = await fetchViaWeir(latestNumericTweetId);
       if (items.length === 0) {
-        console.log(`Tidak ada post baru setelah tweetId ${storedTweetId ?? "(kosong)"}.`);
+        console.log(`Tidak ada post baru setelah tweetId ${latestNumericTweetId ?? "(kosong)"}.`);
         await sendHeartbeat("Cek Weir otomatis: belum ada postingan baru.");
         return;
       }
@@ -596,9 +618,25 @@ async function main() {
   const latest = relevant[0];
   console.log(`Tweet terbaru ditemukan: ${latest.tweetId} (${latest.imageUrls.length} gambar)`);
 
-  if (storedTweetId === latest.tweetId) {
+  if (knownTweetIds.has(latest.tweetId)) {
     console.log(`Skip duplikat: tweetId ${latest.tweetId} sudah ada di server.`);
     await sendHeartbeat(`Cek otomatis: tweet ${latest.tweetId} sudah terbaru.`);
+    return;
+  }
+
+  const latestStoredPostedMs = Date.parse(statusData?.latestReport?.postedAt ?? "");
+  const latestTweetPostedMs = Date.parse(latest.postedAt ?? "");
+  const isManualStored = Boolean(storedTweetId && !/^\d+$/.test(storedTweetId));
+  if (
+    isManualStored &&
+    !Number.isNaN(latestStoredPostedMs) &&
+    !Number.isNaN(latestTweetPostedMs) &&
+    latestTweetPostedMs <= latestStoredPostedMs
+  ) {
+    console.log(
+      `Skip tweet lama (${latest.postedAt}): data manual admin (${statusData.latestReport.postedAt}) sudah lebih baru.`
+    );
+    await sendHeartbeat("Cek otomatis: data manual admin sudah paling baru.");
     return;
   }
 
