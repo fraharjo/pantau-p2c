@@ -1,12 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { isValidWebPushEndpoint } from "@/lib/push";
 import { getStore } from "@/lib/store";
+import { checkIpRateLimit } from "@/lib/submission-guard";
 
 const SubscribeSchema = z.object({
-  endpoint: z.string().url(),
+  endpoint: z
+    .string()
+    .url()
+    .max(2048)
+    .refine(isValidWebPushEndpoint, "Endpoint push harus berupa URL HTTPS layanan push yang valid."),
   keys: z.object({
-    p256dh: z.string().min(1),
-    auth: z.string().min(1),
+    p256dh: z.string().min(1).max(512),
+    auth: z.string().min(1).max(512),
   }),
   minLevel: z.enum(["NORMAL", "SIAGA_3", "SIAGA_2", "SIAGA_1"]).default("SIAGA_3"),
   stations: z
@@ -16,6 +22,14 @@ const SubscribeSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const rl = checkIpRateLimit(req, "push_subscribe", 15, 60);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak permintaan. Coba lagi sebentar." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
+  }
+
   try {
     const raw = await req.json();
     const parsed = SubscribeSchema.parse(raw);
@@ -35,10 +49,18 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const rl = checkIpRateLimit(req, "push_unsubscribe", 15, 60);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak permintaan. Coba lagi sebentar." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
+  }
+
   try {
     const raw = (await req.json()) as { endpoint?: string };
-    if (!raw.endpoint) {
-      return NextResponse.json({ error: "endpoint wajib diisi" }, { status: 400 });
+    if (!raw.endpoint || !isValidWebPushEndpoint(raw.endpoint)) {
+      return NextResponse.json({ error: "endpoint tidak valid" }, { status: 400 });
     }
     const store = getStore();
     await store.removeSubscription(raw.endpoint);

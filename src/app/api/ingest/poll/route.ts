@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isCronAuthorized } from "@/lib/admin-auth";
 import { evaluateAlertTrigger } from "@/lib/flood";
 import { extractReportFromImage } from "@/lib/ocr";
 import { broadcastAlert } from "@/lib/push";
@@ -6,12 +7,9 @@ import { getStore } from "@/lib/store";
 import { fetchLatestKp2cTweets } from "@/lib/tweet-source";
 
 export async function POST(req: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  if (secret) {
-    const auth = req.headers.get("authorization");
-    if (auth !== `Bearer ${secret}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+  const auth = isCronAuthorized(req);
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const store = getStore();

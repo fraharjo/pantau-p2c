@@ -1,5 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { CORRIDOR_POIS, P2C_CENTER, calcDistanceKm } from "@/lib/shelters";
+import { checkIpRateLimit } from "@/lib/submission-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -315,9 +316,17 @@ async function queryProviders(queryText: string, timeoutMs = 3200): Promise<Geoc
   return items;
 }
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
+  const rl = checkIpRateLimit(request, "geocode", 30, 60);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak permintaan pencarian lokasi. Coba lagi sebentar.", results: [] },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
-  const q = (searchParams.get("q") || "").trim();
+  const q = (searchParams.get("q") || "").trim().slice(0, 120);
   if (!q) {
     return NextResponse.json({ results: [] });
   }

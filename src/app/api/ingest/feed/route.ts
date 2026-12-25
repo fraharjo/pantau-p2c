@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isCronAuthorized } from "@/lib/admin-auth";
 import { fetchLatestKp2cTweets } from "@/lib/tweet-source";
 
 /**
@@ -6,12 +7,9 @@ import { fetchLatestKp2cTweets } from "@/lib/tweet-source";
  * parsed @kp2c_info tweets via Vercel if FxTwitter blocks GitHub Actions IPs.
  */
 export async function GET(req: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  if (secret) {
-    const auth = req.headers.get("authorization");
-    if (auth !== `Bearer ${secret}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+  const auth = isCronAuthorized(req);
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   try {

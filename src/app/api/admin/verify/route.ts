@@ -3,6 +3,7 @@ import {
   STANDARD_LOGIN_ERROR,
   checkAdminLoginRateLimit,
   clearAdminLoginFailures,
+  constantTimeEqual,
   extractAdminPassword,
   getAdminSecret,
   getClientIp,
@@ -63,7 +64,7 @@ async function handleVerify(req: NextRequest, providedOverride?: string) {
     );
   }
 
-  if (provided !== getAdminSecret()) {
+  if (!constantTimeEqual(provided, getAdminSecret())) {
     const rec = recordAdminLoginFailure(ip);
     if (rec.locked) {
       const mins = Math.max(1, Math.ceil(rec.retryAfterSeconds / 60));
@@ -100,10 +101,6 @@ async function handleVerify(req: NextRequest, providedOverride?: string) {
     });
   }
   return res;
-}
-
-export async function GET(req: NextRequest) {
-  return handleVerify(req);
 }
 
 export async function POST(req: NextRequest) {

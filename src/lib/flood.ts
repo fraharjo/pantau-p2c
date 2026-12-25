@@ -588,14 +588,25 @@ export function isReportDataStale(
   lastCheckedAt: string | null,
   latestLogStatus: "ok" | "error" | null,
   highestLevel: AlertLevel,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  latestReportPostedAt?: string | null
 ): boolean {
   if (!lastCheckedAt) return true;
   if (latestLogStatus === "error") return true;
   const parsed = Date.parse(lastCheckedAt);
   if (Number.isNaN(parsed)) return true;
   const maxAgeMin = highestLevel === "NORMAL" ? 90 : 45;
-  return nowMs - parsed > maxAgeMin * 60_000;
+  if (nowMs - parsed > maxAgeMin * 60_000) return true;
+
+  if (latestReportPostedAt) {
+    const postedMs = Date.parse(latestReportPostedAt);
+    if (!Number.isNaN(postedMs)) {
+      const maxReportAgeMin = highestLevel === "NORMAL" ? 240 : 90;
+      if (nowMs - postedMs > maxReportAgeMin * 60_000) return true;
+    }
+  }
+
+  return false;
 }
 
 export function getEffectiveReadings(report: Kp2cReport): Kp2cReport["readings"] {

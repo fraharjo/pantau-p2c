@@ -5,16 +5,16 @@ import { classifyP2CLevel, getLatestStationTma } from "@/lib/flood";
 
 const ReadingSchema = z.object({
   stationId: z.enum(["cileungsi", "cikeas", "p2c", "bekasi"]),
-  normalLimitCm: z.number().finite().nonnegative(),
-  observedTime: z.string().min(1),
-  tmaCm: z.number().finite().nonnegative(),
+  normalLimitCm: z.number().finite().nonnegative().max(1000),
+  observedTime: z.string().min(1).max(20),
+  tmaCm: z.number().finite().nonnegative().max(2000),
   isPlus: z.boolean().optional(),
-  weather: z.string().default(""),
+  weather: z.string().max(60).default(""),
 });
 
 const OcrPayloadSchema = z.object({
-  rawText: z.string().min(1),
-  readings: z.array(ReadingSchema).min(1),
+  rawText: z.string().min(1).max(20000),
+  readings: z.array(ReadingSchema).min(1).max(200),
 });
 
 export function parseOcrPayload(

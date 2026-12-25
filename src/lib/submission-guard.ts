@@ -121,3 +121,46 @@ export function checkPublicSubmissionGuard(
 
   return { allowed: true };
 }
+
+const gApiRate = globalThis as unknown as {
+  __siagaApiRateLimit?: Map<string, number[]>;
+};
+
+export function checkIpRateLimit(
+  req: NextRequest,
+  scope: string,
+  maxRequests: number,
+  windowSeconds: number,
+  nowMs: number = Date.now()
+): { allowed: boolean; retryAfterSeconds: number } {
+  if (!gApiRate.__siagaApiRateLimit) {
+    gApiRate.__siagaApiRateLimit = new Map();
+  }
+  const map = gApiRate.__siagaApiRateLimit;
+  const windowMs = windowSeconds * 1000;
+  const ip = getClientIp(req);
+  const key = `${scope}:${ip}`;
+
+  if (map.size >= 2000 && !map.has(key)) {
+    for (const [k, list] of map.entries()) {
+      const active = list.filter((t) => nowMs - t < windowMs);
+      if (active.length === 0) map.delete(k);
+    }
+    if (map.size >= 2000) {
+      const firstKey = map.keys().next().value;
+      if (firstKey !== undefined) map.delete(firstKey);
+    }
+  }
+
+  const recent = (map.get(key) ?? []).filter((t) => nowMs - t < windowMs);
+  if (recent.length >= maxRequests) {
+    const oldest = recent[0] ?? nowMs;
+    const retryAfterSeconds = Math.max(1, Math.ceil((windowMs - (nowMs - oldest)) / 1000));
+    map.set(key, recent);
+    return { allowed: false, retryAfterSeconds };
+  }
+
+  recent.push(nowMs);
+  map.set(key, recent);
+  return { allowed: true, retryAfterSeconds: 0 };
+}

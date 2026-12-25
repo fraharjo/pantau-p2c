@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 /**
@@ -16,6 +17,7 @@ export const STANDARD_LOGIN_ERROR =
 const MAX_FAILED_ATTEMPTS = 5;
 const WINDOW_MS = 15 * 60_000;
 const LOCKOUT_MS = 15 * 60_000;
+const MAX_RATE_LIMIT_ENTRIES = 2000;
 
 interface RateLimitEntry {
   failures: number[];
@@ -23,6 +25,13 @@ interface RateLimitEntry {
 }
 
 const loginAttemptsByIp = new Map<string, RateLimitEntry>();
+
+export function constantTimeEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
+  if (bufA.length !== bufB.length) return false;
+  return timingSafeEqual(bufA, bufB);
+}
 
 /**
  * Returns the admin secret from ADMIN_PASSWORD, falling back to CRON_SECRET
@@ -51,12 +60,36 @@ export function validateAdminPasswordFormat(password: string): {
 }
 
 export function getClientIp(req: NextRequest): string {
+  // Prefer platform-set single-IP headers that clients cannot trivially spoof
+  const platformIp =
+    req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("cf-connecting-ip")?.trim() ||
+    req.headers.get("x-real-ip")?.trim();
+  if (platformIp) return platformIp;
+
   const forwarded = req.headers.get("x-forwarded-for");
   if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
+    const parts = forwarded
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
   }
-  return req.headers.get("x-real-ip")?.trim() || "unknown";
+  return "unknown";
+}
+
+function pruneRateLimitMap(nowMs: number): void {
+  if (loginAttemptsByIp.size < MAX_RATE_LIMIT_ENTRIES) return;
+  for (const [key, entry] of loginAttemptsByIp.entries()) {
+    const hasRecent = entry.failures.some((ts) => nowMs - ts < WINDOW_MS);
+    if (!hasRecent && entry.lockedUntil <= nowMs) {
+      loginAttemptsByIp.delete(key);
+    }
+  }
+  if (loginAttemptsByIp.size >= MAX_RATE_LIMIT_ENTRIES) {
+    const firstKey = loginAttemptsByIp.keys().next().value;
+    if (firstKey !== undefined) loginAttemptsByIp.delete(firstKey);
+  }
 }
 
 export function checkAdminLoginRateLimit(
@@ -93,6 +126,7 @@ export function recordAdminLoginFailure(
   ip: string,
   nowMs: number = Date.now()
 ): { locked: boolean; retryAfterSeconds: number; remainingAttempts: number } {
+  pruneRateLimitMap(nowMs);
   const existing = loginAttemptsByIp.get(ip) ?? { failures: [], lockedUntil: 0 };
   const recent = existing.failures.filter((ts) => nowMs - ts < WINDOW_MS);
   recent.push(nowMs);
@@ -130,5 +164,33 @@ export function isAdminAuthorized(req: NextRequest): boolean {
   const provided = extractAdminPassword(req);
   if (!provided) return false;
 
-  return provided === secret;
+  return constantTimeEqual(provided, secret);
+}
+
+/**
+ * Fail-closed verification for cron/ingest endpoints using CRON_SECRET.
+ */
+export function isCronAuthorized(
+  req: NextRequest
+): { ok: true } | { ok: false; status: 401 | 500; error: string } {
+  const secret = (process.env.CRON_SECRET || "").trim();
+  if (!secret) {
+    return {
+      ok: false,
+      status: 500,
+      error: "CRON_SECRET belum dikonfigurasi di server.",
+    };
+  }
+
+  const auth = req.headers.get("authorization") ?? "";
+  if (!auth.startsWith("Bearer ")) {
+    return { ok: false, status: 401, error: "Unauthorized" };
+  }
+
+  const provided = auth.slice("Bearer ".length).trim();
+  if (!provided || !constantTimeEqual(provided, secret)) {
+    return { ok: false, status: 401, error: "Unauthorized" };
+  }
+
+  return { ok: true };
 }
