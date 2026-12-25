@@ -22,10 +22,10 @@ import {
   formatTma,
   getArrivalWindowText,
   getDefaultStripStart,
-  getEffectiveReadings,
   getHighestStationStatus,
-  getLatestStationReading,
-  getLatestStationTma,
+  getLatestDayMergedReadings,
+  getLatestStationReadingAcrossHistory,
+  getLatestStationTmaAcrossHistory,
   getPrimaryStation,
   getStationBarSeverity,
   getTodayWibDateKey,
@@ -422,9 +422,10 @@ export default function PantauApp() {
       const data = (await res.json()) as StatusResponse;
       setStatus(data);
       setError(null);
-      if (data.latestReport) {
-        setSimCileungsi(getLatestStationTma(data.latestReport, "cileungsi") ?? 50);
-        setSimCikeas(getLatestStationTma(data.latestReport, "cikeas") ?? 140);
+      if (data.latestReport || (data.history && data.history.length > 0)) {
+        const hist = data.history ?? [];
+        setSimCileungsi(getLatestStationTmaAcrossHistory(data.latestReport, hist, "cileungsi") ?? 50);
+        setSimCikeas(getLatestStationTmaAcrossHistory(data.latestReport, hist, "cikeas") ?? 140);
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Gagal memuat data");
@@ -528,9 +529,10 @@ export default function PantauApp() {
   }, [reportOpen, simOpen, shareOpen, emergencyOpen, shelterModalOpen]);
 
   const latest = status?.latestReport ?? null;
+  const historyList = useMemo(() => status?.history ?? [], [status?.history]);
   const effectiveReadings = useMemo(
-    () => (latest ? getEffectiveReadings(latest) : []),
-    [latest]
+    () => getLatestDayMergedReadings(latest, historyList),
+    [latest, historyList]
   );
 
   const stationLevels = useMemo(
@@ -583,11 +585,11 @@ export default function PantauApp() {
   );
 
   const latestReadingByStation = (id: StationId) =>
-    latest ? getLatestStationReading(latest, id) : null;
+    getLatestStationReadingAcrossHistory(latest, historyList, id);
 
-  const actualCil = latest ? (getLatestStationTma(latest, "cileungsi") ?? 50) : 50;
-  const actualCik = latest ? (getLatestStationTma(latest, "cikeas") ?? 140) : 140;
-  const actualP2c = latest ? (getLatestStationTma(latest, "p2c") ?? 170) : 170;
+  const actualCil = getLatestStationTmaAcrossHistory(latest, historyList, "cileungsi") ?? 50;
+  const actualCik = getLatestStationTmaAcrossHistory(latest, historyList, "cikeas") ?? 140;
+  const actualP2c = getLatestStationTmaAcrossHistory(latest, historyList, "p2c") ?? 170;
 
   const displayCil = simMode ? simCileungsi : actualCil;
   const displayCik = simMode ? simCikeas : actualCik;
