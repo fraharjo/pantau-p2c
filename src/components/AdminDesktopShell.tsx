@@ -15,11 +15,11 @@ interface AdminDesktopShellProps {
 }
 
 const NAV_ITEMS = [
-  { id: "home", label: "Beranda", href: "/?tab=home" },
-  { id: "chart", label: "Grafik & Simulasi", href: "/?tab=chart" },
-  { id: "map", label: "Peta & Posko", href: "/?tab=map" },
-  { id: "kp2c", label: "Laporan KP2C", href: "/?tab=kp2c" },
-  { id: "notify", label: "Notifikasi", href: "/?tab=notify" },
+  { id: "home", label: "Beranda", shortLabel: "Beranda", href: "/?tab=home" },
+  { id: "chart", label: "Grafik & Simulasi", shortLabel: "Grafik", href: "/?tab=chart" },
+  { id: "map", label: "Peta & Posko", shortLabel: "Peta", href: "/?tab=map" },
+  { id: "kp2c", label: "Laporan KP2C", shortLabel: "KP2C", href: "/?tab=kp2c" },
+  { id: "notify", label: "Notifikasi", shortLabel: "Notif", href: "/?tab=notify" },
 ] as const;
 
 function SidebarNavIcon({ id }: { id: (typeof NAV_ITEMS)[number]["id"] }) {
@@ -119,7 +119,6 @@ export default function AdminDesktopShell({
   headerRight,
   children,
 }: AdminDesktopShellProps) {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [fetchedLiveTime, setFetchedLiveTime] = useState<string>("");
   const [fetchedFloodCount, setFetchedFloodCount] = useState<number | null>(null);
 
@@ -154,21 +153,8 @@ export default function AdminDesktopShell({
 
   return (
     <div className="min-h-screen flex bg-[#F4F6F5] text-[#181D1B]">
-      {/* Mobile Sidebar Backdrop */}
-      {sidebarOpen && (
-        <div
-          onClick={() => setSidebarOpen(false)}
-          className="fixed inset-0 bg-black/40 z-40 lg:hidden"
-          aria-hidden="true"
-        />
-      )}
-
-      {/* 1. FIXED LEFT SIDEBAR (256px) */}
-      <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-[#E5E7EB] flex flex-col justify-between transform transition-transform duration-200 lg:translate-x-0 ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
-      >
+      {/* 1. FIXED LEFT SIDEBAR (256px, Desktop only) */}
+      <aside className="hidden lg:flex fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-[#E5E7EB] flex-col justify-between">
         <div>
           {/* Brand Header */}
           <div className="h-16 px-5 flex items-center justify-between border-b border-[#E5E7EB]">
@@ -199,26 +185,6 @@ export default function AdminDesktopShell({
                 </p>
               </div>
             </Link>
-            <button
-              type="button"
-              onClick={() => setSidebarOpen(false)}
-              className="lg:hidden p-1.5 rounded-lg text-gray-500 hover:bg-gray-100"
-              aria-label="Tutup menu"
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
           </div>
 
           {/* 5 Main Navigation Links */}
@@ -227,7 +193,6 @@ export default function AdminDesktopShell({
               <Link
                 key={item.id}
                 href={item.href}
-                onClick={() => setSidebarOpen(false)}
                 className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-left transition-colors text-[#4A5651] hover:bg-[#F4F6F5] hover:text-[#181D1B]"
               >
                 <span className="flex items-center gap-3 min-w-0">
@@ -285,31 +250,10 @@ export default function AdminDesktopShell({
       </aside>
 
       {/* 2. MAIN CONTENT COLUMN */}
-      <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
+      <div className="flex-1 lg:pl-64 flex flex-col min-w-0 pb-20 lg:pb-0">
         {/* STICKY TOP HEADER BAR (h-16) */}
         <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-md border-b border-[#E5E7EB] px-4 lg:px-7 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setSidebarOpen(true)}
-              className="lg:hidden p-2 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50"
-              aria-label="Buka menu"
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <line x1="3" y1="12" x2="21" y2="12" />
-                <line x1="3" y1="6" x2="21" y2="6" />
-                <line x1="3" y1="18" x2="21" y2="18" />
-              </svg>
-            </button>
             <div className="min-w-0">
               <h1 className="text-[17px] lg:text-[18px] font-extrabold text-[#181D1B] leading-tight truncate">
                 {title}
@@ -335,6 +279,32 @@ export default function AdminDesktopShell({
         {/* MAIN WORKSPACE CONTAINER */}
         <main className="flex-1 p-4 lg:p-7 max-w-[1440px] w-full mx-auto">{children}</main>
       </div>
+
+      {/* Fixed 5-Tab Bottom Navigation (Mobile only) */}
+      <nav
+        aria-label="Navigasi utama"
+        className="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-[#E5EAE8] z-30"
+      >
+        <div className="max-w-md mx-auto grid grid-cols-5 h-16">
+          {NAV_ITEMS.map((item) => (
+            <Link
+              key={item.id}
+              href={item.href}
+              className="relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-[#6B7772] hover:text-[#1F655E] transition-colors"
+            >
+              <div className="relative">
+                <SidebarNavIcon id={item.id} />
+                {item.id === "map" && effectiveFloodCount !== null && effectiveFloodCount > 0 && (
+                  <span className="absolute -top-1 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] text-[9px] font-bold flex items-center justify-center">
+                    {effectiveFloodCount > 99 ? "99+" : effectiveFloodCount}
+                  </span>
+                )}
+              </div>
+              <span className="text-[10px] font-medium">{item.shortLabel}</span>
+            </Link>
+          ))}
+        </div>
+      </nav>
     </div>
   );
 }

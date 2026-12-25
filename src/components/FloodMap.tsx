@@ -352,16 +352,8 @@ export default function FloodMap({
           </button>
         </div>
 
-        {/* Bottom-Right Floating P2C Reset + GPS Icon */}
+        {/* Bottom-Right Floating GPS Icon */}
         <div className="absolute bottom-7 right-3 z-[400] flex flex-col items-end gap-2">
-          <button
-            type="button"
-            onClick={() => mapRef.current?.flyTo(DEFAULT_CENTER, DEFAULT_ZOOM, { duration: 0.5 })}
-            title="Pusatkan ke Area P2C"
-            className="px-2.5 py-1.5 rounded-xl bg-white/95 hover:bg-white active:scale-95 transition border border-[#D5DDD9] shadow-md text-[11px] font-extrabold text-[#1F655E]"
-          >
-            P2C
-          </button>
           <button
             type="button"
             onClick={handleGpsCenterMap}
