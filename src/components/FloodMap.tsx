@@ -23,13 +23,14 @@ const DEFAULT_CENTER: [number, number] = [-6.3025, 106.9605];
 const DEFAULT_ZOOM = 14;
 
 const TILE_URLS = {
-  voyager: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
   osm: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+  satellite:
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
 } as const;
 
 const TILE_ATTRIBUTIONS = {
-  voyager: "&copy; OpenStreetMap &copy; CARTO",
   osm: "&copy; OpenStreetMap contributors",
+  satellite: "&copy; Esri &mdash; Maxar, Earthstar Geographics",
 } as const;
 
 function escapeHtml(input: string): string {
@@ -78,7 +79,7 @@ export default function FloodMap({
   const shelterMarkersByIdRef = useRef<Record<string, L.Marker>>({});
   const onMapClickRef = useRef(onMapClick);
   const onUserLocRef = useRef(onUserLocationChange);
-  const [mapStyle, setMapStyle] = useState<"voyager" | "osm">("voyager");
+  const [mapStyle, setMapStyle] = useState<"osm" | "satellite">("osm");
   const [gpsBusy, setGpsBusy] = useState(false);
   const [gpsToast, setGpsToast] = useState("");
 
@@ -109,8 +110,8 @@ export default function FloodMap({
       });
 
       const tileLayer = leaflet
-        .tileLayer(TILE_URLS.voyager, {
-          attribution: TILE_ATTRIBUTIONS.voyager,
+        .tileLayer(TILE_URLS.osm, {
+          attribution: TILE_ATTRIBUTIONS.osm,
           maxZoom: 19,
         })
         .addTo(map);
@@ -325,19 +326,8 @@ export default function FloodMap({
           aria-label="Peta interaktif lokasi laporan banjir dan posko evakuasi"
         />
 
-        {/* Top-Right Voyager | OSM Switcher */}
+        {/* Top-Right OSM | Satelit Switcher */}
         <div className="absolute top-3 right-3 z-[400] bg-white/95 backdrop-blur-sm p-1 rounded-xl shadow-md border border-[#D5DDD9] flex items-center gap-0.5">
-          <button
-            type="button"
-            onClick={() => setMapStyle("voyager")}
-            className={`px-2.5 py-1 rounded-lg text-[11px] transition ${
-              mapStyle === "voyager"
-                ? "bg-[#1F655E] text-white font-bold shadow-sm"
-                : "text-[#5F6B66] font-semibold hover:text-[#181D1B]"
-            }`}
-          >
-            Voyager
-          </button>
           <button
             type="button"
             onClick={() => setMapStyle("osm")}
@@ -348,6 +338,17 @@ export default function FloodMap({
             }`}
           >
             OSM
+          </button>
+          <button
+            type="button"
+            onClick={() => setMapStyle("satellite")}
+            className={`px-2.5 py-1 rounded-lg text-[11px] transition ${
+              mapStyle === "satellite"
+                ? "bg-[#1F655E] text-white font-bold shadow-sm"
+                : "text-[#5F6B66] font-semibold hover:text-[#181D1B]"
+            }`}
+          >
+            Satelit
           </button>
         </div>
 
