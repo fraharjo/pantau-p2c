@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import AdminDesktopShell from "@/components/AdminDesktopShell";
 import ShelterModal from "@/components/ShelterModal";
 import {
   FLOOD_DEPTH_META,
@@ -20,7 +21,7 @@ import type {
 } from "@/lib/types";
 
 const DRAFT_KEY = "siaga_p2c_admin_draft";
-const REPORTS_PER_PAGE = 4;
+const REPORTS_PER_PAGE = 5;
 const LOAD_TIMEOUT_MS = 8000;
 
 type AdminTab = "input" | "reports" | "posko";
@@ -471,318 +472,343 @@ export default function AdminDashboardClient() {
   }, [filteredReports, safePage]);
 
   const badgeCountText = reports.length > 99 ? "99+" : String(reports.length);
+  const pendingShelters = useMemo(() => shelters.filter((s) => s.pending), [shelters]);
+  const registeredShelters = useMemo(() => shelters.filter((s) => !s.pending), [shelters]);
+  const pageStart = filteredReports.length === 0 ? 0 : (safePage - 1) * REPORTS_PER_PAGE + 1;
+  const pageEnd = Math.min(safePage * REPORTS_PER_PAGE, filteredReports.length);
 
   return (
-    <div className="max-w-md lg:max-w-6xl mx-auto min-h-screen bg-[#F4F6F5] shadow-sm lg:shadow-none flex flex-col pb-10">
-      {/* Anti-Overlap Responsive Header */}
-      <header className="bg-white border-b border-[#E5EAE8] px-4 lg:px-6 py-3 lg:py-4 sticky top-0 z-30 space-y-2 lg:space-y-0 lg:flex lg:items-center lg:justify-between lg:gap-4">
-        <div className="flex items-center justify-between gap-2 lg:order-2">
-          <Link
-            href="/?tab=kp2c"
-            className="inline-flex items-center min-h-[36px] px-2.5 lg:px-3 py-1 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-xs font-semibold text-[#181D1B] hover:border-[#1F655E]"
-          >
-            ← Dashboard
-          </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="min-h-[36px] px-3 py-1 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-xs font-bold text-[#B91C1C]"
-          >
-            Keluar
-          </button>
-        </div>
-        <div className="lg:order-1">
-          <h1 className="text-[15px] lg:text-[18px] font-bold lg:font-extrabold text-[#181D1B] leading-tight">
-            Admin · Pantau P2C
-          </h1>
-          <p className="text-[11px] lg:text-[12px] text-[#6B7772]">
-            Input manual laporan KP2C, moderasi laporan banjir warga &amp; kelola posko evakuasi
-          </p>
-        </div>
-      </header>
-
+    <AdminDesktopShell
+      title="Portal Admin · Siaga P2C"
+      subtitle="Input manual laporan KP2C, moderasi laporan warga, dan manajemen posko"
+      floodCount={reports.length}
+      headerRight={
+        <Link
+          href="/?tab=home"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE1DC] bg-white hover:bg-[#F4F6F5] active:scale-95 transition px-3.5 py-2 text-[12.5px] font-bold text-[#181D1B] whitespace-nowrap"
+        >
+          <span>Lihat Pantauan Publik</span>
+        </Link>
+      }
+    >
       {/* Dashboard-shaped Loading Skeleton */}
       {initialLoading ? (
-        <div className="px-4 lg:px-6 pt-4 space-y-4 animate-pulse">
-          <div className="grid grid-cols-3 gap-1.5 bg-white border border-[#E5EAE8] p-1 rounded-2xl max-w-xl">
-            <div className="h-[44px] rounded-xl bg-[#E5EAE8]" />
-            <div className="h-[44px] rounded-xl bg-[#F4F6F5]" />
-            <div className="h-[44px] rounded-xl bg-[#F4F6F5]" />
-          </div>
-          <div className="bg-white rounded-2xl border border-[#E5EAE8] p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="h-4 w-44 rounded bg-[#E5EAE8]" />
-              <div className="h-8 w-20 rounded-xl bg-[#F4F6F5]" />
+        <div className="space-y-5 animate-pulse">
+          <div className="rounded-2xl bg-white border border-[#E5E7EB] p-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="h-9 w-40 rounded-xl bg-[#E5EAE8]" />
+              <div className="h-9 w-72 rounded-xl bg-[#EEF2F0]" />
             </div>
-            <div className="h-40 w-full rounded-xl bg-[#F4F6F5]" />
-            <div className="h-4 w-56 rounded bg-[#E5EAE8]" />
-            <div className="h-[44px] w-full rounded-xl bg-[#E5EAE8]" />
+            <div className="h-9 w-20 rounded-xl bg-[#FEF2F2]" />
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-6 rounded-2xl bg-white border border-[#E5E7EB] p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="h-5 w-48 rounded bg-[#E5EAE8]" />
+                <div className="h-7 w-20 rounded-lg bg-[#EEF6F4]" />
+              </div>
+              <div className="h-64 w-full rounded-xl bg-[#F4F6F5]" />
+              <div className="h-16 w-full rounded-xl bg-[#FAFBFB] border border-dashed border-gray-200" />
+            </div>
+            <div className="lg:col-span-6 rounded-2xl bg-white border border-[#E5E7EB] p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="h-5 w-44 rounded bg-[#E5EAE8]" />
+                <div className="h-6 w-24 rounded-full bg-[#ECFDF5]" />
+              </div>
+              <div className="h-64 w-full rounded-xl bg-[#F4F6F5]" />
+              <div className="h-11 w-full rounded-xl bg-[#E5EAE8]" />
+            </div>
           </div>
         </div>
       ) : loadError ? (
-        <div className="px-4 lg:px-6 pt-4">
-          <div className="bg-white rounded-2xl border border-[#FECACA] p-5 shadow-sm space-y-3 max-w-lg">
-            <h2 className="text-sm font-bold text-[#B91C1C]">Gagal Memuat Dashboard</h2>
-            <p className="text-xs text-[#4B5853] leading-relaxed">{loadError}</p>
-            <button
-              type="button"
-              onClick={() => void loadReports(true)}
-              className="w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#18524C] text-white text-xs font-bold transition-colors"
-            >
-              Coba lagi
-            </button>
-          </div>
+        <div className="max-w-lg mx-auto mt-8 rounded-2xl bg-white border border-[#FECACA] p-6 shadow-sm space-y-3">
+          <h2 className="text-base font-extrabold text-[#C81E1E]">Gagal Memuat Dashboard</h2>
+          <p className="text-xs text-[#4B5853] leading-relaxed">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => void loadReports(true)}
+            className="w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#174E48] text-white text-xs font-bold transition-colors"
+          >
+            Coba lagi
+          </button>
         </div>
       ) : (
-        <>
-          {/* 3-Tab Switcher */}
-          <div className="px-4 lg:px-6 pt-4">
-            <div className="grid grid-cols-3 gap-1.5 bg-white border border-[#E5EAE8] p-1 rounded-2xl shadow-sm lg:max-w-lg">
-              <button
-                type="button"
-                onClick={() => setActiveTab("input")}
-                className={`min-h-[44px] rounded-xl text-xs font-bold transition-colors ${
-                  activeTab === "input"
-                    ? "bg-[#1F655E] text-white"
-                    : "text-[#6B7772] hover:text-[#181D1B]"
-                }`}
+        <div className="space-y-5">
+          {/* Top Admin Bar */}
+          <div className="rounded-2xl bg-white border border-[#E5E7EB] p-3.5 lg:p-4 flex flex-wrap items-center justify-between gap-3 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+            <div className="flex flex-wrap items-center gap-3 min-w-0">
+              <Link
+                href="/?tab=kp2c"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 px-3 py-2 text-xs font-bold text-[#181D1B] transition-colors whitespace-nowrap"
               >
-                Input KP2C
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("reports")}
-                className={`min-h-[44px] rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1 ${
-                  activeTab === "reports"
-                    ? "bg-[#1F655E] text-white"
-                    : "text-[#6B7772] hover:text-[#181D1B]"
-                }`}
-              >
-                <span>Laporan</span>
-                <span
-                  className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${
-                    activeTab === "reports"
-                      ? "bg-white/20 text-white"
-                      : "bg-[#F4F6F5] text-[#181D1B]"
+                ← Kembali ke Dashboard
+              </Link>
+              <div className="hidden sm:block h-5 w-px bg-gray-200" />
+              <div className="flex items-center gap-1.5 bg-[#EEF2F0] p-1 rounded-xl overflow-x-auto no-scrollbar">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("input")}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs transition whitespace-nowrap flex items-center gap-1.5 ${
+                    activeTab === "input"
+                      ? "font-bold bg-white text-[#1F655E] shadow-sm"
+                      : "font-semibold text-[#5F6B66] hover:text-[#181D1B]"
                   }`}
                 >
-                  {badgeCountText}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("posko")}
-                className={`min-h-[44px] rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1 ${
-                  activeTab === "posko"
-                    ? "bg-[#1F655E] text-white"
-                    : "text-[#6B7772] hover:text-[#181D1B]"
-                }`}
-              >
-                <span>Posko</span>
-                {shelters.some((s) => s.pending) ? (
+                  Input KP2C
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("reports")}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs transition whitespace-nowrap flex items-center gap-1.5 ${
+                    activeTab === "reports"
+                      ? "font-bold bg-white text-[#1F655E] shadow-sm"
+                      : "font-semibold text-[#5F6B66] hover:text-[#181D1B]"
+                  }`}
+                >
+                  <span>Laporan</span>
                   <span
-                    className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${
-                      activeTab === "posko"
-                        ? "bg-white/20 text-white"
-                        : "bg-[#FEF2F2] text-[#B91C1C]"
+                    className={`px-1.5 py-0.5 rounded-full text-[10.5px] font-bold ${
+                      activeTab === "reports"
+                        ? "bg-[#EEF6F4] text-[#1F655E]"
+                        : "bg-gray-300/80 text-gray-700"
                     }`}
                   >
-                    {shelters.filter((s) => s.pending).length}
+                    {badgeCountText}
                   </span>
-                ) : (
-                  <span
-                    className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full ${
-                      activeTab === "posko"
-                        ? "bg-white/20 text-white"
-                        : "bg-[#F4F6F5] text-[#181D1B]"
-                    }`}
-                  >
-                    {shelters.length}
-                  </span>
-                )}
-              </button>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("posko")}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs transition whitespace-nowrap flex items-center gap-1.5 ${
+                    activeTab === "posko"
+                      ? "font-bold bg-white text-[#1F655E] shadow-sm"
+                      : "font-semibold text-[#5F6B66] hover:text-[#181D1B]"
+                  }`}
+                >
+                  <span>Posko Evakuasi</span>
+                  {pendingShelters.length > 0 ? (
+                    <span className="px-1.5 py-0.5 rounded-full text-[10.5px] font-bold bg-[#E56B00] text-white">
+                      {pendingShelters.length}
+                    </span>
+                  ) : (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10.5px] font-bold ${
+                        activeTab === "posko"
+                          ? "bg-[#EEF6F4] text-[#1F655E]"
+                          : "bg-gray-300/80 text-gray-700"
+                      }`}
+                    >
+                      {shelters.length}
+                    </span>
+                  )}
+                </button>
+              </div>
             </div>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2] px-3.5 py-2 text-xs font-bold text-[#C81E1E] transition-colors whitespace-nowrap"
+            >
+              Keluar
+            </button>
           </div>
 
-          <main className="flex-1 px-4 lg:px-6 pt-4 space-y-4">
-            {/* TAB 1: INPUT KP2C */}
-            {activeTab === "input" && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
-                {/* Left 6 cols: Paste Textarea + OCR Dropzone */}
-                <div className="lg:col-span-6 space-y-4">
-                  <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 lg:p-5 shadow-sm space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <h2 className="text-sm lg:text-[15.5px] font-bold text-[#181D1B]">
-                        Paste Laporan KP2C (WhatsApp)
-                      </h2>
-                      <button
-                        type="button"
-                        onClick={() => setPasteText(SAMPLE_KP2C_REPORT)}
-                        className="min-h-[36px] px-2.5 py-1 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-[11px] font-semibold text-[#1F655E] hover:border-[#1F655E]"
-                      >
-                        Isi Contoh
-                      </button>
-                    </div>
+          {/* ADMIN TAB 1: INPUT KP2C (2-Column Split) */}
+          {activeTab === "input" && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+              {/* Left 6 cols: Paste Textarea + OCR Upload Zone */}
+              <div className="lg:col-span-6 rounded-2xl bg-white border border-[#E5E7EB] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-4 flex flex-col justify-between">
+                <div className="space-y-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-[15.5px] font-extrabold text-[#181D1B]">
+                      Paste Teks WhatsApp KP2C
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setPasteText(SAMPLE_KP2C_REPORT)}
+                      className="rounded-lg bg-[#EEF6F4] px-2.5 py-1 text-[11.5px] font-bold text-[#1F655E] hover:bg-[#DFECE9] transition-colors"
+                    >
+                      Isi Contoh
+                    </button>
+                  </div>
 
-                    <form id="kp2c-paste-form" onSubmit={handlePasteSubmit}>
-                      <textarea
-                        rows={10}
-                        value={pasteText}
-                        onChange={(e) => setPasteText(e.target.value)}
-                        placeholder="Tempel teks laporan KP2C dari WhatsApp di sini..."
-                        className="w-full rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] p-3 font-mono text-xs text-[#181D1B] leading-relaxed focus:outline-none focus:border-[#1F655E] focus:bg-white"
-                      />
-                    </form>
-                  </section>
-
-                  {/* OCR Screenshot Card */}
-                  <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 lg:p-5 shadow-sm space-y-3">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#6B7772]">
-                      Atau Baca Screenshot (Tesseract OCR)
-                    </h3>
-                    <form onSubmit={handleUpload} className="space-y-3">
-                      <input
-                        type="file"
-                        accept="image/*"
-                        multiple
-                        onChange={(e) => setUploadFiles(Array.from(e.target.files ?? []))}
-                        className="block w-full text-xs text-[#6B7772] file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#EEF6F4] file:text-[#1F655E]"
-                      />
-                      <button
-                        type="submit"
-                        disabled={uploadBusy || uploadFiles.length === 0}
-                        className="w-full min-h-[44px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] hover:border-[#1F655E] text-xs font-bold text-[#181D1B] disabled:opacity-40"
-                      >
-                        Baca Gambar ke Pratinjau
-                      </button>
-                    </form>
-                  </section>
+                  <form id="kp2c-paste-form" onSubmit={handlePasteSubmit}>
+                    <textarea
+                      rows={12}
+                      value={pasteText}
+                      onChange={(e) => setPasteText(e.target.value)}
+                      placeholder="Tempel teks laporan KP2C dari WhatsApp di sini..."
+                      className="w-full rounded-xl border border-gray-300 bg-[#FAFAFA] p-3.5 font-mono text-[11.5px] text-[#181D1B] leading-relaxed focus:outline-none focus:border-[#1F655E] focus:bg-white transition-colors"
+                    />
+                  </form>
                 </div>
 
-                {/* Right 6 cols: Live Parsing Preview + Push Checkbox + Save */}
-                <div className="lg:col-span-6 space-y-4">
-                  <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 lg:p-5 shadow-sm space-y-3.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm lg:text-[15.5px] font-bold text-[#181D1B]">
-                        Pratinjau Hasil Parsing
-                      </h3>
-                      <span className="text-[11px] font-bold text-[#1F655E] bg-[#EEF6F4] px-2.5 py-0.5 rounded-full">
-                        {parsedPreview ? `${parsedPreview.readings.length} pembacaan` : "0 pembacaan"}
-                      </span>
-                    </div>
-
-                    {parsedPreview ? (
-                      <div className="space-y-3">
-                        <p className="text-[11.5px] text-[#6B7772]">
-                          Tanggal:{" "}
-                          <strong className="text-[#181D1B]">
-                            {parsedPreview.reportDateDisplay || "Tidak terdeteksi"}
-                          </strong>
-                        </p>
-
-                        <div className="grid grid-cols-2 gap-1.5">
-                          {(["cileungsi", "cikeas", "p2c", "bekasi"] as StationId[]).map((sid) => (
-                            <div
-                              key={sid}
-                              className="rounded-lg bg-[#F4F6F5] border border-[#E5EAE8] px-2.5 py-1.5"
-                            >
-                              <p className="text-[10px] text-[#6B7772] truncate">
-                                {STATION_META[sid].name}
-                              </p>
-                              <p className="text-[11px] font-bold text-[#181D1B]">
-                                {parsedPreview.stationLevels[sid]?.label ?? "–"}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-
-                        {parsedPreview.readings.length > 0 && (
-                          <div className="rounded-xl border border-[#E5EAE8] overflow-hidden max-h-[260px] overflow-y-auto">
-                            <table className="w-full text-left border-collapse text-[11.5px]">
-                              <thead className="bg-[#F4F6F5] sticky top-0 text-[#5F6B66] border-b border-[#E5EAE8]">
-                                <tr>
-                                  <th className="py-2 px-2.5 font-bold">Pos</th>
-                                  <th className="py-2 px-2 font-bold">Jam</th>
-                                  <th className="py-2 px-2 font-bold">TMA</th>
-                                  <th className="py-2 px-2.5 font-bold">Cuaca</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-[#E5EAE8]">
-                                {parsedPreview.readings.map((rd, idx) => (
-                                  <tr key={`${rd.stationId}-${rd.observedTime}-${idx}`}>
-                                    <td className="py-1.5 px-2.5 font-semibold text-[#181D1B]">
-                                      {STATION_META[rd.stationId]?.shortName ?? rd.stationId}
-                                    </td>
-                                    <td className="py-1.5 px-2 font-mono text-[#5F6B66]">
-                                      {rd.observedTime}
-                                    </td>
-                                    <td className="py-1.5 px-2 font-mono font-bold text-[#181D1B]">
-                                      {rd.tmaCm}
-                                      {rd.isPlus ? "+" : ""} cm
-                                    </td>
-                                    <td className="py-1.5 px-2.5 text-[#5F6B66]">
-                                      {rd.weather || "–"}
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        )}
-
-                        {parsedPreview.unparsedLines.length > 0 && (
-                          <div className="border-t border-[#E5EAE8] pt-2">
-                            <button
-                              type="button"
-                              onClick={() => setUnparsedOpen((v) => !v)}
-                              className="w-full flex items-center justify-between text-[11px] font-bold text-[#C2410C]"
-                            >
-                              <span>
-                                Baris gagal dibaca ({parsedPreview.unparsedLines.length})
-                              </span>
-                              <span>{unparsedOpen ? "Tutup" : "Lihat"}</span>
-                            </button>
-                            {unparsedOpen && (
-                              <ul className="mt-1.5 space-y-1 max-h-32 overflow-y-auto">
-                                {parsedPreview.unparsedLines.map((line) => (
-                                  <li
-                                    key={line.lineNumber}
-                                    className="font-mono text-[10px] bg-[#FFF7ED] border border-[#FED7AA] text-[#9A3412] rounded px-2 py-1 break-words"
-                                  >
-                                    <span className="font-bold">B{line.lineNumber}:</span>{" "}
-                                    {line.text} ({line.reason})
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <p className="text-xs text-[#6B7772] py-6 text-center rounded-xl border border-dashed border-[#E5EAE8] bg-[#FAFBFB]">
-                        Tempel teks laporan WhatsApp di sebelah kiri atau baca screenshot untuk melihat pratinjau hasil parsing.
+                {/* OCR Upload Zone */}
+                <form
+                  onSubmit={handleUpload}
+                  className="rounded-xl border-2 border-dashed border-gray-300 bg-[#FAFBFB] p-4 space-y-3"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <p className="text-[12.5px] font-bold text-[#181D1B]">
+                        Upload Screenshot KP2C (Tesseract OCR)
                       </p>
-                    )}
-
-                    <label className="flex items-center gap-2 text-xs text-[#181D1B] cursor-pointer pt-1">
-                      <input
-                        type="checkbox"
-                        checked={sendPush}
-                        onChange={(e) => setSendPush(e.target.checked)}
-                        className="w-4 h-4 accent-[#1F655E]"
-                      />
-                      <span>Kirim push notifikasi ke warga jika status siaga naik</span>
-                    </label>
-
+                      <p className="text-[11px] text-[#5F6B66]">
+                        Unggah gambar laporan WA untuk dibaca otomatis ke pratinjau.
+                      </p>
+                    </div>
                     <button
                       type="submit"
-                      form="kp2c-paste-form"
-                      disabled={uploadBusy || !pasteText.trim()}
-                      className="w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#18524C] text-white text-xs font-bold transition-colors disabled:opacity-40"
+                      disabled={uploadBusy || uploadFiles.length === 0}
+                      className="shrink-0 rounded-xl bg-slate-700 hover:bg-slate-800 px-3.5 py-2 text-xs font-bold text-white transition-colors disabled:opacity-40"
                     >
-                      {uploadBusy ? "Menyimpan..." : "Simpan Laporan KP2C"}
+                      {uploadBusy ? "Membaca..." : "Baca Screenshot"}
                     </button>
-                  </section>
+                  </div>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={(e) => setUploadFiles(Array.from(e.target.files ?? []))}
+                    className="block w-full text-xs text-[#5F6B66] file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#EEF6F4] file:text-[#1F655E] hover:file:bg-[#DFECE9]"
+                  />
+                </form>
+              </div>
+
+              {/* Right 6 cols: Pratinjau Hasil Parsing */}
+              <div className="lg:col-span-6 rounded-2xl bg-white border border-[#E5E7EB] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] flex flex-col justify-between space-y-4">
+                <div className="space-y-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-[15.5px] font-extrabold text-[#181D1B]">
+                      Pratinjau Hasil Parsing
+                    </h2>
+                    <span className="text-[11.5px] font-bold text-[#168055] bg-[#ECFDF5] px-2.5 py-0.5 rounded-full">
+                      {parsedPreview ? `${parsedPreview.readings.length} pembacaan` : "0 pembacaan"}
+                    </span>
+                  </div>
+
+                  {parsedPreview ? (
+                    <div className="space-y-3">
+                      <p className="text-[12px] text-[#5F6B66]">
+                        Tanggal laporan:{" "}
+                        <strong className="text-[#181D1B]">
+                          {parsedPreview.reportDateDisplay || "Tidak terdeteksi"}
+                        </strong>
+                      </p>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2">
+                        {(["cileungsi", "cikeas", "p2c", "bekasi"] as StationId[]).map((sid) => (
+                          <div
+                            key={sid}
+                            className="rounded-xl bg-[#F8FAF9] border border-[#E5E7EB] px-3 py-2"
+                          >
+                            <p className="text-[10.5px] text-[#5F6B66] truncate">
+                              {STATION_META[sid].name}
+                            </p>
+                            <p className="text-[12px] font-bold text-[#181D1B] mt-0.5">
+                              {parsedPreview.stationLevels[sid]?.label ?? "–"}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="rounded-xl border border-[#E5E7EB] overflow-hidden max-h-[300px] overflow-y-auto">
+                        <table className="w-full text-left border-collapse text-[12px]">
+                          <thead className="bg-[#F4F6F5] sticky top-0 text-[#5F6B66] border-b border-[#E5E7EB]">
+                            <tr>
+                              <th className="py-2 px-3 font-bold">Pos</th>
+                              <th className="py-2 px-2.5 font-bold">Jam</th>
+                              <th className="py-2 px-2.5 font-bold">TMA</th>
+                              <th className="py-2 px-3 font-bold">Cuaca</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-gray-100">
+                            {parsedPreview.readings.length > 0 ? (
+                              parsedPreview.readings.map((rd, idx) => (
+                                <tr key={`${rd.stationId}-${rd.observedTime}-${idx}`}>
+                                  <td className="py-2 px-3 font-semibold text-[#181D1B]">
+                                    {STATION_META[rd.stationId]?.shortName ?? rd.stationId}
+                                  </td>
+                                  <td className="py-2 px-2.5 font-mono text-[#5F6B66]">
+                                    {rd.observedTime}
+                                  </td>
+                                  <td className="py-2 px-2.5 font-mono font-bold text-[#181D1B]">
+                                    {rd.tmaCm}
+                                    {rd.isPlus ? "+" : ""} cm
+                                  </td>
+                                  <td className="py-2 px-3 text-[#5F6B66]">
+                                    {rd.weather || "–"}
+                                  </td>
+                                </tr>
+                              ))
+                            ) : (
+                              <tr>
+                                <td colSpan={4} className="py-5 text-center text-[#5F6B66]">
+                                  Belum ada baris TMA terbaca
+                                </td>
+                              </tr>
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {parsedPreview.unparsedLines.length > 0 && (
+                        <div className="border-t border-gray-100 pt-2">
+                          <button
+                            type="button"
+                            onClick={() => setUnparsedOpen((v) => !v)}
+                            className="w-full flex items-center justify-between text-[11.5px] font-bold text-[#C2410C]"
+                          >
+                            <span>
+                              Baris gagal dibaca ({parsedPreview.unparsedLines.length})
+                            </span>
+                            <span>{unparsedOpen ? "Tutup" : "Lihat"}</span>
+                          </button>
+                          {unparsedOpen && (
+                            <ul className="mt-1.5 space-y-1 max-h-32 overflow-y-auto">
+                              {parsedPreview.unparsedLines.map((line) => (
+                                <li
+                                  key={line.lineNumber}
+                                  className="font-mono text-[10.5px] bg-[#FFF7ED] border border-[#FED7AA] text-[#9A3412] rounded-lg px-2.5 py-1 break-words"
+                                >
+                                  <span className="font-bold">B{line.lineNumber}:</span>{" "}
+                                  {line.text} ({line.reason})
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-[#E5E7EB] bg-[#FAFBFB] py-12 px-4 text-center">
+                      <p className="text-xs text-[#5F6B66]">
+                        Tempel teks laporan WhatsApp di sebelah kiri atau baca screenshot untuk melihat pratinjau hasil parsing.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-3 pt-3 border-t border-gray-100">
+                  <label className="flex items-center gap-2 text-[12.5px] font-medium text-[#181D1B] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={sendPush}
+                      onChange={(e) => setSendPush(e.target.checked)}
+                      className="w-4 h-4 accent-[#1F655E] rounded"
+                    />
+                    <span>Kirim push notification otomatis jika status siaga naik</span>
+                  </label>
+
+                  <button
+                    type="submit"
+                    form="kp2c-paste-form"
+                    disabled={uploadBusy || !pasteText.trim()}
+                    className="w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#174E48] text-white text-[13.5px] font-bold py-3 shadow-sm transition-colors disabled:opacity-40"
+                  >
+                    {uploadBusy ? "Menyimpan..." : "Simpan Laporan KP2C"}
+                  </button>
 
                   {uploadStatus && (
                     <div className="rounded-xl bg-[#EEF6F4] border border-[#CDE3DE] p-3 text-xs font-medium text-[#1F655E] space-y-2.5">
@@ -792,7 +818,7 @@ export default function AdminDashboardClient() {
                           type="button"
                           disabled={uploadBusy}
                           onClick={() => void submitKp2cText(true)}
-                          className="w-full min-h-[40px] rounded-xl bg-[#E66E00] hover:bg-[#C25B00] text-white text-xs font-bold transition-colors disabled:opacity-40"
+                          className="w-full min-h-[40px] rounded-xl bg-[#E56B00] hover:bg-[#C2410C] text-white text-xs font-bold transition-colors disabled:opacity-40"
                         >
                           {uploadBusy ? "Memperbarui..." : "Timpa Data Lama dengan Teks Ini"}
                         </button>
@@ -801,30 +827,23 @@ export default function AdminDashboardClient() {
                   )}
                 </div>
               </div>
-            )}
+            </div>
+          )}
 
-            {/* TAB 2: LAPORAN WARGA */}
-            {activeTab === "reports" && (
-              <div className="space-y-4">
-                <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 shadow-sm space-y-3">
-                  {/* 2-Row Card Header */}
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <h2 className="text-sm font-bold text-[#181D1B]">Daftar Laporan Warga</h2>
-                      <p className="text-[11px] text-[#6B7772]">
-                        Total {reports.length.toLocaleString("id-ID")} laporan
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void loadReports(false)}
-                      disabled={reportsLoading}
-                      className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-xs font-bold text-[#1F655E] hover:border-[#1F655E]"
-                    >
-                      {reportsLoading ? "Memuat..." : "Muat Ulang"}
-                    </button>
-                  </div>
+          {/* ADMIN TAB 2: KELOLA LAPORAN BANJIR WARGA */}
+          {activeTab === "reports" && (
+            <section className="rounded-2xl bg-white border border-[#E5E7EB] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-4">
+              <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-[16px] font-extrabold text-[#181D1B]">
+                    Kelola Laporan Banjir Warga
+                  </h2>
+                  <p className="text-[12px] text-[#5F6B66]">
+                    {filteredReports.length.toLocaleString("id-ID")} laporan aktif · Tersinkronisasi langsung dengan Peta Warga
+                  </p>
+                </div>
 
+                <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="search"
                     value={searchQuery}
@@ -832,12 +851,11 @@ export default function AdminDashboardClient() {
                       setSearchQuery(e.target.value);
                       setReportPage(1);
                     }}
-                    placeholder="Cari nama daerah atau catatan..."
-                    className="w-full min-h-[44px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] px-3 text-xs text-[#181D1B]"
+                    placeholder="Cari lokasi atau catatan..."
+                    className="w-full sm:w-56 rounded-xl border border-gray-300 bg-[#FAFAFA] px-3 py-1.5 text-[12.5px] text-[#181D1B] focus:outline-none focus:border-[#1F655E] focus:bg-white"
                   />
 
-                  {/* 1-Line Date Filter */}
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  <div className="flex items-center gap-1 flex-wrap">
                     {(
                       [
                         { id: "all", label: "Semua" },
@@ -854,10 +872,10 @@ export default function AdminDashboardClient() {
                             setDateFilter(item.id);
                             setReportPage(1);
                           }}
-                          className={`whitespace-nowrap shrink-0 min-h-[36px] px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                          className={`rounded-full px-3 py-1 text-[11.5px] transition-colors whitespace-nowrap ${
                             active
-                              ? "bg-[#1F655E] text-white border-[#1F655E]"
-                              : "bg-[#F4F6F5] text-[#181D1B] border-[#E5EAE8]"
+                              ? "font-bold bg-[#1F655E] text-white"
+                              : "font-semibold bg-[#F2F4F2] text-[#5F6B66] hover:bg-[#E6EAE8]"
                           }`}
                         >
                           {item.label}
@@ -874,277 +892,301 @@ export default function AdminDashboardClient() {
                         setReportPage(1);
                       }}
                       aria-label="Filter tanggal laporan"
-                      className="shrink-0 min-h-[36px] px-2.5 rounded-full text-xs font-semibold border border-[#E5EAE8] bg-[#F4F6F5] text-[#181D1B]"
+                      className="rounded-full border border-gray-300 bg-[#F8F9F8] px-2.5 py-1 text-[11px] font-semibold text-[#181D1B] focus:outline-none focus:border-[#1F655E]"
                     />
                   </div>
 
-                  {reportMsg && (
-                    <p className="text-xs font-medium text-[#1F655E] bg-[#EEF6F4] border border-[#CDE3DE] rounded-xl p-2.5">
-                      {reportMsg}
-                    </p>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => void loadReports(false)}
+                    disabled={reportsLoading}
+                    className="rounded-xl border border-gray-200 bg-white hover:bg-gray-50 px-3 py-1.5 text-[11.5px] font-bold text-[#1F655E] transition-colors disabled:opacity-50"
+                  >
+                    {reportsLoading ? "Memuat..." : "Muat Ulang"}
+                  </button>
+                </div>
+              </div>
 
-                  {paginatedReports.length === 0 ? (
-                    <p className="text-xs text-[#6B7772] py-6 text-center">
-                      Tidak ada laporan warga yang cocok.
-                    </p>
-                  ) : (
-                    <>
-                      <div className="space-y-2.5 lg:hidden">
+              {reportMsg && (
+                <p className="text-xs font-medium text-[#1F655E] bg-[#EEF6F4] border border-[#CDE3DE] rounded-xl p-3">
+                  {reportMsg}
+                </p>
+              )}
+
+              {paginatedReports.length === 0 ? (
+                <div className="rounded-xl border border-[#E5E7EB] py-10 text-center text-xs text-[#5F6B66]">
+                  Tidak ada laporan yang cocok.
+                </div>
+              ) : (
+                <>
+                  {/* Mobile Card List */}
+                  <div className="space-y-2.5 lg:hidden">
+                    {paginatedReports.map((r) => {
+                      const depthMeta = FLOOD_DEPTH_META[r.depth];
+                      return (
+                        <div
+                          key={r.id}
+                          className="rounded-xl border border-[#E5E7EB] bg-[#FAFAFA] p-3.5 space-y-2"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="text-[13px] font-bold text-[#181D1B] break-words min-w-0">
+                              {r.areaName}
+                            </span>
+                            <span
+                              className={`shrink-0 whitespace-nowrap rounded-lg border px-2 py-0.5 text-[11px] font-bold ${depthMeta.bgClass} ${depthMeta.textClass}`}
+                            >
+                              {depthMeta.shortLabel}
+                            </span>
+                          </div>
+                          {r.note && (
+                            <p className="text-[11.5px] text-[#4A5651] break-words">{r.note}</p>
+                          )}
+                          <div className="flex items-center justify-between gap-2 pt-1">
+                            <span className="text-[11px] text-[#5F6B66]">
+                              {new Date(r.reportedAt).toLocaleString("id-ID", {
+                                timeZone: "Asia/Jakarta",
+                                day: "numeric",
+                                month: "short",
+                                year: "numeric",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}{" "}
+                              WIB
+                            </span>
+                            <button
+                              type="button"
+                              disabled={deleteBusyId === r.id}
+                              onClick={() => void handleDeleteReport(r)}
+                              className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2] px-2.5 py-1 text-[11.5px] font-bold text-[#C81E1E] disabled:opacity-50"
+                            >
+                              {deleteBusyId === r.id ? "Menghapus..." : "Hapus"}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop Data Table */}
+                  <div className="hidden lg:block rounded-xl border border-[#E5E7EB] overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-[12.5px]">
+                      <thead className="bg-[#F4F6F5] text-[#5F6B66] border-b border-[#E5E7EB]">
+                        <tr>
+                          <th className="py-3 px-4 font-bold">Lokasi</th>
+                          <th className="py-3 px-3 font-bold whitespace-nowrap">Ketinggian</th>
+                          <th className="py-3 px-3 font-bold">Catatan</th>
+                          <th className="py-3 px-3 font-bold whitespace-nowrap">Waktu</th>
+                          <th className="py-3 px-4 font-bold text-right whitespace-nowrap">Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
                         {paginatedReports.map((r) => {
                           const depthMeta = FLOOD_DEPTH_META[r.depth];
                           return (
-                            <div
-                              key={r.id}
-                              className="rounded-xl border border-[#E5EAE8] bg-[#F4F6F5]/60 p-3 space-y-2"
-                            >
-                              <div className="flex items-start justify-between gap-2">
-                                <span className="text-xs font-bold text-[#181D1B] break-words min-w-0">
-                                  {r.areaName}
-                                </span>
-                                <span className="shrink-0 whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full border bg-white border-[#E5EAE8] text-[#181D1B]">
+                            <tr key={r.id} className="hover:bg-[#FAFBFB] transition-colors">
+                              <td className="py-3 px-4 font-bold text-[#181D1B]">
+                                {r.areaName}
+                              </td>
+                              <td className="py-3 px-3 whitespace-nowrap">
+                                <span
+                                  className={`rounded-lg border px-2 py-0.5 text-[11px] font-bold ${depthMeta.bgClass} ${depthMeta.textClass}`}
+                                >
                                   {depthMeta.shortLabel}
                                 </span>
-                              </div>
-                              {r.note && (
-                                <p className="text-[11px] text-[#4B5853] break-words">{r.note}</p>
-                              )}
-                              <div className="flex items-center justify-between gap-2 pt-0.5">
-                                <span className="text-[10px] text-[#6B7772]">
-                                  {new Date(r.reportedAt).toLocaleString("id-ID", {
-                                    timeZone: "Asia/Jakarta",
-                                    day: "numeric",
-                                    month: "short",
-                                    hour: "2-digit",
-                                    minute: "2-digit",
-                                  })}{" "}
-                                  WIB
-                                </span>
+                              </td>
+                              <td className="py-3 px-3 text-[#4A5651] max-w-xs truncate">
+                                {r.note || "–"}
+                              </td>
+                              <td className="py-3 px-3 text-[#5F6B66] whitespace-nowrap">
+                                {new Date(r.reportedAt).toLocaleString("id-ID", {
+                                  timeZone: "Asia/Jakarta",
+                                  day: "numeric",
+                                  month: "short",
+                                  year: "numeric",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}{" "}
+                                WIB
+                              </td>
+                              <td className="py-3 px-4 text-right whitespace-nowrap">
                                 <button
                                   type="button"
                                   disabled={deleteBusyId === r.id}
                                   onClick={() => void handleDeleteReport(r)}
-                                  className="min-h-[36px] px-3 py-1 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[11px] font-bold text-[#B91C1C] disabled:opacity-50"
+                                  className="rounded-lg bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] px-2.5 py-1 text-[11.5px] font-bold text-[#C81E1E] disabled:opacity-50 transition-colors"
                                 >
                                   {deleteBusyId === r.id ? "Menghapus..." : "Hapus"}
                                 </button>
-                              </div>
-                            </div>
+                              </td>
+                            </tr>
                           );
                         })}
-                      </div>
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
 
-                      <div className="hidden lg:block rounded-xl border border-[#E5E7EB] overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                          <thead>
-                            <tr className="bg-[#F8FAF9] border-b border-[#E5E7EB] text-[11px] font-bold text-[#5F6B66] uppercase tracking-wider">
-                              <th className="py-2.5 px-3">Lokasi</th>
-                              <th className="py-2.5 px-3 whitespace-nowrap">Ketinggian</th>
-                              <th className="py-2.5 px-3">Catatan</th>
-                              <th className="py-2.5 px-3 whitespace-nowrap">Waktu</th>
-                              <th className="py-2.5 px-3 text-right whitespace-nowrap">Aksi</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-[#E5EAE8] text-xs">
-                            {paginatedReports.map((r) => {
-                              const depthMeta = FLOOD_DEPTH_META[r.depth];
-                              return (
-                                <tr key={r.id} className="hover:bg-[#F8FAF9]/80 transition-colors">
-                                  <td className="py-2.5 px-3 font-semibold text-[#181D1B]">
-                                    {r.areaName}
-                                  </td>
-                                  <td className="py-2.5 px-3 whitespace-nowrap">
-                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-white border-[#E5EAE8] text-[#181D1B]">
-                                      {depthMeta.shortLabel}
-                                    </span>
-                                  </td>
-                                  <td className="py-2.5 px-3 text-[#4B5853] max-w-xs break-words">
-                                    {r.note || "-"}
-                                  </td>
-                                  <td className="py-2.5 px-3 text-[11px] text-[#6B7772] whitespace-nowrap">
-                                    {new Date(r.reportedAt).toLocaleString("id-ID", {
-                                      timeZone: "Asia/Jakarta",
-                                      day: "numeric",
-                                      month: "short",
-                                      hour: "2-digit",
-                                      minute: "2-digit",
-                                    })}{" "}
-                                    WIB
-                                  </td>
-                                  <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                                    <button
-                                      type="button"
-                                      disabled={deleteBusyId === r.id}
-                                      onClick={() => void handleDeleteReport(r)}
-                                      className="px-3 py-1.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[11px] font-bold text-[#B91C1C] disabled:opacity-50 cursor-pointer"
-                                    >
-                                      {deleteBusyId === r.id ? "Menghapus..." : "Hapus"}
-                                    </button>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                    </>
-                  )}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <span className="text-[12px] text-[#5F6B66]">
+                  {filteredReports.length === 0
+                    ? "0 laporan"
+                    : `Menampilkan ${pageStart}–${pageEnd} dari ${filteredReports.length.toLocaleString(
+                        "id-ID"
+                      )} laporan`}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setReportPage((p) => Math.max(1, p - 1))}
+                    className="rounded-xl border border-gray-200 bg-white hover:bg-gray-50 px-3 py-1.5 text-xs font-semibold text-[#181D1B] disabled:opacity-40 transition-colors"
+                  >
+                    Sebelumnya
+                  </button>
+                  <span className="text-xs font-bold text-[#1F655E]">
+                    Hal. {safePage} / {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setReportPage((p) => Math.min(totalPages, p + 1))}
+                    className="rounded-xl border border-gray-200 bg-white hover:bg-gray-50 px-3 py-1.5 text-xs font-semibold text-[#181D1B] disabled:opacity-40 transition-colors"
+                  >
+                    Selanjutnya
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
 
-                  {/* 1-Line Pagination without arrows */}
-                  {totalPages > 1 && (
-                    <div className="flex items-center justify-between gap-2 pt-1 whitespace-nowrap">
-                      <button
-                        type="button"
-                        disabled={safePage <= 1}
-                        onClick={() => setReportPage((p) => Math.max(1, p - 1))}
-                        className="min-h-[36px] px-3 py-1 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-xs font-semibold text-[#181D1B] disabled:opacity-40"
-                      >
-                        Sebelumnya
-                      </button>
-                      <span className="text-xs font-semibold text-[#6B7772]">
-                        Hal. {safePage} / {totalPages}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={safePage >= totalPages}
-                        onClick={() => setReportPage((p) => Math.min(totalPages, p + 1))}
-                        className="min-h-[36px] px-3 py-1 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-xs font-semibold text-[#181D1B] disabled:opacity-40"
-                      >
-                        Selanjutnya
-                      </button>
+          {/* ADMIN TAB 3: POSKO EVAKUASI */}
+          {activeTab === "posko" && (
+            <div className="space-y-4">
+              {shelterMsg && (
+                <div className="rounded-xl bg-[#EEF6F4] border border-[#CDE3DE] px-4 py-3 flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[#1F655E]">{shelterMsg}</span>
+                  <button
+                    type="button"
+                    onClick={() => setShelterMsg("")}
+                    className="text-xs font-bold text-[#1F655E] underline shrink-0"
+                  >
+                    Tutup
+                  </button>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                {/* Left 5 cols: Pending Citizen Proposals */}
+                <section className="lg:col-span-5 rounded-2xl bg-white border border-[#E5E7EB] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-[15.5px] font-extrabold text-[#181D1B]">
+                      Usulan Warga (Pending)
+                    </h2>
+                    <span className="rounded-full bg-[#FFF7ED] border border-[#FDBA74] px-2.5 py-0.5 text-[11px] font-bold text-[#C2410C]">
+                      {pendingShelters.length} pending
+                    </span>
+                  </div>
+
+                  {pendingShelters.length === 0 ? (
+                    <p className="py-8 text-center text-xs text-[#5F6B66]">
+                      Tidak ada usulan pending.
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {pendingShelters.map((s) => {
+                        const isPreviewOpen = previewPendingId === s.id;
+                        return (
+                          <div
+                            key={s.id}
+                            className="rounded-xl border border-[#FDBA74] bg-[#FFF7ED]/60 p-3.5 space-y-2.5"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="text-[13.5px] font-bold text-[#181D1B] break-words">
+                                  {s.name}
+                                </p>
+                                <p className="text-[11.5px] text-[#5F6B66] mt-0.5 break-words">
+                                  {s.category} · {s.lat.toFixed(4)}, {s.lng.toFixed(4)}
+                                  {s.pic ? ` · PIC: ${s.pic}` : ""}
+                                </p>
+                              </div>
+                              <span className="shrink-0 text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]">
+                                {formatDistanceFromP2c(s.lat, s.lng)}
+                              </span>
+                            </div>
+
+                            {s.facilities.length > 0 && (
+                              <div className="flex flex-wrap gap-1">
+                                {s.facilities.map((fac) => (
+                                  <span
+                                    key={fac}
+                                    className="text-[10.5px] px-2 py-0.5 rounded-md bg-white border border-[#FDBA74]/50 text-[#4B5853] font-medium"
+                                  >
+                                    {fac}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+
+                            <div className="flex items-center gap-2 pt-0.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPreviewPendingId(isPreviewOpen ? null : s.id)
+                                }
+                                className="rounded-lg border border-gray-200 bg-white hover:bg-gray-50 px-2.5 py-1.5 text-[11px] font-bold text-[#181D1B]"
+                              >
+                                {isPreviewOpen ? "Tutup Peta" : "Cek Titik"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={shelterBusyId === s.id}
+                                onClick={() => void handleApproveShelter(s)}
+                                className="flex-1 rounded-lg bg-[#168055] hover:bg-[#146C33] py-1.5 text-xs font-bold text-white transition-colors disabled:opacity-50"
+                              >
+                                Setujui
+                              </button>
+                              <button
+                                type="button"
+                                disabled={shelterBusyId === s.id}
+                                onClick={() => void handleRejectShelter(s)}
+                                className="flex-1 rounded-lg bg-white border border-[#FECACA] hover:bg-[#FEF2F2] py-1.5 text-xs font-bold text-[#C81E1E] transition-colors disabled:opacity-50"
+                              >
+                                Tolak
+                              </button>
+                            </div>
+
+                            {isPreviewOpen && (
+                              <div className="pt-1 space-y-1">
+                                <div className="w-full h-40 rounded-xl overflow-hidden border border-[#E5E7EB] bg-[#F4F6F5]">
+                                  <iframe
+                                    title={`Preview lokasi ${s.name}`}
+                                    src={`https://www.openstreetmap.org/export/embed.html?bbox=${s.lng - 0.008},${s.lat - 0.006},${s.lng + 0.008},${s.lat + 0.006}&layer=mapnik&marker=${s.lat},${s.lng}`}
+                                    className="w-full h-full border-0"
+                                  />
+                                </div>
+                                <p className="text-[10.5px] font-mono text-[#5F6B66]">
+                                  Koordinat: {s.lat.toFixed(5)}, {s.lng.toFixed(5)}
+                                </p>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </section>
-              </div>
-            )}
 
-            {/* TAB 3: POSKO EVAKUASI */}
-            {activeTab === "posko" && (
-              <div className="space-y-4">
-                {shelterMsg && (
-                  <div className="rounded-xl bg-[#EEF6F4] border border-[#CDE3DE] px-3.5 py-2.5 flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#1F655E]">{shelterMsg}</span>
-                    <button
-                      type="button"
-                      onClick={() => setShelterMsg("")}
-                      className="text-xs font-bold text-[#1F655E] underline shrink-0"
-                    >
-                      Tutup
-                    </button>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
-                  {/* Usulan Warga (Pending) */}
-                  {(() => {
-                    const pendingShelters = shelters.filter((s) => s.pending);
-                    if (pendingShelters.length === 0) return null;
-                    return (
-                      <section className="lg:col-span-5 bg-[#FFFBEB] rounded-2xl border border-[#FDE68A] p-4 shadow-sm space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <h2 className="text-xs font-bold uppercase tracking-wider text-[#92400E]">
-                          Usulan Warga (Pending · {pendingShelters.length})
-                        </h2>
-                      </div>
-                      <div className="space-y-2.5">
-                        {pendingShelters.map((s) => {
-                          const isPreviewOpen = previewPendingId === s.id;
-                          return (
-                            <div
-                              key={s.id}
-                              className="rounded-xl bg-white border border-[#FDE68A] p-3 space-y-2"
-                            >
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                  <p className="text-xs font-bold text-[#181D1B] break-words">
-                                    {s.name}
-                                  </p>
-                                  <p className="text-[11px] text-[#5F6B66] mt-0.5 break-words">
-                                    {s.category}
-                                  </p>
-                                </div>
-                                <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]">
-                                  Pending
-                                </span>
-                              </div>
-                              <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-[#4B5853]">
-                                <span className="font-semibold text-[#1F655E]">
-                                  {formatDistanceFromP2c(s.lat, s.lng)}
-                                </span>
-                                {s.pic && <span>· PIC: {s.pic}</span>}
-                              </div>
-                              {s.facilities.length > 0 && (
-                                <div className="flex flex-wrap gap-1">
-                                  {s.facilities.map((fac) => (
-                                    <span
-                                      key={fac}
-                                      className="text-[10px] px-2 py-0.5 rounded-md bg-[#F4F6F5] border border-[#E5EAE8] text-[#4B5853]"
-                                    >
-                                      {fac}
-                                    </span>
-                                  ))}
-                                </div>
-                              )}
-                              <div className="flex items-center gap-1.5 pt-1">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setPreviewPendingId(isPreviewOpen ? null : s.id)
-                                  }
-                                  className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#E5EAE8] bg-[#F4F6F5] text-[11px] font-bold text-[#181D1B]"
-                                >
-                                  {isPreviewOpen ? "Tutup Peta" : "Cek Titik di Peta"}
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={shelterBusyId === s.id}
-                                  onClick={() => void handleApproveShelter(s)}
-                                  className="flex-1 min-h-[36px] rounded-lg bg-[#168055] hover:bg-[#126845] text-white text-[11px] font-bold disabled:opacity-50"
-                                >
-                                  Setujui
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={shelterBusyId === s.id}
-                                  onClick={() => void handleRejectShelter(s)}
-                                  className="min-h-[36px] px-3 py-1 rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[11px] font-bold text-[#B91C1C] disabled:opacity-50"
-                                >
-                                  Tolak
-                                </button>
-                              </div>
-                              {isPreviewOpen && (
-                                <div className="pt-1 space-y-1">
-                                  <div className="w-full h-40 rounded-xl overflow-hidden border border-[#E5EAE8] bg-[#F4F6F5]">
-                                    <iframe
-                                      title={`Preview lokasi ${s.name}`}
-                                      src={`https://www.openstreetmap.org/export/embed.html?bbox=${s.lng - 0.008},${s.lat - 0.006},${s.lng + 0.008},${s.lat + 0.006}&layer=mapnik&marker=${s.lat},${s.lng}`}
-                                      className="w-full h-full border-0"
-                                    />
-                                  </div>
-                                  <p className="text-[10px] text-[#6B7772] tabular-nums">
-                                    Koordinat: {s.lat.toFixed(5)}, {s.lng.toFixed(5)}
-                                  </p>
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </section>
-                  );
-                })()}
-
-                {/* Posko Terdaftar */}
-                <section
-                  className={`${
-                    shelters.some((s) => s.pending) ? "lg:col-span-7" : "lg:col-span-12"
-                  } bg-white rounded-2xl border border-[#E5EAE8] p-4 shadow-sm space-y-3`}
-                >
-                  <div className="flex items-center justify-between gap-2">
+                {/* Right 7 cols: Registered Shelters */}
+                <section className="lg:col-span-7 rounded-2xl bg-white border border-[#E5E7EB] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <h2 className="text-sm font-bold text-[#181D1B]">Posko Terdaftar</h2>
-                      <p className="text-[11px] text-[#6B7772]">
-                        {shelters.filter((s) => !s.pending).length} posko terverifikasi
+                      <h2 className="text-[15.5px] font-extrabold text-[#181D1B]">
+                        Posko Evakuasi Terdaftar ({registeredShelters.length})
+                      </h2>
+                      <p className="text-[12px] text-[#5F6B66]">
+                        Ubah status 1-tap untuk memperbarui pin di Peta Warga
                       </p>
                     </div>
                     <button
@@ -1156,80 +1198,37 @@ export default function AdminDashboardClient() {
                           shelter: null,
                         })
                       }
-                      className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#1F655E] hover:bg-[#18524C] text-white text-xs font-bold transition-colors shrink-0"
+                      className="rounded-xl bg-[#1F655E] hover:bg-[#174E48] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-colors whitespace-nowrap"
                     >
                       + Tambah Posko
                     </button>
                   </div>
 
-                  {shelters.filter((s) => !s.pending).length === 0 ? (
-                    <p className="text-xs text-[#6B7772] py-6 text-center">
+                  {registeredShelters.length === 0 ? (
+                    <p className="py-8 text-center text-xs text-[#5F6B66]">
                       Belum ada posko terdaftar.
                     </p>
                   ) : (
-                    <div
-                      className={`grid grid-cols-1 ${
-                        shelters.some((s) => s.pending) ? "xl:grid-cols-2" : "lg:grid-cols-2"
-                      } gap-3`}
-                    >
-                      {shelters
-                        .filter((s) => !s.pending)
-                        .map((s) => (
-                          <div
-                            key={s.id}
-                            className="rounded-xl border border-[#E5EAE8] bg-[#F4F6F5]/60 p-3 space-y-2.5"
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <h3 className="text-xs font-bold text-[#181D1B] break-words">
-                                  {s.name}
-                                </h3>
-                                <p className="text-[11px] text-[#5F6B66] mt-0.5 break-words">
-                                  {s.category}
-                                </p>
-                              </div>
-                              <span className="shrink-0 text-[10px] font-semibold text-[#1F655E]">
-                                {formatDistanceFromP2c(s.lat, s.lng)}
-                              </span>
+                    <div className="space-y-3">
+                      {registeredShelters.map((s) => (
+                        <div
+                          key={s.id}
+                          className="rounded-xl border border-gray-200 bg-[#FAFAFA] p-3.5 space-y-2.5"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <h3 className="text-[13.5px] font-bold text-[#181D1B] break-words">
+                                {s.name}
+                              </h3>
+                              <p className="text-[11px] text-[#5F6B66] mt-0.5 break-words">
+                                {s.category} · {s.lat.toFixed(4)}, {s.lng.toFixed(4)} ·{" "}
+                                <span className="font-semibold text-[#1F655E]">
+                                  {formatDistanceFromP2c(s.lat, s.lng)}
+                                </span>
+                                {s.pic ? ` · PIC: ${s.pic}` : ""}
+                              </p>
                             </div>
-
-                            {s.pic && (
-                              <div className="text-[10px] text-[#4B5853]">
-                                PIC: {s.pic}
-                              </div>
-                            )}
-
-                            {/* 1-Tap Status Toggle */}
-                            <div className="grid grid-cols-4 gap-1 bg-white p-1 rounded-xl border border-[#E5EAE8]">
-                              {(["Aktif", "Siaga", "Penuh", "Nonaktif"] as const).map((st) => {
-                                const isActive = s.status === st;
-                                const activeColor =
-                                  st === "Aktif"
-                                    ? "bg-[#168055] text-white"
-                                    : st === "Siaga"
-                                      ? "bg-[#D97706] text-white"
-                                      : st === "Penuh"
-                                        ? "bg-[#B91C1C] text-white"
-                                        : "bg-[#6B7772] text-white";
-                                return (
-                                  <button
-                                    key={st}
-                                    type="button"
-                                    disabled={shelterBusyId === s.id}
-                                    onClick={() => void handleStatusChangeShelter(s, st)}
-                                    className={`min-h-[32px] rounded-lg text-[10px] font-bold transition-colors disabled:opacity-50 ${
-                                      isActive
-                                        ? activeColor
-                                        : "text-[#5F6B66] hover:bg-[#F4F6F5]"
-                                    }`}
-                                  >
-                                    {st}
-                                  </button>
-                                );
-                              })}
-                            </div>
-
-                            <div className="flex items-center justify-end gap-2">
+                            <div className="flex items-center gap-1.5 shrink-0">
                               <button
                                 type="button"
                                 disabled={shelterBusyId === s.id}
@@ -1240,7 +1239,7 @@ export default function AdminDashboardClient() {
                                     shelter: s,
                                   })
                                 }
-                                className="min-h-[36px] px-3 py-1 rounded-xl border border-[#E5EAE8] bg-white hover:border-[#1F655E] text-[11px] font-bold text-[#181D1B] disabled:opacity-50"
+                                className="rounded-lg border border-gray-200 bg-white hover:border-[#1F655E] px-2.5 py-1 text-[11px] font-bold text-[#181D1B] transition-colors disabled:opacity-50"
                               >
                                 Edit
                               </button>
@@ -1248,21 +1247,51 @@ export default function AdminDashboardClient() {
                                 type="button"
                                 disabled={shelterBusyId === s.id}
                                 onClick={() => void handleDeleteShelter(s)}
-                                className="min-h-[36px] px-3 py-1 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[11px] font-bold text-[#B91C1C] disabled:opacity-50"
+                                className="rounded-lg bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] px-2.5 py-1 text-[11px] font-bold text-[#C81E1E] transition-colors disabled:opacity-50"
                               >
                                 Hapus
                               </button>
                             </div>
                           </div>
-                        ))}
+
+                          {/* 1-Tap Status Toggle */}
+                          <div className="grid grid-cols-4 gap-1.5">
+                            {(["Aktif", "Siaga", "Penuh", "Nonaktif"] as const).map((st) => {
+                              const isActive = s.status === st;
+                              const activeClass =
+                                st === "Aktif"
+                                  ? "bg-[#168055] border-[#168055] text-white"
+                                  : st === "Siaga"
+                                    ? "bg-[#D97706] border-[#D97706] text-white"
+                                    : st === "Penuh"
+                                      ? "bg-[#C81E1E] border-[#C81E1E] text-white"
+                                      : "bg-slate-600 border-slate-600 text-white";
+                              return (
+                                <button
+                                  key={st}
+                                  type="button"
+                                  disabled={shelterBusyId === s.id}
+                                  onClick={() => void handleStatusChangeShelter(s, st)}
+                                  className={`rounded-lg border py-1.5 text-[11px] font-bold transition-colors disabled:opacity-50 ${
+                                    isActive
+                                      ? activeClass
+                                      : "bg-white border-gray-200 text-gray-500 hover:bg-gray-50"
+                                  }`}
+                                >
+                                  {st}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </section>
-                </div>
               </div>
-            )}
-          </main>
-        </>
+            </div>
+          )}
+        </div>
       )}
 
       <ShelterModal
@@ -1283,6 +1312,6 @@ export default function AdminDashboardClient() {
           }
         }}
       />
-    </div>
+    </AdminDesktopShell>
   );
 }
