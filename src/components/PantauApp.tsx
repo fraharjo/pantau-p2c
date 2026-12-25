@@ -313,12 +313,52 @@ export default function PantauApp() {
   const [repNote, setRepNote] = useState("");
   const [repBusy, setRepBusy] = useState(false);
   const [repMsg, setRepMsg] = useState("");
+  const [repHoneypot, setRepHoneypot] = useState("");
+  const repOpenedAtRef = useRef<number>(Date.now());
+  const [repCooldownUntil, setRepCooldownUntil] = useState<number>(0);
+  const [repCooldownSeconds, setRepCooldownSeconds] = useState<number>(0);
   const [locQuery, setLocQuery] = useState("");
   const [locResults, setLocResults] = useState<
     Array<{ displayName: string; shortName?: string; source?: string; lat: number; lng: number }>
   >([]);
   const [locLoading, setLocLoading] = useState(false);
   const [gpsStatus, setGpsStatus] = useState("");
+
+  useEffect(() => {
+    if (reportOpen) {
+      repOpenedAtRef.current = Date.now();
+    } else {
+      setLocResults([]);
+      setLocQuery("");
+      setGpsStatus("");
+      setRepMsg("");
+      setRepHoneypot("");
+    }
+  }, [reportOpen]);
+
+  useEffect(() => {
+    if (repCooldownUntil <= Date.now()) {
+      setRepCooldownSeconds(0);
+      return;
+    }
+    const tick = () => {
+      setRepCooldownSeconds(
+        Math.max(0, Math.ceil((repCooldownUntil - Date.now()) / 1000))
+      );
+    };
+    tick();
+    const timer = window.setInterval(tick, 500);
+    return () => window.clearInterval(timer);
+  }, [repCooldownUntil]);
+
+  function closeReportModal() {
+    setReportOpen(false);
+    setLocResults([]);
+    setLocQuery("");
+    setGpsStatus("");
+    setRepMsg("");
+    setRepHoneypot("");
+  }
 
   // Posko Evakuasi & Nomor Darurat
   const [shelters, setShelters] = useState<EvacuationShelter[]>([]);
@@ -776,30 +816,17 @@ export default function PantauApp() {
   async function reverseGeocode(lat: number, lng: number) {
     try {
       const res = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=id`
+        `/api/geocode/reverse?lat=${lat}&lng=${lng}`,
+        { cache: "no-store" }
       );
       if (!res.ok) return;
       const data = (await res.json()) as {
-        address?: {
-          neighbourhood?: string;
-          suburb?: string;
-          village?: string;
-          town?: string;
-          city_district?: string;
-          city?: string;
-        };
-        display_name?: string;
+        areaName?: string;
+        objectName?: string;
       };
-      const a = data.address;
-      const label = [
-        a?.neighbourhood || a?.suburb || a?.village,
-        a?.city_district || a?.town || a?.city,
-      ]
-        .filter(Boolean)
-        .join(", ");
-      if (label) setRepArea(label);
-      else if (data.display_name) {
-        setRepArea(data.display_name.split(",").slice(0, 2).join(", ").trim());
+      const resolved = data.areaName?.trim() || data.objectName?.trim() || "";
+      if (resolved) {
+        setRepArea(resolved);
       }
     } catch {
       // keep existing repArea
@@ -854,7 +881,7 @@ export default function PantauApp() {
     );
 
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 4500);
+    const timer = window.setTimeout(() => controller.abort(), 5500);
 
     try {
       const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`, {
@@ -948,6 +975,10 @@ export default function PantauApp() {
 
   async function handleSubmitFloodReport(e: React.FormEvent) {
     e.preventDefault();
+    if (repCooldownSeconds > 0) {
+      setRepMsg(`Tunggu ${repCooldownSeconds} detik sebelum mengirim laporan lagi.`);
+      return;
+    }
     if (repLat === null || repLng === null) {
       setRepMsg("Pilih lokasi lewat pencarian, GPS, atau ketuk peta terlebih dahulu.");
       return;
@@ -968,14 +999,26 @@ export default function PantauApp() {
           lng: repLng,
           depth: repDepth,
           note: repNote.slice(0, 80),
+          website: repHoneypot,
+          openedAt: repOpenedAtRef.current,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Gagal mengirim laporan");
-      const created = data.report as FloodAreaReport | undefined;
+      const data = (await res.json().catch(() => ({}))) as {
+        report?: FloodAreaReport;
+        error?: string;
+        retryAfterSeconds?: number;
+      };
+      if (!res.ok) {
+        if (res.status === 429 && typeof data.retryAfterSeconds === "number") {
+          setRepCooldownUntil(Date.now() + data.retryAfterSeconds * 1000);
+        }
+        throw new Error(data.error || "Gagal mengirim laporan");
+      }
+      const created = data.report;
       setRepNote("");
       setRepBusy(false);
-      setReportOpen(false);
+      setRepCooldownUntil(Date.now() + 15_000);
+      closeReportModal();
       setMapDateFilter("all");
       setMapPage(1);
       await loadFloodReports();
@@ -2747,25 +2790,29 @@ export default function PantauApp() {
 
       {/* Modal: Lapor Lokasi Terkena Banjir */}
       {reportOpen && (
-        <div
-          className="fixed inset-0 z-[1100] bg-black/45 flex items-end lg:items-center justify-center p-0 lg:p-4"
-          onClick={() => setReportOpen(false)}
-        >
-          <div
-            className="w-full max-w-md lg:max-w-lg bg-white rounded-t-3xl lg:rounded-2xl max-h-[90dvh] lg:max-h-[88vh] flex flex-col overflow-hidden shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="px-5 pt-4 pb-3 border-b border-[#E5EAE8] shrink-0 flex items-center justify-between">
+        <div className="fixed inset-0 z-[1100] bg-black/45 flex items-end lg:items-center justify-center p-0 lg:p-4">
+          <div className="w-full max-w-md lg:max-w-lg bg-white rounded-t-3xl lg:rounded-2xl max-h-[90dvh] lg:max-h-[88vh] flex flex-col overflow-hidden shadow-xl">
+            <div className="px-5 pt-4 pb-3 border-b border-[#E5EAE8] shrink-0 flex items-center justify-between gap-3">
               <h3 className="text-base font-bold text-[#181D1B]">
                 Lapor Lokasi Terkena Banjir
               </h3>
-              <button
-                type="button"
-                onClick={() => setReportOpen(false)}
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-sm font-bold text-[#6B7772]"
-              >
-                ✕
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={closeReportModal}
+                  className="text-xs font-semibold text-[#5F6B66] underline underline-offset-2 hover:text-[#181D1B] px-1"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={closeReportModal}
+                  aria-label="Tutup modal"
+                  className="w-8 h-8 rounded-full bg-[#F4F6F5] hover:bg-[#E5EAE8] flex items-center justify-center text-sm font-bold text-[#6B7772]"
+                >
+                  ✕
+                </button>
+              </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-5 space-y-4">
@@ -2817,7 +2864,6 @@ export default function PantauApp() {
                       </p>
                       <p className="text-[10px] font-mono text-[#6B7772] tabular-nums">
                         {item.lat.toFixed(5)}, {item.lng.toFixed(5)}
-                        {item.source ? ` · ${item.source}` : ""}
                       </p>
                     </button>
                   );
@@ -2846,6 +2892,17 @@ export default function PantauApp() {
             />
 
             <form onSubmit={handleSubmitFloodReport} className="space-y-3">
+              {/* Honeypot field (anti-bot) */}
+              <input
+                type="text"
+                name="website"
+                value={repHoneypot}
+                onChange={(e) => setRepHoneypot(e.target.value)}
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                className="hidden"
+              />
               <div>
                 <label className="block text-xs font-bold text-[#181D1B] mb-1">
                   Nama Daerah / Komplek
@@ -2916,10 +2973,14 @@ export default function PantauApp() {
 
               <button
                 type="submit"
-                disabled={repBusy}
+                disabled={repBusy || repCooldownSeconds > 0}
                 className="w-full min-h-[44px] rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] text-white text-xs font-bold transition-colors disabled:opacity-50"
               >
-                {repBusy ? "Mengirim Laporan..." : "Kirim Laporan"}
+                {repBusy
+                  ? "Mengirim Laporan..."
+                  : repCooldownSeconds > 0
+                    ? `Tunggu ${repCooldownSeconds} dtk...`
+                    : "Kirim Laporan"}
               </button>
             </form>
             </div>

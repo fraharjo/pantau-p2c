@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { isAdminRequestAuthorized } from "@/lib/admin-server";
 import { getStore } from "@/lib/store";
+import { checkPublicSubmissionGuard } from "@/lib/submission-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,8 @@ const CreateShelterSchema = z.object({
   facilities: z.array(z.string().trim().max(40)).max(12).optional().default([]),
   pic: z.string().trim().max(100).optional().default(""),
   isAdminAdd: z.boolean().optional().default(false),
+  website: z.string().optional(),
+  openedAt: z.number().finite().optional(),
 });
 
 const UpdateShelterSchema = z.object({
@@ -53,6 +56,28 @@ export async function POST(req: NextRequest) {
     const raw = await req.json();
     const parsed = CreateShelterSchema.parse(raw);
     const isAdmin = parsed.isAdminAdd ? await isAdminRequestAuthorized(req) : false;
+
+    if (!isAdmin) {
+      const guard = checkPublicSubmissionGuard({
+        req,
+        scope: "shelter_suggest",
+        honeypot: parsed.website,
+        openedAt: parsed.openedAt,
+        signature: `${parsed.name.toLowerCase()}|${parsed.lat.toFixed(3)}|${parsed.lng.toFixed(3)}`,
+      });
+      if (!guard.allowed) {
+        return NextResponse.json(
+          { error: guard.error, retryAfterSeconds: guard.retryAfterSeconds },
+          {
+            status: guard.status ?? 429,
+            headers: guard.retryAfterSeconds
+              ? { "Retry-After": String(guard.retryAfterSeconds) }
+              : undefined,
+          }
+        );
+      }
+    }
+
     const store = getStore();
 
     const created = await store.createShelter({

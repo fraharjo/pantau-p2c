@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type L from "leaflet";
 import {
-  CORRIDOR_POIS,
   FACILITY_OPTIONS,
   P2C_CENTER,
   calcDistanceKm,
@@ -21,6 +20,13 @@ interface ShelterModalProps {
   onSuccess: (shelter: EvacuationShelter, mode: ShelterModalMode) => void;
 }
 
+interface SearchResultItem {
+  name: string;
+  area: string;
+  lat: number;
+  lng: number;
+}
+
 const CATEGORIES: ShelterCategory[] = [
   "Posko Pengungsian",
   "Parkir Aman",
@@ -36,10 +42,8 @@ export default function ShelterModal({
   onSuccess,
 }: ShelterModalProps) {
   const [searchQuery, setSearchQuery] = useState("");
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [remoteResults, setRemoteResults] = useState<
-    Array<{ name: string; area: string; source?: string; lat: number; lng: number }>
-  >([]);
+  const [searchResults, setSearchResults] = useState<SearchResultItem[]>([]);
+  const [hasSearched, setHasSearched] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
   const [gpsStatus, setGpsStatus] = useState("");
 
@@ -54,20 +58,40 @@ export default function ShelterModal({
   const [busy, setBusy] = useState(false);
   const [errMsg, setErrMsg] = useState("");
 
-  const searchBoxRef = useRef<HTMLDivElement | null>(null);
+  // Anti-spam states
+  const [honeypot, setHoneypot] = useState("");
+  const openedAtRef = useRef<number>(Date.now());
+  const [cooldownUntil, setCooldownUntil] = useState<number>(0);
+  const [cooldownSeconds, setCooldownSeconds] = useState<number>(0);
+
+  const lastAutoNameRef = useRef<string>("");
   const miniMapContainerRef = useRef<HTMLDivElement | null>(null);
   const miniMapRef = useRef<L.Map | null>(null);
   const miniMarkerRef = useRef<L.Marker | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setSearchQuery("");
+      setSearchResults([]);
+      setHasSearched(false);
+      setSearchLoading(false);
+      setGpsStatus("");
+      setErrMsg("");
+      setHoneypot("");
+      return;
+    }
+
+    openedAtRef.current = Date.now();
     setErrMsg("");
     setGpsStatus("");
-    setDropdownOpen(false);
-    setRemoteResults([]);
+    setSearchResults([]);
+    setHasSearched(false);
     setSearchLoading(false);
+    setHoneypot("");
+
     if (mode === "admin_edit" && initialShelter) {
       setName(initialShelter.name);
+      lastAutoNameRef.current = "";
       setSearchQuery(initialShelter.name);
       setCategory(initialShelter.category);
       setStatus(initialShelter.status);
@@ -77,6 +101,7 @@ export default function ShelterModal({
       setLng(initialShelter.lng);
     } else {
       setName("");
+      lastAutoNameRef.current = "";
       setSearchQuery("");
       setCategory("Posko Pengungsian");
       setStatus("Aktif");
@@ -87,74 +112,55 @@ export default function ShelterModal({
     }
   }, [open, mode, initialShelter]);
 
-  // Close dropdown when clicking outside search box
+  // Cooldown countdown ticker
   useEffect(() => {
-    if (!dropdownOpen) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
-        setDropdownOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
-  }, [dropdownOpen]);
-
-  // Debounced multi-provider search via /api/geocode (ArcGIS + Photon + OSM)
-  useEffect(() => {
-    const q = searchQuery.trim();
-    if (!open || q.length < 3) {
-      setRemoteResults([]);
-      setSearchLoading(false);
+    if (cooldownUntil <= Date.now()) {
+      setCooldownSeconds(0);
       return;
     }
+    const tick = () => {
+      const rem = Math.max(0, Math.ceil((cooldownUntil - Date.now()) / 1000));
+      setCooldownSeconds(rem);
+    };
+    tick();
+    const timer = window.setInterval(tick, 500);
+    return () => window.clearInterval(timer);
+  }, [cooldownUntil]);
 
-    const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      setSearchLoading(true);
+  const applyAutoName = useCallback((resolvedName: string) => {
+    const clean = resolvedName.trim();
+    if (!clean) return;
+    setName((prev) => {
+      if (!prev.trim() || prev === lastAutoNameRef.current) {
+        lastAutoNameRef.current = clean;
+        return clean;
+      }
+      return prev;
+    });
+  }, []);
+
+  const reverseGeocodeForShelter = useCallback(
+    async (nextLat: number, nextLng: number) => {
       try {
-        const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`, {
-          signal: controller.signal,
-          cache: "no-store",
-        });
+        const res = await fetch(
+          `/api/geocode/reverse?lat=${nextLat}&lng=${nextLng}`,
+          { cache: "no-store" }
+        );
         if (!res.ok) return;
         const data = (await res.json()) as {
-          results?: Array<{
-            displayName: string;
-            shortName?: string;
-            source?: string;
-            lat: number;
-            lng: number;
-          }>;
+          objectName?: string;
+          areaName?: string;
         };
-        const rows = Array.isArray(data.results) ? data.results : [];
-        setRemoteResults(
-          rows.map((r) => {
-            const parts = r.displayName.split(",");
-            const fallbackName = parts[0]?.trim() || r.displayName;
-            const areaParts = parts.slice(1, 4).join(", ").trim();
-            return {
-              name: r.shortName?.trim() || fallbackName,
-              area: areaParts || r.displayName,
-              source: r.source,
-              lat: r.lat,
-              lng: r.lng,
-            };
-          })
-        );
-      } catch {
-        // Ignore abort / transient network errors
-      } finally {
-        if (!controller.signal.aborted) {
-          setSearchLoading(false);
+        const candidate = data.objectName?.trim() || data.areaName?.trim() || "";
+        if (candidate) {
+          applyAutoName(candidate);
         }
+      } catch {
+        // Ignore transient reverse geocode failure
       }
-    }, 320);
-
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [searchQuery, open]);
+    },
+    [applyAutoName]
+  );
 
   // Always mount & sync Mini-Map (supports direct tap-to-pin even before search/GPS)
   useEffect(() => {
@@ -197,9 +203,12 @@ export default function ShelterModal({
           .addTo(map);
         marker.on("dragend", () => {
           const pos = marker.getLatLng();
-          setLat(Number(pos.lat.toFixed(6)));
-          setLng(Number(pos.lng.toFixed(6)));
+          const nLat = Number(pos.lat.toFixed(6));
+          const nLng = Number(pos.lng.toFixed(6));
+          setLat(nLat);
+          setLng(nLng);
           setGpsStatus("Titik disesuaikan dari geser pin di peta.");
+          void reverseGeocodeForShelter(nLat, nLng);
         });
         miniMarkerRef.current = marker;
         return marker;
@@ -228,8 +237,8 @@ export default function ShelterModal({
           attachMarker(map, nextLat, nextLng);
           setLat(nextLat);
           setLng(nextLng);
-          setDropdownOpen(false);
           setGpsStatus("Titik dipilih dari peta. Geser pin jika perlu.");
+          void reverseGeocodeForShelter(nextLat, nextLng);
         });
 
         miniMapRef.current = map;
@@ -253,29 +262,7 @@ export default function ShelterModal({
     return () => {
       cancelled = true;
     };
-  }, [open, lat, lng]);
-
-  const suggestions = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const localMatches = CORRIDOR_POIS.filter((p) => {
-      if (!q) return true;
-      return p.name.toLowerCase().includes(q) || p.area.toLowerCase().includes(q);
-    }).slice(0, 6);
-
-    const combined: Array<{
-      name: string;
-      area: string;
-      source?: string;
-      lat: number;
-      lng: number;
-    }> = [...localMatches];
-    for (const remote of remoteResults) {
-      if (!combined.some((c) => c.name.toLowerCase() === remote.name.toLowerCase())) {
-        combined.push(remote);
-      }
-    }
-    return combined.slice(0, 7);
-  }, [searchQuery, remoteResults]);
+  }, [open, lat, lng, reverseGeocodeForShelter]);
 
   if (!open) return null;
 
@@ -285,13 +272,70 @@ export default function ShelterModal({
     : 0;
   const isOutOfCorridor = hasCoords && distKm > 25;
 
-  function pickLocation(item: { name: string; area: string; lat: number; lng: number }) {
+  async function handleSearch() {
+    const q = searchQuery.trim();
+    if (!q) return;
+
+    setSearchLoading(true);
+    setHasSearched(true);
+    setGpsStatus("");
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 5000);
+
+    try {
+      const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`, {
+        signal: controller.signal,
+        cache: "no-store",
+      });
+      if (!res.ok) throw new Error("Gagal mencari lokasi");
+      const data = (await res.json()) as {
+        results?: Array<{
+          displayName: string;
+          shortName?: string;
+          lat: number;
+          lng: number;
+        }>;
+      };
+      const rows = Array.isArray(data.results) ? data.results : [];
+      const mapped: SearchResultItem[] = rows.map((r) => {
+        const parts = r.displayName.split(",");
+        const fallbackName = parts[0]?.trim() || r.displayName;
+        const areaParts = parts.slice(1, 4).join(", ").trim();
+        return {
+          name: r.shortName?.trim() || fallbackName,
+          area: areaParts || r.displayName,
+          lat: r.lat,
+          lng: r.lng,
+        };
+      });
+      setSearchResults(mapped);
+      if (mapped.length === 0) {
+        setGpsStatus(
+          "Lokasi tidak ditemukan. Ketuk langsung pada peta di bawah atau pakai GPS."
+        );
+      } else {
+        setGpsStatus(
+          `${mapped.length} lokasi ditemukan. Pilih salah satu untuk mengunci titik.`
+        );
+      }
+    } catch {
+      setSearchResults([]);
+      setGpsStatus("Pencarian gagal/lambat. Ketuk langsung peta di bawah atau pakai GPS.");
+    } finally {
+      window.clearTimeout(timer);
+      setSearchLoading(false);
+    }
+  }
+
+  function pickLocation(item: SearchResultItem) {
     setLat(item.lat);
     setLng(item.lng);
     setSearchQuery(item.name);
-    if (!name.trim()) setName(item.name);
-    setDropdownOpen(false);
-    setGpsStatus("Titik dipilih dari daftar lokasi.");
+    applyAutoName(item.name);
+    setSearchResults([]);
+    setHasSearched(false);
+    setGpsStatus("Titik dipilih dari hasil pencarian. Geser pin jika perlu.");
   }
 
   function handleUseGps() {
@@ -307,9 +351,10 @@ export default function ShelterModal({
         setLat(nextLat);
         setLng(nextLng);
         setGpsStatus("Lokasi GPS berhasil dikunci. Geser pin jika perlu.");
+        void reverseGeocodeForShelter(nextLat, nextLng);
       },
       () => {
-        setGpsStatus("Izin GPS ditolak. Cari lokasi dari daftar di atas.");
+        setGpsStatus("Izin GPS ditolak. Cari lokasi atau ketuk peta di bawah.");
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
@@ -317,8 +362,12 @@ export default function ShelterModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (cooldownSeconds > 0 && mode === "suggest") {
+      setErrMsg(`Tunggu ${cooldownSeconds} detik sebelum mengirim usulan lagi.`);
+      return;
+    }
     if (!hasCoords) {
-      setErrMsg("Pilih lokasi dari dropdown atau GPS terlebih dahulu.");
+      setErrMsg("Pilih titik lokasi di peta, pencarian, atau GPS terlebih dahulu.");
       return;
     }
     if (name.trim().length < 3) {
@@ -355,17 +404,30 @@ export default function ShelterModal({
                 facilities,
                 pic: pic.trim(),
                 isAdminAdd: mode === "admin_add",
+                website: honeypot,
+                openedAt: openedAtRef.current,
               }
         ),
       });
-      const data = (await res.json()) as { shelter?: EvacuationShelter; error?: string };
+
+      const data = (await res.json().catch(() => ({}))) as {
+        shelter?: EvacuationShelter;
+        error?: string;
+        retryAfterSeconds?: number;
+      };
       if (!res.ok || !data.shelter) {
-        throw new Error(data.error || "Gagal menyimpan data posko.");
+        if (res.status === 429 && typeof data.retryAfterSeconds === "number") {
+          setCooldownUntil(Date.now() + data.retryAfterSeconds * 1000);
+        }
+        throw new Error(data.error || "Gagal menyimpan posko");
+      }
+
+      if (mode === "suggest") {
+        setCooldownUntil(Date.now() + 15_000);
       }
       onSuccess(data.shelter, mode);
-      onClose();
     } catch (err: unknown) {
-      setErrMsg(err instanceof Error ? err.message : "Gagal menyimpan data posko.");
+      setErrMsg(err instanceof Error ? err.message : "Gagal menyimpan posko");
     } finally {
       setBusy(false);
     }
@@ -389,14 +451,8 @@ export default function ShelterModal({
         : "Kirim Usulan Posko";
 
   return (
-    <div
-      className="fixed inset-0 z-[1100] flex items-end lg:items-center justify-center bg-black/50 backdrop-blur-[2px] lg:p-4"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-md lg:max-w-lg max-h-[92dvh] lg:max-h-[88vh] flex flex-col rounded-t-3xl lg:rounded-2xl bg-white shadow-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="fixed inset-0 z-[1100] flex items-end lg:items-center justify-center bg-black/50 backdrop-blur-[2px] lg:p-4">
+      <div className="w-full max-w-md lg:max-w-lg max-h-[92dvh] lg:max-h-[88vh] flex flex-col rounded-t-3xl lg:rounded-2xl bg-white shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="px-5 pt-3 lg:pt-4 pb-3.5 border-b border-gray-200 shrink-0">
           <div className="w-10 h-1 rounded-full bg-gray-300 mx-auto mb-3 lg:hidden" />
@@ -407,112 +463,111 @@ export default function ShelterModal({
               </h2>
               <p className="text-[12px] text-[#5F6B66] mt-0.5">{subtitle}</p>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="text-[13px] font-semibold text-[#5F6B66] underline underline-offset-2 hover:text-[#181D1B] shrink-0 pt-0.5"
-            >
-              Batal
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onClose}
+                className="text-[13px] font-semibold text-[#5F6B66] underline underline-offset-2 hover:text-[#181D1B] px-1"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Tutup modal"
+                className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 text-sm font-bold"
+              >
+                ✕
+              </button>
+            </div>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
+          {/* Honeypot field (anti-bot) */}
+          <input
+            type="text"
+            name="website"
+            value={honeypot}
+            onChange={(e) => setHoneypot(e.target.value)}
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden="true"
+            className="hidden"
+          />
+
           <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-[#F8FAF9]">
-            {/* BLOK A: 3-LAPIS PENENTUAN TITIK AKURAT */}
+            {/* BLOK A: PENENTUAN TITIK AKURAT */}
             <div className="rounded-2xl bg-white border border-gray-200 p-3.5 space-y-3">
-              <div ref={searchBoxRef} className="space-y-1.5 relative">
+              <div className="space-y-2">
                 <label className="block text-[13px] font-bold text-[#181D1B]">
                   1. Tentukan Titik Lokasi Posko <span className="text-[#C81E1E]">*</span>
                 </label>
 
-                <div className="relative">
-                  <input
-                    type="text"
-                    autoComplete="off"
-                    value={searchQuery}
-                    onFocus={() => setDropdownOpen(true)}
-                    onChange={(e) => {
-                      setSearchQuery(e.target.value);
-                      setDropdownOpen(true);
-                    }}
-                    placeholder="Ketik masjid, kelurahan, perumahan..."
-                    className="w-full min-h-[44px] rounded-xl border border-gray-300 bg-[#FAFAFA] pl-3.5 pr-9 text-[13px] text-[#181D1B] focus:outline-none focus:border-[#1F655E] focus:bg-white"
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearchQuery("");
-                        setDropdownOpen(true);
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <input
+                      type="text"
+                      autoComplete="off"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void handleSearch();
+                        }
                       }}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-gray-200 text-gray-600 text-xs font-bold flex items-center justify-center"
-                    >
-                      ×
-                    </button>
-                  )}
+                      placeholder="Ketik masjid, kelurahan, perumahan..."
+                      className="w-full min-h-[44px] rounded-xl border border-gray-300 bg-[#FAFAFA] pl-3.5 pr-9 text-[13px] text-[#181D1B] focus:outline-none focus:border-[#1F655E] focus:bg-white"
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery("");
+                          setSearchResults([]);
+                          setHasSearched(false);
+                          setGpsStatus("");
+                        }}
+                        aria-label="Hapus pencarian"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-gray-200 text-gray-600 text-xs font-bold flex items-center justify-center"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={searchLoading || !searchQuery.trim()}
+                    onClick={() => void handleSearch()}
+                    className="min-h-[44px] px-4 rounded-xl bg-[#1F655E] hover:bg-[#17504A] text-white text-xs font-bold shrink-0 disabled:opacity-50 transition-colors"
+                  >
+                    {searchLoading ? "..." : "Cari"}
+                  </button>
                 </div>
 
-                {dropdownOpen && (suggestions.length > 0 || searchLoading || searchQuery.trim().length >= 3) && (
-                  <div className="absolute left-0 right-0 top-[74px] z-[500] rounded-xl bg-white border border-gray-200 shadow-xl max-h-56 overflow-y-auto divide-y divide-gray-100">
-                    {searchLoading && (
-                      <div className="px-3 py-2 text-[11.5px] font-medium text-[#1F655E] bg-[#F8FAF9]">
-                        Mencari lokasi...
-                      </div>
-                    )}
-                    {suggestions.map((item, idx) => (
+                {hasSearched && searchResults.length > 0 && (
+                  <div className="rounded-xl border border-[#CDE3DE] bg-[#F8FAF9] divide-y divide-[#E5EAE8] max-h-52 overflow-y-auto shadow-sm">
+                    {searchResults.map((item, idx) => (
                       <button
-                        key={`${item.name}-${item.lat}-${idx}`}
+                        key={`${item.name}-${item.lat}-${item.lng}-${idx}`}
                         type="button"
                         onClick={() => pickLocation(item)}
-                        className="w-full text-left px-3 py-2.5 hover:bg-[#F4F6F5] transition"
+                        className="w-full text-left px-3 py-2.5 hover:bg-white transition-colors space-y-0.5"
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="text-[12.5px] font-bold text-[#181D1B] leading-tight">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-[12.5px] font-bold text-[#181D1B] break-words">
                             {item.name}
-                          </p>
-                          {item.source && (
-                            <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#F1F5F3] text-[#1F655E]">
-                              {item.source}
-                            </span>
-                          )}
+                          </span>
+                          <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-[#CDE3DE] text-[#1F655E]">
+                            {formatDistanceFromP2c(item.lat, item.lng)}
+                          </span>
                         </div>
-                        <p className="text-[11px] text-[#5F6B66] mt-0.5 truncate">
+                        <p className="text-[11px] text-[#5F6B66] line-clamp-2 break-words">
                           {item.area}
                         </p>
                       </button>
                     ))}
-                    {!searchLoading && suggestions.length === 0 && searchQuery.trim().length >= 3 && (
-                      <div className="px-3 py-3 text-[11.5px] text-[#5F6B66]">
-                        Lokasi tidak ditemukan. Ketuk peta di bawah atau gunakan GPS untuk pasang pin langsung.
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {!searchQuery && (
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                    <span className="text-[10.5px] font-semibold text-[#5F6B66]">
-                      Coba cepat:
-                    </span>
-                    {[
-                      "Masjid Al-Muhajirin VNI",
-                      "Kantor Kel. Jatiasih",
-                      "Lapangan PGP (Pondok Gede Permai)",
-                    ].map((poiName) => {
-                      const poi = CORRIDOR_POIS.find((p) => p.name === poiName);
-                      if (!poi) return null;
-                      return (
-                        <button
-                          key={poiName}
-                          type="button"
-                          onClick={() => pickLocation(poi)}
-                          className="rounded-full bg-[#F1F5F3] hover:bg-[#E2ECE8] border border-gray-200 px-2.5 py-0.5 text-[11px] font-semibold text-[#1F655E] transition"
-                        >
-                          {poiName.replace(" (Pondok Gede Permai)", "")}
-                        </button>
-                      );
-                    })}
                   </div>
                 )}
               </div>
@@ -525,7 +580,7 @@ export default function ShelterModal({
                 Pakai Lokasi GPS Saya (Otomatis)
               </button>
 
-              {gpsStatus && <p className="text-[11px] text-[#1F655E]">{gpsStatus}</p>}
+              {gpsStatus && <p className="text-[11px] text-[#1F655E] font-medium">{gpsStatus}</p>}
 
               <div className="space-y-2 pt-1">
                 <div className="rounded-xl overflow-hidden border border-[#CDE3DE] relative isolate z-0 bg-[#E8ECEA]">
@@ -557,29 +612,29 @@ export default function ShelterModal({
                   </div>
                 ) : (
                   <p className="text-[11px] text-[#5F6B66]">
-                    Belum ada titik dipilih. Ketuk langsung pada peta di atas, cari nama lokasi, atau pakai GPS.
+                    Belum ada titik dipilih. Ketuk langsung pada peta di atas, cari lokasi, atau pakai GPS.
                   </p>
                 )}
 
                 {hasCoords && isOutOfCorridor && (
-                    <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-3 space-y-2">
-                      <p className="text-[11.5px] font-bold text-[#C81E1E] leading-snug">
-                        ⚠️ Titik berada di luar koridor P2C (&gt;25 km). Pastikan lokasi tidak
-                        keliru.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setLat(P2C_CENTER.lat);
-                          setLng(P2C_CENTER.lng);
-                        }}
-                        className="rounded-lg bg-white border border-[#FCA5A5] hover:bg-[#FEE2E2] px-2.5 py-1 text-[11px] font-bold text-[#C81E1E]"
-                      >
-                        Kembalikan ke Area P2C
-                      </button>
-                    </div>
-                  )}
-                </div>
+                  <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-3 space-y-2">
+                    <p className="text-[11.5px] font-bold text-[#C81E1E] leading-snug">
+                      ⚠️ Titik berada di luar koridor P2C (&gt;25 km). Pastikan lokasi tidak
+                      keliru.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLat(P2C_CENTER.lat);
+                        setLng(P2C_CENTER.lng);
+                      }}
+                      className="rounded-lg bg-white border border-[#FCA5A5] hover:bg-[#FEE2E2] px-2.5 py-1 text-[11px] font-bold text-[#C81E1E]"
+                    >
+                      Kembalikan ke Area P2C
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* BLOK B: DETAIL POSKO */}
@@ -698,19 +753,23 @@ export default function ShelterModal({
           <div className="px-4 pt-3 pb-6 bg-white border-t border-gray-200 space-y-2 shrink-0">
             {!hasCoords && (
               <p className="text-center text-[11.5px] font-semibold text-[#E56B00]">
-                Pilih lokasi dari dropdown atau GPS terlebih dahulu
+                Pilih lokasi di peta, pencarian, atau GPS terlebih dahulu
               </p>
             )}
             <button
               type="submit"
-              disabled={!hasCoords || busy}
+              disabled={!hasCoords || busy || (cooldownSeconds > 0 && mode === "suggest")}
               className={`w-full min-h-[44px] rounded-xl py-3 px-4 text-[13.5px] font-bold transition shadow-sm ${
-                hasCoords && !busy
+                hasCoords && !busy && !(cooldownSeconds > 0 && mode === "suggest")
                   ? "bg-[#1F655E] hover:bg-[#17504A] text-white"
                   : "bg-gray-300 text-gray-500 cursor-not-allowed"
               }`}
             >
-              {busy ? "Menyimpan..." : submitLabel}
+              {busy
+                ? "Menyimpan..."
+                : cooldownSeconds > 0 && mode === "suggest"
+                  ? `Tunggu ${cooldownSeconds} dtk...`
+                  : submitLabel}
             </button>
           </div>
         </form>

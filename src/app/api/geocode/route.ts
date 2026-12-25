@@ -28,7 +28,148 @@ const STOP_WORDS = new Set([
   "kec",
 ]);
 
-async function fetchWithTimeout(url: string, timeoutMs: number, headers?: Record<string, string>) {
+const ABBREV_MAP: Record<string, string> = {
+  msjd: "masjid",
+  masjd: "masjid",
+  msjid: "masjid",
+  mushola: "musholla",
+  musola: "musholla",
+  perum: "perumahan",
+  jl: "jalan",
+  jln: "jalan",
+  kel: "kelurahan",
+  kec: "kecamatan",
+  vni: "vila nusa indah",
+  pgp: "pondok gede permai",
+  pml: "pondok mitra lestari",
+  kp: "kampung",
+};
+
+const CORRIDOR_VOCAB = [
+  "masjid",
+  "musholla",
+  "baiturrahman",
+  "muhajirin",
+  "ikhlas",
+  "alfalah",
+  "agung",
+  "kantor",
+  "kelurahan",
+  "kecamatan",
+  "desa",
+  "lapangan",
+  "taman",
+  "perumahan",
+  "vila",
+  "nusa",
+  "indah",
+  "pondok",
+  "gede",
+  "permai",
+  "mitra",
+  "lestari",
+  "kemang",
+  "pratama",
+  "jatiasih",
+  "jatirasa",
+  "jatimekar",
+  "jatiluhur",
+  "jatiwarna",
+  "jatibening",
+  "bojongkulur",
+  "gunung",
+  "putri",
+  "cileungsi",
+  "cikeas",
+  "bekasi",
+  "bogor",
+  "cibubur",
+  "kota",
+  "wisata",
+  "rawalumbu",
+  "bantargebang",
+  "babelan",
+  "pekayon",
+  "narogong",
+  "cikunir",
+  "jakasetia",
+  "galaxy",
+  "margahayu",
+  "teluk",
+  "pucung",
+  "kebalen",
+  "bumi",
+  "mutiara",
+  "mahkota",
+  "pesona",
+  "metropolitan",
+  "ciangsana",
+  "kranggan",
+];
+
+function levenshtein(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  const dp = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + cost
+      );
+    }
+  }
+  return dp[m][n];
+}
+
+function similarity(a: string, b: string): number {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  if (b.includes(a) || a.includes(b)) {
+    return Math.min(a.length, b.length) / Math.max(a.length, b.length) + 0.15;
+  }
+  const maxLen = Math.max(a.length, b.length);
+  return 1 - levenshtein(a, b) / maxLen;
+}
+
+function normalizeAndCorrectQuery(raw: string): string {
+  const words = raw
+    .toLowerCase()
+    .split(/[\s,./-]+/)
+    .map((w) => w.replace(/[^a-z0-9]/g, ""))
+    .filter(Boolean);
+
+  const corrected = words.map((w) => {
+    if (ABBREV_MAP[w]) return ABBREV_MAP[w];
+    if (w.length < 4) return w;
+    let bestWord = w;
+    let bestDist = Infinity;
+    for (const vocab of CORRIDOR_VOCAB) {
+      if (Math.abs(vocab.length - w.length) > 2) continue;
+      const d = levenshtein(w, vocab);
+      if (d < bestDist) {
+        bestDist = d;
+        bestWord = vocab;
+      }
+    }
+    const maxAllowed = w.length >= 7 ? 2 : 1;
+    return bestDist <= maxAllowed ? bestWord : w;
+  });
+
+  return corrected.join(" ");
+}
+
+async function fetchWithTimeout(
+  url: string,
+  timeoutMs: number,
+  headers?: Record<string, string>
+) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -42,7 +183,7 @@ async function fetchWithTimeout(url: string, timeoutMs: number, headers?: Record
   }
 }
 
-async function queryProviders(queryText: string, timeoutMs = 3000): Promise<GeocodeItem[]> {
+async function queryProviders(queryText: string, timeoutMs = 3200): Promise<GeocodeItem[]> {
   const arcgisUrl =
     `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates` +
     `?SingleLine=${encodeURIComponent(queryText)}` +
@@ -54,7 +195,7 @@ async function queryProviders(queryText: string, timeoutMs = 3000): Promise<Geoc
 
   const nomUrl =
     `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=id&limit=5&accept-language=id` +
-    `&viewbox=106.75,-6.45,107.15,-6.15&bounded=1&q=${encodeURIComponent(queryText)}`;
+    `&viewbox=106.75,-6.15,107.15,-6.45&q=${encodeURIComponent(queryText)}`;
 
   const [arcgisRes, photonRes, nomRes] = await Promise.allSettled([
     fetchWithTimeout(arcgisUrl, timeoutMs),
@@ -181,15 +322,37 @@ export async function GET(request: Request) {
     return NextResponse.json({ results: [] });
   }
 
-  const tokens = q
-    .toLowerCase()
-    .split(/[\s,./-]+/)
+  const correctedQuery = normalizeAndCorrectQuery(q);
+  const queryTokens = correctedQuery
+    .split(/\s+/)
     .filter((t) => t.length >= 3 && !STOP_WORDS.has(t));
 
-  const localMatches: GeocodeItem[] = CORRIDOR_POIS.filter((poi) => {
+  // Fuzzy match against local CORRIDOR_POIS (handles typos & abbreviations)
+  const scoredLocal = CORRIDOR_POIS.map((poi) => {
     const hay = `${poi.name} ${poi.area}`.toLowerCase();
-    return tokens.some((t) => hay.includes(t));
-  }).map((poi) => ({
+    const hayWords = hay.split(/[\s,()/-]+/).filter((w) => w.length >= 3);
+
+    let score = 0;
+    for (const token of queryTokens) {
+      if (hay.includes(token)) {
+        score += 1;
+        continue;
+      }
+      let bestSim = 0;
+      for (const hw of hayWords) {
+        const sim = similarity(token, hw);
+        if (sim > bestSim) bestSim = sim;
+      }
+      if (bestSim >= 0.72) {
+        score += bestSim * 0.85;
+      }
+    }
+    return { poi, score };
+  })
+    .filter((x) => x.score >= 0.7)
+    .sort((a, b) => b.score - a.score);
+
+  const localMatches: GeocodeItem[] = scoredLocal.map(({ poi }) => ({
     displayName: `${poi.name}, ${poi.area}`,
     shortName: poi.name,
     source: "Koridor P2C",
@@ -197,29 +360,37 @@ export async function GET(request: Request) {
     lng: poi.lng,
   }));
 
-  let remoteItems = await queryProviders(q, 3000);
+  // Primary remote query (use corrected query if typos/abbreviations were fixed, else original)
+  const primaryQuery = correctedQuery !== q.toLowerCase() ? correctedQuery : q;
+  let remoteItems = await queryProviders(primaryQuery, 3200);
 
-  // Single fast fallback round if exact query yielded nothing
+  // Fallback round: strip block/number tokens and try Bekasi & Bogor context in parallel
   if (remoteItems.length === 0) {
-    const cleaned = q
-      .split(/[\s,./-]+/)
-      .filter((w) => {
-        const lw = w.toLowerCase().replace(/[^a-z0-9]/g, "");
-        return lw.length >= 2 && !STOP_WORDS.has(lw) && !/^\d+[a-z]?$/.test(lw);
-      })
+    const cleaned = correctedQuery
+      .split(/\s+/)
+      .filter((w) => w.length >= 2 && !STOP_WORDS.has(w) && !/^\d+[a-z]?$/.test(w))
       .join(" ");
 
-    const fallbackQueries: string[] = [];
-    if (cleaned && cleaned.toLowerCase() !== q.toLowerCase()) {
-      fallbackQueries.push(cleaned);
-    } else if (tokens.length >= 2) {
-      fallbackQueries.push(`${tokens[tokens.length - 1]} Bekasi`);
+    const candidates = new Set<string>();
+    if (cleaned && cleaned !== primaryQuery.toLowerCase()) {
+      candidates.add(cleaned);
+    }
+    const baseForRegion = cleaned || primaryQuery;
+    if (!/bekasi|bogor|cileungsi|cikeas|jatiasih/i.test(baseForRegion)) {
+      candidates.add(`${baseForRegion} Bekasi`);
+      candidates.add(`${baseForRegion} Bogor`);
     }
 
-    if (fallbackQueries.length > 0) {
-      remoteItems = await queryProviders(fallbackQueries[0], 2800);
-      if (remoteItems.length === 0 && !/bekasi|bogor|cileungsi|cikeas|jatiasih/i.test(cleaned)) {
-        remoteItems = await queryProviders(`${cleaned} Bekasi`, 2500);
+    if (candidates.size > 0) {
+      const batches = await Promise.allSettled(
+        Array.from(candidates)
+          .slice(0, 3)
+          .map((cand) => queryProviders(cand, 2800))
+      );
+      for (const b of batches) {
+        if (b.status === "fulfilled") {
+          remoteItems.push(...b.value);
+        }
       }
     }
   }
