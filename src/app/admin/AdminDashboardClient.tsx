@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AdminDesktopShell from "@/components/AdminDesktopShell";
@@ -474,6 +473,9 @@ export default function AdminDashboardClient() {
   const badgeCountText = reports.length > 99 ? "99+" : String(reports.length);
   const pendingShelters = useMemo(() => shelters.filter((s) => s.pending), [shelters]);
   const registeredShelters = useMemo(() => shelters.filter((s) => !s.pending), [shelters]);
+  const pendingBadgeCountText =
+    pendingShelters.length > 99 ? "99+" : String(pendingShelters.length);
+  const shelterBadgeCountText = shelters.length > 99 ? "99+" : String(shelters.length);
   const pageStart = filteredReports.length === 0 ? 0 : (safePage - 1) * REPORTS_PER_PAGE + 1;
   const pageEnd = Math.min(safePage * REPORTS_PER_PAGE, filteredReports.length);
 
@@ -482,7 +484,15 @@ export default function AdminDashboardClient() {
       title="Portal Admin · Siaga P2C"
       subtitle="Input manual laporan KP2C, moderasi laporan warga, dan manajemen posko"
       floodCount={reports.length}
-      headerRight={null}
+      headerRight={
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2] px-3.5 py-2 text-xs font-bold text-[#C81E1E] transition-colors whitespace-nowrap"
+        >
+          Keluar
+        </button>
+      }
     >
       {/* Dashboard-shaped Loading Skeleton */}
       {initialLoading ? (
@@ -528,83 +538,66 @@ export default function AdminDashboardClient() {
       ) : (
         <div className="space-y-5">
           {/* Top Admin Bar */}
-          <div className="rounded-2xl bg-white border border-[#E5E7EB] p-3.5 lg:p-4 flex flex-wrap items-center justify-between gap-3 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
-            <div className="flex flex-wrap items-center gap-3 min-w-0">
-              <Link
-                href="/?tab=home"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 px-3 py-2 text-xs font-bold text-[#181D1B] transition-colors whitespace-nowrap"
+          <div className="rounded-2xl bg-white border border-[#E5E7EB] p-2 sm:p-3 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+            <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 bg-[#EEF2F0] p-1 rounded-xl w-full sm:w-auto">
+              <button
+                type="button"
+                onClick={() => setActiveTab("input")}
+                className={`px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs transition flex items-center justify-center gap-1 min-w-0 ${
+                  activeTab === "input"
+                    ? "font-bold bg-white text-[#1F655E] shadow-sm"
+                    : "font-semibold text-[#5F6B66] hover:text-[#181D1B]"
+                }`}
               >
-                ← Kembali ke Dashboard
-              </Link>
-              <div className="hidden sm:block h-5 w-px bg-gray-200" />
-              <div className="flex items-center gap-1.5 bg-[#EEF2F0] p-1 rounded-xl overflow-x-auto no-scrollbar">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("input")}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs transition whitespace-nowrap flex items-center gap-1.5 ${
-                    activeTab === "input"
-                      ? "font-bold bg-white text-[#1F655E] shadow-sm"
-                      : "font-semibold text-[#5F6B66] hover:text-[#181D1B]"
-                  }`}
-                >
-                  Input KP2C
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("reports")}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs transition whitespace-nowrap flex items-center gap-1.5 ${
+                <span className="truncate">Input Data</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("reports")}
+                className={`px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs transition flex items-center justify-center gap-1 min-w-0 ${
+                  activeTab === "reports"
+                    ? "font-bold bg-white text-[#1F655E] shadow-sm"
+                    : "font-semibold text-[#5F6B66] hover:text-[#181D1B]"
+                }`}
+              >
+                <span className="truncate">Laporan</span>
+                <span
+                  className={`shrink-0 px-1.5 py-0.5 rounded-full text-[10px] sm:text-[10.5px] font-bold ${
                     activeTab === "reports"
-                      ? "font-bold bg-white text-[#1F655E] shadow-sm"
-                      : "font-semibold text-[#5F6B66] hover:text-[#181D1B]"
+                      ? "bg-[#EEF6F4] text-[#1F655E]"
+                      : "bg-gray-300/80 text-gray-700"
                   }`}
                 >
-                  <span>Laporan</span>
+                  {badgeCountText}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("posko")}
+                className={`px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs transition flex items-center justify-center gap-1 min-w-0 ${
+                  activeTab === "posko"
+                    ? "font-bold bg-white text-[#1F655E] shadow-sm"
+                    : "font-semibold text-[#5F6B66] hover:text-[#181D1B]"
+                }`}
+              >
+                <span className="truncate">Posko Evakuasi</span>
+                {pendingShelters.length > 0 ? (
+                  <span className="shrink-0 px-1.5 py-0.5 rounded-full text-[10px] sm:text-[10.5px] font-bold bg-[#E56B00] text-white">
+                    {pendingBadgeCountText}
+                  </span>
+                ) : (
                   <span
-                    className={`px-1.5 py-0.5 rounded-full text-[10.5px] font-bold ${
-                      activeTab === "reports"
+                    className={`shrink-0 px-1.5 py-0.5 rounded-full text-[10px] sm:text-[10.5px] font-bold ${
+                      activeTab === "posko"
                         ? "bg-[#EEF6F4] text-[#1F655E]"
                         : "bg-gray-300/80 text-gray-700"
                     }`}
                   >
-                    {badgeCountText}
+                    {shelterBadgeCountText}
                   </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("posko")}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs transition whitespace-nowrap flex items-center gap-1.5 ${
-                    activeTab === "posko"
-                      ? "font-bold bg-white text-[#1F655E] shadow-sm"
-                      : "font-semibold text-[#5F6B66] hover:text-[#181D1B]"
-                  }`}
-                >
-                  <span>Posko Evakuasi</span>
-                  {pendingShelters.length > 0 ? (
-                    <span className="px-1.5 py-0.5 rounded-full text-[10.5px] font-bold bg-[#E56B00] text-white">
-                      {pendingShelters.length}
-                    </span>
-                  ) : (
-                    <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10.5px] font-bold ${
-                        activeTab === "posko"
-                          ? "bg-[#EEF6F4] text-[#1F655E]"
-                          : "bg-gray-300/80 text-gray-700"
-                      }`}
-                    >
-                      {shelters.length}
-                    </span>
-                  )}
-                </button>
-              </div>
+                )}
+              </button>
             </div>
-
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2] px-3.5 py-2 text-xs font-bold text-[#C81E1E] transition-colors whitespace-nowrap"
-            >
-              Keluar
-            </button>
           </div>
 
           {/* ADMIN TAB 1: INPUT KP2C (2-Column Split) */}
@@ -645,7 +638,7 @@ export default function AdminDashboardClient() {
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <p className="text-[12.5px] font-bold text-[#181D1B]">
-                        Upload Screenshot KP2C (Tesseract OCR)
+                        Upload Screenshot KP2C
                       </p>
                       <p className="text-[11px] text-[#5F6B66]">
                         Unggah gambar laporan WA untuk dibaca otomatis ke pratinjau.
