@@ -582,9 +582,11 @@ export default function PantauApp() {
       isReportDataStale(
         status?.lastCheckedAt ?? null,
         status?.latestLogStatus ?? null,
-        primary.level
+        primary.level,
+        Date.now(),
+        latest?.postedAt ?? null
       ),
-    [status?.lastCheckedAt, status?.latestLogStatus, primary.level]
+    [status?.lastCheckedAt, status?.latestLogStatus, primary.level, latest?.postedAt]
   );
 
   const latestReadingByStation = (id: StationId) =>
@@ -598,7 +600,12 @@ export default function PantauApp() {
   const displayCik = simMode ? simCikeas : actualCik;
   const projectedPeak = projectP2CPeak(displayCil, displayCik);
   const displayP2c = simMode ? Math.round(projectedPeak * 0.82) : actualP2c;
-  const bannerStyles = prdBannerStyle(highestStatus.info.severity);
+  const isSyncError = status?.latestLogStatus === "error";
+  const showWarningBanner = !loading && (isSyncError || prdStale || !latest);
+  const bannerStyles =
+    showWarningBanner && highestStatus.info.severity === "NORMAL"
+      ? { bg: "bg-[#B45309] text-white" }
+      : prdBannerStyle(highestStatus.info.severity);
   const activeBarStation: StationId = selectedBarStation ?? primary.stationId;
   const headerTime = latest ? formatReportHeaderTime(latest) : "";
 
@@ -1385,7 +1392,7 @@ export default function PantauApp() {
                 <section className={`rounded-2xl p-4 space-y-3 ${bannerStyles.bg}`}>
                   <div className="flex items-start gap-3">
                     <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0 mt-0.5">
-                      {highestStatus.info.severity === "NORMAL" ? (
+                      {highestStatus.info.severity === "NORMAL" && !showWarningBanner ? (
                         <svg
                           width="20"
                           height="20"
@@ -1418,19 +1425,27 @@ export default function PantauApp() {
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <h2 className="text-[17px] font-extrabold tracking-tight leading-snug">
-                          {highestStatus.info.severity === "NORMAL"
-                            ? "Semua pos Normal"
-                            : `${highestStatus.info.label} di ${STATION_META[highestStatus.stationId].name}`}
+                          {showWarningBanner && highestStatus.info.severity === "NORMAL"
+                            ? isSyncError
+                              ? "Gagal Sinkronisasi Data KP2C"
+                              : "Data Belum Terupdate"
+                            : highestStatus.info.severity === "NORMAL"
+                              ? "Semua pos Normal"
+                              : `${highestStatus.info.label} di ${STATION_META[highestStatus.stationId].name}`}
                         </h2>
-                        {prdStale && (
-                          <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-black/20">
-                            Data Lama
+                        {showWarningBanner && (
+                          <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-black/25">
+                            {isSyncError ? "Cek Gagal" : "Data Lama"}
                           </span>
                         )}
                       </div>
                       <p className="text-[12.5px] leading-relaxed text-white/95 font-medium">
-                        {arrivalInfo?.body ??
-                          "Aliran Sungai Cileungsi, Cikeas, P2C, dan Bendung Bekasi masih dalam batas normal."}
+                        {showWarningBanner
+                          ? isSyncError
+                            ? `Pengecekan otomatis terakhir gagal (${status?.latestLogMessage || "gangguan sumber"}). Status terakhir tercatat: ${highestStatus.info.severity === "NORMAL" ? "Normal" : highestStatus.info.label}. Pantau langsung @kp2c_info.`
+                            : `Data laporan KP2C belum terupdate (${formatRelativeMinutes(status?.lastCheckedAt ?? null)}). Status terakhir tercatat: ${highestStatus.info.severity === "NORMAL" ? "Normal" : highestStatus.info.label}. Tetap pantau @kp2c_info.`
+                          : (arrivalInfo?.body ??
+                            "Aliran Sungai Cileungsi, Cikeas, P2C, dan Bendung Bekasi masih dalam batas normal.")}
                       </p>
                     </div>
                   </div>

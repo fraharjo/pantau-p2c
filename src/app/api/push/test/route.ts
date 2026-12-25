@@ -1,8 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import webpush from "web-push";
+import { isValidWebPushEndpoint } from "@/lib/push";
 import { getStore } from "@/lib/store";
+import { checkIpRateLimit } from "@/lib/submission-guard";
 
 export async function POST(req: NextRequest) {
+  const rl = checkIpRateLimit(req, "push_test", 5, 60);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak tes notifikasi. Coba lagi sebentar.", sent: 0, failed: 0 },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
+  }
+
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   const subject = process.env.VAPID_SUBJECT ?? "mailto:admin@pantau-p2c.local";
@@ -24,10 +34,10 @@ export async function POST(req: NextRequest) {
     targetEndpoint = null;
   }
 
-  if (!targetEndpoint) {
+  if (!targetEndpoint || !isValidWebPushEndpoint(targetEndpoint)) {
     return NextResponse.json(
       {
-        error: "Endpoint perangkat wajib dikirim agar notif tes hanya masuk ke 1 perangkat.",
+        error: "Endpoint perangkat tidak valid.",
         sent: 0,
         failed: 0,
       },
@@ -43,7 +53,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error: "Perangkat ini belum tersimpan di database. Klik 'Aktifkan Notifikasi' dulu.",
-        totalSubscriptions: allSubs.length,
         sent: 0,
         failed: 0,
       },
@@ -89,7 +98,6 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({
     status: "ok",
-    totalSubscriptions: allSubs.length,
     sent,
     failed,
     errors,

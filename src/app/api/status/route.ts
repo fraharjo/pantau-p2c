@@ -45,7 +45,11 @@ export async function GET() {
       storageMode: store.mode,
     };
 
-    return NextResponse.json(body);
+    return NextResponse.json(body, {
+      headers: {
+        "Cache-Control": "public, s-maxage=15, stale-while-revalidate=30",
+      },
+    });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Gagal memuat status TMA";
     return NextResponse.json({ error: message }, { status: 500 });

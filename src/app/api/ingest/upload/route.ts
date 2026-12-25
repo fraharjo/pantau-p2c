@@ -1,10 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isAdminRequestAuthorized, isCronAuthorized } from "@/lib/admin-server";
 import { evaluateAlertTrigger } from "@/lib/flood";
 import { extractReportFromImage, parseOcrPayload } from "@/lib/ocr";
 import { broadcastAlert } from "@/lib/push";
 import { getStore } from "@/lib/store";
 
+function sanitizeOfficialTweetUrl(rawUrl: string | undefined, fallback: string): string {
+  if (!rawUrl || !rawUrl.trim()) return fallback;
+  try {
+    const u = new URL(rawUrl.trim());
+    if (
+      u.protocol === "https:" &&
+      (u.hostname === "x.com" || u.hostname === "twitter.com") &&
+      /^\/kp2c_info(\/status\/\d+)?\/?$/i.test(u.pathname)
+    ) {
+      return u.toString();
+    }
+  } catch {
+    // Fall through to default official URL
+  }
+  return fallback;
+}
+
 export async function POST(req: NextRequest) {
+  const cronAuth = isCronAuthorized(req);
+  const adminAuthorized = cronAuth.ok ? false : await isAdminRequestAuthorized(req);
+  if (!cronAuth.ok && !adminAuthorized) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const store = getStore();
   const checkedAt = new Date().toISOString();
 
@@ -62,7 +86,7 @@ export async function POST(req: NextRequest) {
         { rawText: body.rawText, readings: body.readings },
         {
           tweetId: id,
-          tweetUrl: body.tweetUrl ?? tweetUrl,
+          tweetUrl: sanitizeOfficialTweetUrl(body.tweetUrl, tweetUrl),
           postedAt: body.postedAt ?? checkedAt,
         }
       );

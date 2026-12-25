@@ -2,10 +2,55 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
-import { getAdminSecret, isAdminAuthorized } from "@/lib/admin-auth";
+import { extractAdminPassword, getAdminSecret } from "@/lib/admin-auth";
 
 export const ADMIN_SESSION_COOKIE = "siaga_admin_session";
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function constantTimeEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
+  if (bufA.length !== bufB.length) return false;
+  return timingSafeEqual(bufA, bufB);
+}
+
+export function isAdminAuthorized(req: NextRequest): boolean {
+  const secret = getAdminSecret();
+  if (!secret) return false;
+
+  const provided = extractAdminPassword(req);
+  if (!provided) return false;
+
+  return constantTimeEqual(provided, secret);
+}
+
+/**
+ * Fail-closed verification for cron/ingest endpoints using CRON_SECRET.
+ */
+export function isCronAuthorized(
+  req: NextRequest
+): { ok: true } | { ok: false; status: 401 | 500; error: string } {
+  const secret = (process.env.CRON_SECRET || "").trim();
+  if (!secret) {
+    return {
+      ok: false,
+      status: 500,
+      error: "CRON_SECRET belum dikonfigurasi di server.",
+    };
+  }
+
+  const auth = req.headers.get("authorization") ?? "";
+  if (!auth.startsWith("Bearer ")) {
+    return { ok: false, status: 401, error: "Unauthorized" };
+  }
+
+  const provided = auth.slice("Bearer ".length).trim();
+  if (!provided || !constantTimeEqual(provided, secret)) {
+    return { ok: false, status: 401, error: "Unauthorized" };
+  }
+
+  return { ok: true };
+}
 
 function signPayload(payload: string, secret: string): string {
   return createHmac("sha256", secret).update(payload).digest("hex");

@@ -3,6 +3,50 @@ import { ALERT_LABEL, ALERT_RANK } from "@/lib/flood";
 import type { AlertLevel, Kp2cReport, PushSubscriptionRecord } from "@/lib/types";
 import type { Store } from "@/lib/store";
 
+const ALLOWED_PUSH_HOST_SUFFIXES = [
+  ".googleapis.com",
+  ".push.services.mozilla.com",
+  ".push.apple.com",
+  ".notify.windows.com",
+  ".opera.com",
+];
+
+const ALLOWED_PUSH_EXACT_HOSTS = new Set([
+  "fcm.googleapis.com",
+  "android.googleapis.com",
+  "updates.push.services.mozilla.com",
+  "push.services.mozilla.com",
+  "web.push.apple.com",
+  "notify.windows.com",
+]);
+
+/**
+ * Validates that a Web Push subscription endpoint is HTTPS and points to a known
+ * public Web Push service (blocks SSRF against localhost, metadata, and internal IPs).
+ */
+export function isValidWebPushEndpoint(rawUrl: string): boolean {
+  try {
+    const u = new URL(rawUrl.trim());
+    if (u.protocol !== "https:") return false;
+    if (u.username || u.password) return false;
+    if (u.port && u.port !== "443") return false;
+
+    const host = u.hostname.toLowerCase();
+    if (!host || host === "localhost" || host.endsWith(".local") || host.endsWith(".internal")) {
+      return false;
+    }
+    // Reject IPv4 / IPv6 literals
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(":")) {
+      return false;
+    }
+
+    if (ALLOWED_PUSH_EXACT_HOSTS.has(host)) return true;
+    return ALLOWED_PUSH_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix));
+  } catch {
+    return false;
+  }
+}
+
 export function shouldSendToSubscription(
   sub: PushSubscriptionRecord,
   severity: AlertLevel
@@ -33,28 +77,41 @@ export async function broadcastAlert(
     url: "/",
   });
 
+  const targets = subscriptions.filter(
+    (sub) => shouldSendToSubscription(sub, severity) && isValidWebPushEndpoint(sub.endpoint)
+  );
+
   let sent = 0;
   let failed = 0;
+  const BATCH_SIZE = 20;
 
-  for (const sub of subscriptions) {
-    if (!shouldSendToSubscription(sub, severity)) continue;
-    try {
-      await webpush.sendNotification(
-        {
-          endpoint: sub.endpoint,
-          keys: {
-            p256dh: sub.p256dhKey,
-            auth: sub.authKey,
+  for (let i = 0; i < targets.length; i += BATCH_SIZE) {
+    const batch = targets.slice(i, i + BATCH_SIZE);
+    const results = await Promise.allSettled(
+      batch.map((sub) =>
+        webpush.sendNotification(
+          {
+            endpoint: sub.endpoint,
+            keys: {
+              p256dh: sub.p256dhKey,
+              auth: sub.authKey,
+            },
           },
-        },
-        payload
-      );
-      sent += 1;
-    } catch (err: unknown) {
-      failed += 1;
-      const statusCode = (err as { statusCode?: number })?.statusCode;
-      if (statusCode === 404 || statusCode === 410) {
-        await store.removeSubscription(sub.endpoint);
+          payload
+        )
+      )
+    );
+
+    for (let j = 0; j < results.length; j++) {
+      const r = results[j];
+      if (r.status === "fulfilled") {
+        sent += 1;
+      } else {
+        failed += 1;
+        const statusCode = (r.reason as { statusCode?: number })?.statusCode;
+        if (statusCode === 404 || statusCode === 410) {
+          await store.removeSubscription(batch[j].endpoint);
+        }
       }
     }
   }

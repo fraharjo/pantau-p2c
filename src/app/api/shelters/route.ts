@@ -44,7 +44,16 @@ export async function GET(req: NextRequest) {
     const isAdmin = includeAll ? await isAdminRequestAuthorized(req) : false;
     const store = getStore();
     const shelters = await store.getShelters(isAdmin);
-    return NextResponse.json({ shelters });
+    return NextResponse.json(
+      { shelters },
+      {
+        headers: {
+          "Cache-Control": isAdmin
+            ? "private, no-store"
+            : "public, s-maxage=15, stale-while-revalidate=30",
+        },
+      }
+    );
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Gagal memuat posko evakuasi";
     return NextResponse.json({ error: message }, { status: 500 });

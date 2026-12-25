@@ -19,7 +19,14 @@ export async function GET() {
   try {
     const store = getStore();
     const reports = await store.getFloodReports(100);
-    return NextResponse.json({ reports });
+    return NextResponse.json(
+      { reports },
+      {
+        headers: {
+          "Cache-Control": "public, s-maxage=15, stale-while-revalidate=30",
+        },
+      }
+    );
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Gagal memuat laporan banjir";
     return NextResponse.json({ error: message }, { status: 500 });
