@@ -18,7 +18,7 @@ const NAV_ITEMS = [
   { id: "home", label: "Beranda", shortLabel: "Beranda", href: "/?tab=home" },
   { id: "chart", label: "Grafik & Simulasi", shortLabel: "Grafik", href: "/?tab=chart" },
   { id: "map", label: "Peta & Posko", shortLabel: "Peta", href: "/?tab=map" },
-  { id: "kp2c", label: "Laporan KP2C", shortLabel: "KP2C", href: "/?tab=kp2c" },
+  { id: "kp2c", label: "Data", shortLabel: "Data", href: "/?tab=kp2c" },
   { id: "notify", label: "Notifikasi", shortLabel: "Notif", href: "/?tab=notify" },
 ] as const;
 

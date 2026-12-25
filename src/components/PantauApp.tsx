@@ -1060,7 +1060,7 @@ export default function PantauApp() {
       subtitle: `${filteredMapReports.length} titik banjir · ${shelters.length} posko evakuasi aktif`,
     },
     raw: {
-      title: "Laporan Asli KP2C",
+      title: "Data",
       subtitle: "Teks laporan resmi @kp2c_info tanpa pengeditan dan ringkasan TMA",
     },
     notify: {
@@ -1114,7 +1114,7 @@ export default function PantauApp() {
                 { id: "home", label: "Beranda" },
                 { id: "chart", label: "Grafik & Simulasi" },
                 { id: "map", label: "Peta & Posko" },
-                { id: "raw", label: "Laporan KP2C" },
+                { id: "raw", label: "Data" },
                 { id: "notify", label: "Notifikasi" },
               ] as const
             ).map((item) => {
@@ -2493,11 +2493,10 @@ export default function PantauApp() {
               {/* Bottom Admin Access Card */}
               <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 lg:p-5 shadow-sm space-y-2.5">
                 <h3 className="text-sm font-bold text-[#181D1B]">
-                  Akses Pengelola / Petugas
+                  Akses Admin
                 </h3>
                 <p className="text-xs text-[#6B7772] leading-relaxed">
-                  Khusus petugas untuk input manual laporan KP2C dari WhatsApp atau moderasi
-                  laporan banjir warga.
+                  Akses Admin untuk input manual laporan dari KP2C
                 </p>
                 <a
                   href="/admin"
@@ -2661,7 +2660,7 @@ export default function PantauApp() {
             { id: "home", label: "Beranda" },
             { id: "chart", label: "Grafik" },
             { id: "map", label: "Peta" },
-            { id: "raw", label: "KP2C" },
+            { id: "raw", label: "Data" },
             { id: "notify", label: "Notif" },
           ] as const
         ).map((item) => {
