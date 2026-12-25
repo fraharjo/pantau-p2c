@@ -181,6 +181,97 @@ export function getLatestStationTma(report: Kp2cReport, stationId: StationId): n
   return getLatestStationReading(report, stationId)?.tmaCm ?? null;
 }
 
+/**
+ * Returns the latest reading for `stationId` from `latestReport`, falling back
+ * to the most recent report in `history` that contains a reading for `stationId`.
+ * Prevents a station card from going blank when a partial/newer report omits it.
+ */
+export function getLatestStationReadingAcrossHistory(
+  latestReport: Kp2cReport | null,
+  history: Kp2cReport[],
+  stationId: StationId
+): Kp2cReport["readings"][number] | null {
+  if (latestReport) {
+    const direct = getLatestStationReading(latestReport, stationId);
+    if (direct) return direct;
+  }
+  const newestFirst = [...history].sort(
+    (a, b) => Date.parse(b.postedAt) - Date.parse(a.postedAt)
+  );
+  for (const report of newestFirst) {
+    if (latestReport && report.tweetId === latestReport.tweetId) continue;
+    const match = getLatestStationReading(report, stationId);
+    if (match) return match;
+  }
+  return null;
+}
+
+export function getLatestStationTmaAcrossHistory(
+  latestReport: Kp2cReport | null,
+  history: Kp2cReport[],
+  stationId: StationId
+): number | null {
+  return getLatestStationReadingAcrossHistory(latestReport, history, stationId)?.tmaCm ?? null;
+}
+
+/**
+ * Merges all effective readings from reports sharing `latestReport`'s WIB date
+ * (oldest-to-newest so newer reports win per station+hour), and falls back to
+ * the most recent report in `history` for any station missing on that day.
+ */
+export function getLatestDayMergedReadings(
+  latestReport: Kp2cReport | null,
+  history: Kp2cReport[]
+): Kp2cReport["readings"] {
+  const allReports = [...history];
+  if (latestReport && !allReports.some((r) => r.tweetId === latestReport.tweetId)) {
+    allReports.push(latestReport);
+  }
+  if (allReports.length === 0) return [];
+
+  const newestFirst = [...allReports].sort(
+    (a, b) => Date.parse(b.postedAt) - Date.parse(a.postedAt)
+  );
+  const anchor = latestReport ?? newestFirst[0];
+  const anchorDateKey = getReportDateKey(anchor);
+
+  const sameDayOldestFirst = allReports
+    .filter((r) => getReportDateKey(r) === anchorDateKey)
+    .sort((a, b) => Date.parse(a.postedAt) - Date.parse(b.postedAt));
+
+  const merged = new Map<string, Kp2cReport["readings"][number]>();
+  const stationsPresent = new Set<StationId>();
+
+  for (const report of sameDayOldestFirst) {
+    for (const r of getEffectiveReadings(report)) {
+      const timeKey = normalizeTimeKey(r.observedTime);
+      if (!timeKey) continue;
+      merged.set(`${r.stationId}:${timeKey}`, { ...r, observedTime: timeKey });
+      stationsPresent.add(r.stationId);
+    }
+  }
+
+  const allStations: StationId[] = ["cileungsi", "cikeas", "p2c", "bekasi"];
+  for (const stationId of allStations) {
+    if (stationsPresent.has(stationId)) continue;
+    for (const report of newestFirst) {
+      const stationReadings = getEffectiveReadings(report).filter(
+        (r) => r.stationId === stationId
+      );
+      if (stationReadings.length > 0) {
+        for (const r of stationReadings) {
+          const timeKey = normalizeTimeKey(r.observedTime);
+          if (!timeKey) continue;
+          merged.set(`${r.stationId}:${timeKey}`, { ...r, observedTime: timeKey });
+        }
+        break;
+      }
+    }
+  }
+
+  return [...merged.values()];
+}
+
 export function evaluateAlertTrigger(
   prev: Kp2cReport | null,
   next: Kp2cReport
@@ -508,22 +599,24 @@ export function isReportDataStale(
 }
 
 export function getEffectiveReadings(report: Kp2cReport): Kp2cReport["readings"] {
-  const uniqueFromReadings = new Set(
-    report.readings.map((r) => normalizeTimeKey(r.observedTime)).filter(Boolean)
-  );
-  if (report.rawText) {
-    const fromRaw = parseReadingsFromRawText(report.rawText);
-    const uniqueFromRaw = new Set(
-      fromRaw.map((r) => normalizeTimeKey(r.observedTime)).filter(Boolean)
-    );
-    if (
-      uniqueFromRaw.size > uniqueFromReadings.size ||
-      (uniqueFromRaw.size === uniqueFromReadings.size && fromRaw.length > report.readings.length)
-    ) {
-      return fromRaw;
-    }
+  if (!report.rawText) return report.readings;
+
+  const fromRaw = parseReadingsFromRawText(report.rawText);
+  if (fromRaw.length === 0) return report.readings;
+  if (report.readings.length === 0) return fromRaw;
+
+  const merged = new Map<string, Kp2cReport["readings"][number]>();
+  for (const r of fromRaw) {
+    const timeKey = normalizeTimeKey(r.observedTime);
+    if (!timeKey) continue;
+    merged.set(`${r.stationId}:${timeKey}`, { ...r, observedTime: timeKey });
   }
-  return report.readings;
+  for (const r of report.readings) {
+    const timeKey = normalizeTimeKey(r.observedTime);
+    if (!timeKey) continue;
+    merged.set(`${r.stationId}:${timeKey}`, { ...r, observedTime: timeKey });
+  }
+  return [...merged.values()];
 }
 
 /**
@@ -539,19 +632,21 @@ export function parseReadingsFromRawText(rawText: string) {
     const line = rawLine.trim().replace(/^[\s*_~•-]+|[\s*_~]+$/g, "").trim();
     if (!line) continue;
 
-    if (/^hulu\s+cileungsi/i.test(line)) {
+    const isSiagaLine = /[:;\-–—]\s*(normal|siaga)/i.test(line);
+
+    if (/^(?:pos\s+)?(?:hulu\s+)?cileungsi\b/i.test(line) && !isSiagaLine) {
       currentStation = "cileungsi";
       continue;
     }
-    if (/^hulu\s+cikeas/i.test(line)) {
+    if (/^(?:pos\s+)?(?:hulu\s+)?cikeas\b/i.test(line) && !isSiagaLine) {
       currentStation = "cikeas";
       continue;
     }
-    if (/pertemuan\s+cileungsi|^\s*p2c\b/i.test(line) && !/p2c\s*:/i.test(line)) {
+    if (/pertemuan\s+cileungsi|^\s*p2c\b/i.test(line) && !isSiagaLine) {
       currentStation = "p2c";
       continue;
     }
-    if (/(?:bawah\s+)?bendung\s+bekasi/i.test(line) && !/:\s*(normal|siaga)/i.test(line)) {
+    if (/(?:bawah\s+)?bendung\s+bekasi/i.test(line) && !isSiagaLine) {
       currentStation = "bekasi";
       continue;
     }
@@ -562,12 +657,16 @@ export function parseReadingsFromRawText(rawText: string) {
 
     if (!currentStation) continue;
     const match = line.match(
-      /^jam\s+(\d{1,2})[.:,\s]+(\d{2})\s+tma\s+(?:[<>≤≥]\s*)?(\d+)(\+*)\s*(?:\(([^)]*)\)?)?/i
+      /^(?:jam\s+|pukul\s+)?(\d{1,2})\s*[.:,\s]\s*(\d{2})\s*(?:wib\s*)?(?:tma\s*[:=]?\s*)(?:[<>≤≥]\s*)?(\d+)(\+*)\s*(?:\(([^)]*)\)?)?/i
     );
     if (!match) continue;
 
-    const hh = match[1].padStart(2, "0");
-    const mm = match[2];
+    const hour = Number(match[1]);
+    const minute = Number(match[2]);
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) continue;
+
+    const hh = String(hour).padStart(2, "0");
+    const mm = String(minute).padStart(2, "0");
     const tmaCm = Number(match[3]);
     const isPlus = Boolean(match[4] && match[4].length > 0);
     const weather = (match[5] ?? "").trim();
@@ -802,24 +901,7 @@ export function buildDailyChartGroups(history: Kp2cReport[]): DailyChartGroup[] 
       }
     }
 
-    let sourceReadings = report.readings;
-    const uniqueFromReadings = new Set(
-      sourceReadings.map((r) => normalizeTimeKey(r.observedTime)).filter(Boolean)
-    );
-    if (report.rawText) {
-      const fromRaw = parseReadingsFromRawText(report.rawText);
-      if (fromRaw.length > 0) {
-        const uniqueFromRaw = new Set(
-          fromRaw.map((r) => normalizeTimeKey(r.observedTime)).filter(Boolean)
-        );
-        if (
-          uniqueFromRaw.size > uniqueFromReadings.size ||
-          (uniqueFromRaw.size === uniqueFromReadings.size && fromRaw.length > sourceReadings.length)
-        ) {
-          sourceReadings = fromRaw;
-        }
-      }
-    }
+    const sourceReadings = getEffectiveReadings(report);
 
     const annotated = annotateReadingRollover(sourceReadings);
     let latestItem: AnnotatedReading | null = null;

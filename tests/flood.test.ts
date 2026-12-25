@@ -5,6 +5,9 @@ import {
   classifyP2CLevel,
   formatTma,
   getArrivalWindowText,
+  getEffectiveReadings,
+  getLatestDayMergedReadings,
+  getLatestStationReadingAcrossHistory,
   getPrimaryStation,
   projectP2CPeak,
   evaluateAlertTrigger,
@@ -379,4 +382,64 @@ Jam 19.00 tma 200`;
     const min95Ago = new Date(now - 95 * 60_000).toISOString();
     expect(isReportDataStale(min95Ago, "ok", "NORMAL", now)).toBe(true);
   });
+
+  it("falls back across history when latestReport omits Bendung Bekasi", () => {
+    const earlierReport: Kp2cReport = {
+      tweetId: "r1",
+      tweetUrl: "https://x.com/kp2c_info",
+      postedAt: "2026-12-25T06:00:00Z",
+      rawText: "Jumat, 25/12/2026",
+      summaryLevel: "NORMAL",
+      readings: [
+        { stationId: "cileungsi", normalLimitCm: 100, observedTime: "13.00", tmaCm: 60, weather: "" },
+        { stationId: "bekasi", normalLimitCm: 250, observedTime: "13.00", tmaCm: 215, weather: "mendung" },
+      ],
+    };
+
+    const latestPartialReport: Kp2cReport = {
+      tweetId: "r2",
+      tweetUrl: "https://x.com/kp2c_info",
+      postedAt: "2026-12-25T07:00:00Z",
+      rawText: "Jumat, 25/12/2026",
+      summaryLevel: "NORMAL",
+      readings: [
+        { stationId: "cileungsi", normalLimitCm: 100, observedTime: "14.00", tmaCm: 65, weather: "" },
+        { stationId: "cikeas", normalLimitCm: 200, observedTime: "14.00", tmaCm: 130, weather: "" },
+        { stationId: "p2c", normalLimitCm: 350, observedTime: "14.00", tmaCm: 160, weather: "" },
+      ],
+    };
+
+    const history = [earlierReport, latestPartialReport];
+    const bekasiLatest = getLatestStationReadingAcrossHistory(latestPartialReport, history, "bekasi");
+    expect(bekasiLatest?.tmaCm).toBe(215);
+    expect(bekasiLatest?.observedTime).toBe("13.00");
+
+    const mergedDay = getLatestDayMergedReadings(latestPartialReport, history);
+    const bekasiDay = mergedDay.filter((r) => r.stationId === "bekasi");
+    expect(bekasiDay).toHaveLength(1);
+    expect(bekasiDay[0].tmaCm).toBe(215);
+  });
+
+  it("merges report.readings and rawText without dropping Bendung Bekasi", () => {
+    const report: Kp2cReport = {
+      tweetId: "r3",
+      tweetUrl: "https://x.com/kp2c_info",
+      postedAt: "2026-12-25T08:00:00Z",
+      rawText: `Hulu Cileungsi
+Jam 13.00 tma 50 (terang)
+Jam 14.00 tma 55 (terang)
+
+Bawah Bendung Bekasi
+14.00 WIB tma: 210 (mendung)`,
+      summaryLevel: "NORMAL",
+      readings: [
+        { stationId: "cileungsi", normalLimitCm: 100, observedTime: "14.00", tmaCm: 55, weather: "" },
+      ],
+    };
+
+    const effective = getEffectiveReadings(report);
+    expect(effective.some((r) => r.stationId === "cileungsi" && r.observedTime === "13.00")).toBe(true);
+    expect(effective.some((r) => r.stationId === "bekasi" && r.tmaCm === 210)).toBe(true);
+  });
 });
+

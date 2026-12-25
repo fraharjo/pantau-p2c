@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   classifyP2CLevel,
-  getLatestStationTma,
+  getLatestStationTmaAcrossHistory,
   isDataStale,
   projectP2CPeak,
 } from "@/lib/flood";
@@ -19,9 +19,9 @@ export async function GET() {
     ]);
 
     const latestReport = history[0] ?? null;
-    const cileungsiCm = latestReport ? (getLatestStationTma(latestReport, "cileungsi") ?? 50) : 50;
-    const cikeasCm = latestReport ? (getLatestStationTma(latestReport, "cikeas") ?? 140) : 140;
-    const p2cCm = latestReport ? (getLatestStationTma(latestReport, "p2c") ?? 170) : 170;
+    const cileungsiCm = getLatestStationTmaAcrossHistory(latestReport, history, "cileungsi") ?? 50;
+    const cikeasCm = getLatestStationTmaAcrossHistory(latestReport, history, "cikeas") ?? 140;
+    const p2cCm = getLatestStationTmaAcrossHistory(latestReport, history, "p2c") ?? 170;
 
     const projectedP2CPeakCm = projectP2CPeak(cileungsiCm, cikeasCm);
     const effectiveP2CLevel = classifyP2CLevel(Math.max(p2cCm, projectedP2CPeakCm));
