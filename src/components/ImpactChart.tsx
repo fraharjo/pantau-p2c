@@ -297,6 +297,44 @@ export default function ImpactChart({
     };
   })();
 
+  const getInspectedStationData = (stationId: StationId) => {
+    const directVal = inspected ? inspected[stationId] : null;
+    if (directVal !== null) {
+      return {
+        value: directVal,
+        explicitLevel: inspected?.levels[stationId],
+        weather: inspected?.weather[stationId] ?? "",
+        fallbackTime: null as string | null,
+      };
+    }
+    if (inspected && !inspected.isFuture) {
+      const limitIdx = Math.min(inspectedIdx, safePoints.length - 1);
+      for (let i = limitIdx; i >= 0; i--) {
+        const pt = safePoints[i];
+        const v = pt[stationId];
+        if (v !== null && v !== undefined) {
+          return {
+            value: v,
+            explicitLevel: pt.levels?.[stationId],
+            weather: pt.weather?.[stationId] ?? "",
+            fallbackTime: pt.label,
+          };
+        }
+      }
+    }
+    return {
+      value: null as number | null,
+      explicitLevel: inspected?.levels[stationId],
+      weather: inspected?.weather[stationId] ?? "",
+      fallbackTime: null as string | null,
+    };
+  };
+
+  const cilData = getInspectedStationData("cileungsi");
+  const cikData = getInspectedStationData("cikeas");
+  const p2cData = getInspectedStationData("p2c");
+  const bekData = getInspectedStationData("bekasi");
+
   const detailRows: Array<{
     id: StationId;
     name: string;
@@ -305,46 +343,51 @@ export default function ImpactChart({
     value: number | null;
     explicitLevel: AlertLevel | undefined;
     weather: string;
+    fallbackTime: string | null;
   }> = [
     {
       id: "cileungsi",
       name: "Hulu Cileungsi",
       barColor: "#B8336A",
       valueColor:
-        (inspected?.cileungsi ?? 0) > 100 ? "text-[#D99B00]" : "text-[#B8336A]",
-      value: inspected?.cileungsi ?? null,
-      explicitLevel: inspected?.levels.cileungsi,
-      weather: inspected?.weather.cileungsi ?? "",
+        (cilData.value ?? 0) > 100 ? "text-[#D99B00]" : "text-[#B8336A]",
+      value: cilData.value,
+      explicitLevel: cilData.explicitLevel,
+      weather: cilData.weather,
+      fallbackTime: cilData.fallbackTime,
     },
     {
       id: "cikeas",
       name: "Hulu Cikeas",
       barColor: "#34526E",
       valueColor:
-        (inspected?.cikeas ?? 0) > 200 ? "text-[#E56B00]" : "text-[#34526E]",
-      value: inspected?.cikeas ?? null,
-      explicitLevel: inspected?.levels.cikeas,
-      weather: inspected?.weather.cikeas ?? "",
+        (cikData.value ?? 0) > 200 ? "text-[#E56B00]" : "text-[#34526E]",
+      value: cikData.value,
+      explicitLevel: cikData.explicitLevel,
+      weather: cikData.weather,
+      fallbackTime: cikData.fallbackTime,
     },
     {
       id: "p2c",
       name: "Pertemuan Cileungsi–Cikeas (P2C)",
       barColor: "#5E3A9C",
       valueColor:
-        (inspected?.p2c ?? 0) > 350 ? "text-[#D99B00]" : "text-[#5E3A9C]",
-      value: inspected?.p2c ?? null,
-      explicitLevel: inspected?.levels.p2c,
-      weather: inspected?.weather.p2c ?? "",
+        (p2cData.value ?? 0) > 350 ? "text-[#D99B00]" : "text-[#5E3A9C]",
+      value: p2cData.value,
+      explicitLevel: p2cData.explicitLevel,
+      weather: p2cData.weather,
+      fallbackTime: p2cData.fallbackTime,
     },
     {
       id: "bekasi",
       name: "Bawah Bendung Bekasi",
       barColor: "#0E8A7D",
       valueColor:
-        (inspected?.bekasi ?? 0) > 250 ? "text-[#D99B00]" : "text-[#0E8A7D]",
-      value: inspected?.bekasi ?? null,
-      explicitLevel: inspected?.levels.bekasi,
-      weather: inspected?.weather.bekasi ?? "",
+        (bekData.value ?? 0) > 250 ? "text-[#D99B00]" : "text-[#0E8A7D]",
+      value: bekData.value,
+      explicitLevel: bekData.explicitLevel,
+      weather: bekData.weather,
+      fallbackTime: bekData.fallbackTime,
     },
   ];
 
@@ -741,7 +784,11 @@ export default function ImpactChart({
                         {info.statusText}
                       </span>
                       <span className="text-[#A0B0AB]">·</span>
-                      <span className="text-[#5F6B66]">{info.limitText}</span>
+                      <span className="text-[#5F6B66]">
+                        {row.fallbackTime
+                          ? `Pukul ${row.fallbackTime} · ${info.limitText}`
+                          : info.limitText}
+                      </span>
                     </div>
                     {row.weather && (
                       <span className="inline-flex items-center mt-1 px-2 py-0.5 rounded-md bg-[#F2F5F4] text-[10.5px] font-medium text-[#5F6B66]">
