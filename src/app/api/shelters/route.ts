@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { isAdminRequestAuthorized } from "@/lib/admin-server";
+import { MOCK_SHELTERS } from "@/lib/mock-map-data";
 import { getStore } from "@/lib/store";
 import { checkPublicSubmissionGuard } from "@/lib/submission-guard";
 
@@ -43,7 +44,8 @@ export async function GET(req: NextRequest) {
     const includeAll = req.nextUrl.searchParams.get("all") === "1";
     const isAdmin = includeAll ? await isAdminRequestAuthorized(req) : false;
     const store = getStore();
-    const shelters = await store.getShelters(isAdmin);
+    const realShelters = await store.getShelters(isAdmin);
+    const shelters = [...realShelters, ...MOCK_SHELTERS];
     return NextResponse.json({ shelters });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Gagal memuat posko evakuasi";
