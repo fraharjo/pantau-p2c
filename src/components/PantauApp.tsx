@@ -64,7 +64,8 @@ const SEVERITY_LABEL: Record<StationBarSeverity, string> = {
 };
 
 const STATION_ORDER: StationId[] = ["cileungsi", "cikeas", "p2c", "bekasi"];
-const MAP_REPORTS_PER_PAGE = 3;
+const MAP_REPORTS_PER_PAGE = 20;
+const SHELTERS_PER_PAGE = 20;
 
 function prdBannerStyle(level: StationBarSeverity) {
   if (level === "SIAGA_1") {
@@ -297,6 +298,7 @@ export default function PantauApp() {
   const [floodReports, setFloodReports] = useState<FloodAreaReport[]>([]);
   const [mapDateFilter, setMapDateFilter] = useState<MapDateFilter>("all");
   const [mapPage, setMapPage] = useState(1);
+  const [shelterPage, setShelterPage] = useState(1);
   const [mapFocusReport, setMapFocusReport] = useState<{
     id: string;
     lat: number;
@@ -710,6 +712,13 @@ export default function PantauApp() {
     const start = (safeMapPage - 1) * MAP_REPORTS_PER_PAGE;
     return filteredMapReports.slice(start, start + MAP_REPORTS_PER_PAGE);
   }, [filteredMapReports, safeMapPage]);
+
+  const totalShelterPages = Math.max(1, Math.ceil(shelters.length / SHELTERS_PER_PAGE));
+  const safeShelterPage = Math.min(shelterPage, totalShelterPages);
+  const paginatedShelters = useMemo(() => {
+    const start = (safeShelterPage - 1) * SHELTERS_PER_PAGE;
+    return shelters.slice(start, start + SHELTERS_PER_PAGE);
+  }, [shelters, safeShelterPage]);
 
   function openStationInGrafik(id: StationId) {
     setSelectedBarStation(id);
@@ -2319,7 +2328,7 @@ export default function PantauApp() {
                     </p>
                   ) : (
                     <div className="space-y-2.5">
-                      {shelters.map((s) => {
+                      {paginatedShelters.map((s) => {
                         const statusPill =
                           s.status === "Aktif"
                             ? "bg-[#ECFDF3] text-[#168055] border-[#BBF7D0]"
@@ -2398,6 +2407,31 @@ export default function PantauApp() {
                           </div>
                         );
                       })}
+                    </div>
+                  )}
+
+                  {/* 1-line Pagination matching Laporan Warga */}
+                  {totalShelterPages > 1 && (
+                    <div className="flex items-center justify-between gap-2 pt-1 whitespace-nowrap">
+                      <button
+                        type="button"
+                        disabled={safeShelterPage <= 1}
+                        onClick={() => setShelterPage((p) => Math.max(1, p - 1))}
+                        className="min-h-[36px] px-3 py-1 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-xs font-semibold text-[#181D1B] disabled:opacity-40"
+                      >
+                        Sebelumnya
+                      </button>
+                      <span className="text-xs font-semibold text-[#6B7772]">
+                        Hal. {safeShelterPage} / {totalShelterPages}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={safeShelterPage >= totalShelterPages}
+                        onClick={() => setShelterPage((p) => Math.min(totalShelterPages, p + 1))}
+                        className="min-h-[36px] px-3 py-1 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-xs font-semibold text-[#181D1B] disabled:opacity-40"
+                      >
+                        Selanjutnya
+                      </button>
                     </div>
                   )}
                 </div>
