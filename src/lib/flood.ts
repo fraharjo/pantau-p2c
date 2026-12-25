@@ -511,12 +511,15 @@ export function getEffectiveReadings(report: Kp2cReport): Kp2cReport["readings"]
   const uniqueFromReadings = new Set(
     report.readings.map((r) => normalizeTimeKey(r.observedTime)).filter(Boolean)
   );
-  if (uniqueFromReadings.size < 2 && report.rawText) {
+  if (report.rawText) {
     const fromRaw = parseReadingsFromRawText(report.rawText);
     const uniqueFromRaw = new Set(
       fromRaw.map((r) => normalizeTimeKey(r.observedTime)).filter(Boolean)
     );
-    if (uniqueFromRaw.size >= 2) {
+    if (
+      uniqueFromRaw.size > uniqueFromReadings.size ||
+      (uniqueFromRaw.size === uniqueFromReadings.size && fromRaw.length > report.readings.length)
+    ) {
       return fromRaw;
     }
   }
@@ -533,7 +536,7 @@ export function parseReadingsFromRawText(rawText: string) {
   let currentStation: StationId | null = null;
 
   for (const rawLine of rawText.split(/\r?\n/)) {
-    const line = rawLine.trim();
+    const line = rawLine.trim().replace(/^[\s*_~•-]+|[\s*_~]+$/g, "").trim();
     if (!line) continue;
 
     if (/^hulu\s+cileungsi/i.test(line)) {
@@ -597,12 +600,15 @@ export function buildChartSeries(
     const uniqueFromReadings = new Set(
       sourceReadings.map((r) => normalizeTimeKey(r.observedTime)).filter(Boolean)
     );
-    if (uniqueFromReadings.size < 2 && latestReport.rawText) {
+    if (latestReport.rawText) {
       const fromRaw = parseReadingsFromRawText(latestReport.rawText);
       const uniqueFromRaw = new Set(
         fromRaw.map((r) => normalizeTimeKey(r.observedTime)).filter(Boolean)
       );
-      if (uniqueFromRaw.size >= 2) {
+      if (
+        uniqueFromRaw.size > uniqueFromReadings.size ||
+        (uniqueFromRaw.size === uniqueFromReadings.size && fromRaw.length > sourceReadings.length)
+      ) {
         sourceReadings = fromRaw;
       }
     }
@@ -800,13 +806,16 @@ export function buildDailyChartGroups(history: Kp2cReport[]): DailyChartGroup[] 
     const uniqueFromReadings = new Set(
       sourceReadings.map((r) => normalizeTimeKey(r.observedTime)).filter(Boolean)
     );
-    if (uniqueFromReadings.size < 2 && report.rawText) {
+    if (report.rawText) {
       const fromRaw = parseReadingsFromRawText(report.rawText);
       if (fromRaw.length > 0) {
         const uniqueFromRaw = new Set(
           fromRaw.map((r) => normalizeTimeKey(r.observedTime)).filter(Boolean)
         );
-        if (uniqueFromRaw.size >= uniqueFromReadings.size) {
+        if (
+          uniqueFromRaw.size > uniqueFromReadings.size ||
+          (uniqueFromRaw.size === uniqueFromReadings.size && fromRaw.length > sourceReadings.length)
+        ) {
           sourceReadings = fromRaw;
         }
       }
