@@ -1,0 +1,2298 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Siaga P2C — Desktop Dashboard Pantauan Sungai Cileungsi–Cikeas</title>
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet 1.9.4 CSS & JS via cdnjs -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="anonymous" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin="anonymous"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Custom Range Slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: #E2E8F0;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #1F655E;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #1F655E;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+      cursor: pointer;
+    }
+
+    /* Leaflet Custom Pins */
+    .flood-pin-wrap { position: relative; display: flex; align-items: center; justify-content: center; }
+    .flood-pin-pulse {
+      position: absolute; width: 26px; height: 26px; border-radius: 9999px; opacity: 0.38;
+      animation: pinPulse 1.9s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
+    .flood-pin-dot {
+      position: relative; width: 15px; height: 15px; border-radius: 9999px;
+      border: 2.5px solid #ffffff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+    @keyframes pinPulse {
+      0% { transform: scale(0.65); opacity: 0.55; }
+      75% { transform: scale(1.45); opacity: 0; }
+      100% { transform: scale(1.45); opacity: 0; }
+    }
+
+    .shelter-pin-box {
+      width: 32px; height: 32px; border-radius: 9px; border: 2.5px solid #ffffff;
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.28);
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .user-gps-wrap { position: relative; display: flex; align-items: center; justify-content: center; }
+    .user-gps-radar {
+      position: absolute; width: 34px; height: 34px; border-radius: 9999px;
+      background-color: #3B82F6; opacity: 0.4; animation: gpsRadar 1.8s ease-out infinite;
+    }
+    .user-gps-dot {
+      position: relative; width: 16px; height: 16px; border-radius: 9999px;
+      background-color: #2563EB; border: 3px solid #ffffff; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.55);
+    }
+    @keyframes gpsRadar {
+      0% { transform: scale(0.5); opacity: 0.65; }
+      100% { transform: scale(1.8); opacity: 0; }
+    }
+
+    .leaflet-container { font-family: 'Plus Jakarta Sans', system-ui, sans-serif !important; z-index: 1 !important; }
+    .leaflet-popup-content-wrapper { border-radius: 16px !important; padding: 4px 2px !important; box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.22) !important; }
+    .leaflet-popup-content { width: auto !important; min-width: 215px !important; max-width: 250px !important; margin: 14px 16px !important; word-break: normal !important; overflow-wrap: break-word !important; }
+    .leaflet-container a.leaflet-popup-close-button { top: 10px !important; right: 10px !important; color: #64748b !important; font-size: 18px !important; }
+  </style>
+</head>
+<body class="bg-[#F4F6F5] text-[#181D1B] antialiased font-sans">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="pointer-events-none fixed bottom-6 right-6 z-[120] opacity-0 translate-y-2 transition-all duration-300">
+    <div class="rounded-xl bg-[#181D1B] text-white text-xs font-semibold px-4 py-3 shadow-xl flex items-center gap-2.5 whitespace-nowrap">
+      <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+      <span id="toast-text">Info</span>
+    </div>
+  </div>
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebar-backdrop" onclick="toggleMobileSidebar(false)" class="hidden fixed inset-0 bg-black/40 z-40 lg:hidden"></div>
+
+  <!-- ===================================================== -->
+  <!-- DESKTOP SHELL: FIXED LEFT SIDEBAR + MAIN AREA         -->
+  <!-- ===================================================== -->
+  <div class="min-h-screen flex">
+
+    <!-- 1. FIXED LEFT SIDEBAR (256px) -->
+    <aside id="desktop-sidebar" class="fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-[#E5E7EB] flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+      <div>
+        <!-- Brand Header -->
+        <div class="h-16 px-5 flex items-center justify-between border-b border-[#E5E7EB]">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-[#1F655E] flex items-center justify-center shadow-sm shrink-0">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 7c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+                <path d="M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+                <path d="M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <p class="text-[16px] font-extrabold tracking-tight text-[#181D1B] leading-tight">Siaga P2C</p>
+              <p class="text-[11px] font-medium text-[#5F6B66] truncate">Sungai Cileungsi–Cikeas</p>
+            </div>
+          </div>
+          <button type="button" onclick="toggleMobileSidebar(false)" class="lg:hidden p-1.5 rounded-lg text-gray-500 hover:bg-gray-100" aria-label="Tutup menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <!-- Navigation Menu (5 Main Items) -->
+        <nav class="p-3.5 space-y-1">
+          <button type="button" onclick="switchView('beranda')" id="nav-beranda"
+            class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-[13.5px] font-bold text-left transition-colors bg-[#1F655E] text-white shadow-sm">
+            <span class="flex items-center gap-3 min-w-0">
+              <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+              <span class="truncate">Beranda</span>
+            </span>
+          </button>
+
+          <button type="button" onclick="switchView('grafik')" id="nav-grafik"
+            class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-left transition-colors text-[#4A5651] hover:bg-[#F4F6F5] hover:text-[#181D1B]">
+            <span class="flex items-center gap-3 min-w-0">
+              <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+              <span class="truncate">Grafik &amp; Simulasi</span>
+            </span>
+          </button>
+
+          <button type="button" onclick="switchView('peta')" id="nav-peta"
+            class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-left transition-colors text-[#4A5651] hover:bg-[#F4F6F5] hover:text-[#181D1B]">
+            <span class="flex items-center gap-3 min-w-0">
+              <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+              <span class="truncate">Peta &amp; Posko</span>
+            </span>
+            <span id="sidebar-map-count" class="shrink-0 text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#FEF2F2] text-[#C81E1E]">6</span>
+          </button>
+
+          <button type="button" onclick="switchView('kp2c')" id="nav-kp2c"
+            class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-left transition-colors text-[#4A5651] hover:bg-[#F4F6F5] hover:text-[#181D1B]">
+            <span class="flex items-center gap-3 min-w-0">
+              <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              <span class="truncate">Laporan KP2C</span>
+            </span>
+          </button>
+
+          <button type="button" onclick="switchView('notif')" id="nav-notif"
+            class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-left transition-colors text-[#4A5651] hover:bg-[#F4F6F5] hover:text-[#181D1B]">
+            <span class="flex items-center gap-3 min-w-0">
+              <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              <span class="truncate">Notifikasi</span>
+            </span>
+            <span class="shrink-0 w-2 h-2 rounded-full bg-[#E56B00]"></span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Sidebar Footer: Live Update + Portal Admin -->
+      <div class="p-4 border-t border-[#E5E7EB] space-y-3 bg-[#FAFBFB]">
+        <div class="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3 space-y-1">
+          <div class="flex items-center gap-1.5">
+            <span class="relative flex h-2 w-2 shrink-0">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#168055] opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2 w-2 bg-[#168055]"></span>
+            </span>
+            <span class="text-[11px] font-extrabold text-[#168055] uppercase tracking-wide">Live Data KP2C</span>
+          </div>
+          <p class="text-[11.5px] font-semibold text-[#181D1B] leading-snug">Rabu, 23 Des · 22.30 WIB</p>
+        </div>
+
+        <button type="button" onclick="switchView('admin')" id="nav-admin"
+          class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border border-[#DCE1DC] bg-white hover:bg-[#F4F6F5] text-[13px] font-bold text-[#4A5651] text-left transition-colors">
+          <span class="flex items-center gap-3 min-w-0">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span class="truncate">Portal Admin</span>
+          </span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- 2. MAIN CONTENT COLUMN -->
+    <div class="flex-1 lg:pl-64 flex flex-col min-w-0">
+
+      <!-- STICKY TOP HEADER BAR (h-16) -->
+      <header class="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-md border-b border-[#E5E7EB] px-4 lg:px-7 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <button type="button" onclick="toggleMobileSidebar(true)" class="lg:hidden p-2 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50" aria-label="Buka menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div class="min-w-0">
+            <h1 id="topbar-title" class="text-[17px] lg:text-[18px] font-extrabold text-[#181D1B] leading-tight truncate">Beranda Pantauan TMA</h1>
+            <p id="topbar-subtitle" class="text-[12px] font-medium text-[#5F6B66] truncate hidden sm:block">Ringkasan status 4 pos pantau koridor Sungai Cileungsi–Cikeas–Bekasi</p>
+          </div>
+        </div>
+
+        <!-- 3 Quick Action Buttons -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" onclick="openShareModal()"
+            class="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#1F655E] bg-white hover:bg-[#F1F7F6] active:scale-95 transition px-3.5 py-2 text-[12.5px] font-bold text-[#1F655E] whitespace-nowrap">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+            <span>Bagikan Status</span>
+          </button>
+
+          <button type="button" onclick="openReportModal()"
+            class="inline-flex items-center gap-1.5 rounded-xl bg-[#C81E1E] hover:bg-[#991B1B] active:scale-95 transition px-3.5 py-2 text-[12.5px] font-bold text-white shadow-sm whitespace-nowrap">
+            <span>+ Lapor Banjir</span>
+          </button>
+
+          <button type="button" onclick="openEmergencyModal()"
+            class="inline-flex items-center gap-1.5 rounded-xl bg-[#FEF2F2] hover:bg-[#FEE2E2] active:scale-95 transition border border-[#FECACA] px-3.5 py-2 text-[12.5px] font-bold text-[#C81E1E] whitespace-nowrap">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+            <span>Darurat 112</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- MAIN WORKSPACE CONTAINER -->
+      <main class="flex-1 p-4 lg:p-7 max-w-[1440px] w-full mx-auto">
+
+        <!-- ================================================= -->
+        <!-- VIEW 1: BERANDA (Overview Dashboard)              -->
+        <!-- ================================================= -->
+        <section id="view-beranda" class="space-y-6">
+
+          <!-- Full-Width Alert Banner -->
+          <div class="rounded-2xl bg-[#FFF7ED] border border-[#FDBA74] p-4 lg:px-5 lg:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+            <div class="flex items-start sm:items-center gap-3.5">
+              <div class="w-10 h-10 rounded-xl bg-[#E56B00] text-white flex items-center justify-center shrink-0 shadow-sm">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              </div>
+              <div>
+                <h2 class="text-[15.5px] font-extrabold text-[#9A3412] leading-snug">Siaga 2 di Hulu Cikeas (320 cm) · Estimasi air tiba di P2C pukul 00.30–01.30 WIB</h2>
+                <p class="text-[12.5px] font-medium text-[#C2410C] mt-0.5">Air kiriman belum sampai P2C, namun bisa mulai naik sejak 00.30 WIB. Warga bantaran sungai harap bersiap.</p>
+              </div>
+            </div>
+            <button type="button" onclick="openShareModal()"
+              class="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#E56B00] hover:bg-[#C2410C] active:scale-95 transition px-4 py-2.5 text-[12.5px] font-bold text-white shadow-sm whitespace-nowrap">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+              <span>Bagikan Status</span>
+            </button>
+          </div>
+
+          <!-- 4-Column KPI Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <!-- KPI 1: Hulu Cileungsi -->
+            <button type="button" onclick="switchView('grafik')" class="text-left rounded-2xl bg-white border border-[#E5E7EB] hover:border-[#1F655E]/40 p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[14px] font-bold text-[#181D1B]">Hulu Cileungsi</span>
+                <span class="rounded-full bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-0.5 text-[11px] font-bold text-[#168055]">Normal</span>
+              </div>
+              <div class="flex items-baseline gap-1.5">
+                <span class="text-[34px] font-extrabold font-mono text-[#181D1B] leading-none">80</span>
+                <span class="text-[12.5px] font-medium text-[#5F6B66]">cm · batas 100</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-[#E9EEEC] overflow-hidden"><div class="h-full rounded-full bg-[#168055]" style="width: 80%"></div></div>
+              <p class="text-[11.5px] font-medium text-[#5F6B66]">Waktu tempuh ke P2C: 3–4 jam</p>
+            </button>
+
+            <!-- KPI 2: Hulu Cikeas (Siaga 2 Highlight) -->
+            <button type="button" onclick="switchView('grafik')" class="text-left rounded-2xl bg-[#FFF7ED] border-2 border-[#E56B00] p-5 shadow-[0_4px_14px_rgba(229,107,0,0.12)] transition space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[14px] font-extrabold text-[#181D1B]">Hulu Cikeas</span>
+                <span class="rounded-full bg-[#E56B00] px-2.5 py-0.5 text-[11px] font-extrabold text-white">Siaga 2</span>
+              </div>
+              <div class="flex items-baseline gap-1.5">
+                <span class="text-[34px] font-extrabold font-mono text-[#9A3412] leading-none">320</span>
+                <span class="text-[12.5px] font-semibold text-[#C2410C]">cm · batas 200</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-[#FED7AA] overflow-hidden"><div class="h-full rounded-full bg-[#E56B00]" style="width: 100%"></div></div>
+              <p class="text-[11.5px] font-semibold text-[#9A3412]">Waktu tempuh ke P2C: 2–3 jam</p>
+            </button>
+
+            <!-- KPI 3: P2C -->
+            <button type="button" onclick="switchView('grafik')" class="text-left rounded-2xl bg-white border border-[#E5E7EB] hover:border-[#1F655E]/40 p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[14px] font-bold text-[#181D1B]">P2C</span>
+                <span class="rounded-full bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-0.5 text-[11px] font-bold text-[#168055]">Normal</span>
+              </div>
+              <div class="flex items-baseline gap-1.5">
+                <span class="text-[34px] font-extrabold font-mono text-[#181D1B] leading-none">250</span>
+                <span class="text-[12.5px] font-medium text-[#5F6B66]">cm · batas 350</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-[#E9EEEC] overflow-hidden"><div class="h-full rounded-full bg-[#168055]" style="width: 71.4%"></div></div>
+              <p class="text-[11.5px] font-medium text-[#5F6B66]">Pertemuan Cileungsi–Cikeas</p>
+            </button>
+
+            <!-- KPI 4: Bawah Bendung Bekasi -->
+            <button type="button" onclick="switchView('grafik')" class="text-left rounded-2xl bg-white border border-[#E5E7EB] hover:border-[#1F655E]/40 p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[14px] font-bold text-[#181D1B]">Bawah Bendung Bekasi</span>
+                <span class="rounded-full bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-0.5 text-[11px] font-bold text-[#168055]">Normal</span>
+              </div>
+              <div class="flex items-baseline gap-1.5">
+                <span class="text-[34px] font-extrabold font-mono text-[#181D1B] leading-none">230</span>
+                <span class="text-[12.5px] font-medium text-[#5F6B66]">cm · batas 250</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-[#E9EEEC] overflow-hidden"><div class="h-full rounded-full bg-[#168055]" style="width: 92%"></div></div>
+              <p class="text-[11.5px] font-medium text-[#5F6B66]">Dari P2C: 1,5–2 jam</p>
+            </button>
+          </div>
+
+          <!-- 12-Column Split Row: Bar Chart (7 cols) + Recent Feed & CTA (5 cols) -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Left 7 cols: Daily Hourly Bar Chart -->
+            <div class="lg:col-span-7 rounded-2xl bg-white border border-[#E5E7EB] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] flex flex-col justify-between space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 id="bar-chart-title" class="text-[16px] font-extrabold text-[#181D1B]">Hulu Cikeas hari ini (cm)</h3>
+                  <p id="bar-chart-subtitle" class="text-[12px] font-medium text-[#5F6B66] mt-0.5">Batas normal: 200 cm · Status terbaru KP2C: Siaga 2</p>
+                </div>
+                <div id="bar-station-tabs" class="flex items-center gap-1.5 flex-wrap"></div>
+              </div>
+
+              <div id="bar-chart-bars" class="pt-6 pb-2 border-b border-[#E5E7EB] flex items-end justify-between gap-3 h-[240px]"></div>
+
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px] font-medium text-[#5F6B66]">
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#168055]"></span>Normal</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#2563EB]"></span>Siaga 4</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#D99B00]"></span>Siaga 3 / Di atas normal</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#E56B00]"></span>Siaga 2</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#C81E1E]"></span>Siaga 1</span>
+              </div>
+            </div>
+
+            <!-- Right 5 cols: Recent Flood Reports Feed + Compact CTA -->
+            <div class="lg:col-span-5 flex flex-col gap-4">
+              <div class="rounded-2xl bg-white border border-[#E5E7EB] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] flex-1 flex flex-col justify-between space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="text-[15.5px] font-extrabold text-[#181D1B]">Laporan Banjir Warga Terbaru</h3>
+                  <button type="button" onclick="switchView('peta')" class="text-[12px] font-bold text-[#1F655E] hover:underline whitespace-nowrap">Buka Peta Lengkap →</button>
+                </div>
+                <div id="beranda-recent-feed" class="divide-y divide-gray-100"></div>
+              </div>
+
+              <!-- Compact CTA Card -->
+              <div class="rounded-2xl bg-white border border-[#E5E7EB] p-4 shadow-[0_1px_3px_rgba(0,0,0,0.03)] flex items-center justify-between gap-4">
+                <div>
+                  <p class="text-[14px] font-extrabold text-[#181D1B]">Daerah kamu terdampak banjir?</p>
+                  <p class="text-[12px] text-[#5F6B66] mt-0.5">Bantu warga lain dengan menandai titik genangan di peta.</p>
+                </div>
+                <button type="button" onclick="openReportModal()" class="shrink-0 rounded-xl bg-[#C81E1E] hover:bg-[#991B1B] active:scale-95 transition text-white text-[12.5px] font-bold px-4 py-2.5 shadow-sm whitespace-nowrap">
+                  Lapor Banjir
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================= -->
+        <!-- VIEW 2: GRAFIK & SIMULASI                         -->
+        <!-- ================================================= -->
+        <section id="view-grafik" class="hidden space-y-6">
+
+          <!-- 5-Day Date Strip Selector -->
+          <div class="rounded-2xl bg-white border border-[#E5E7EB] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-[15px] font-extrabold text-[#181D1B]">Desember 2026</h2>
+              <p class="text-[12px] text-[#5F6B66]">Pilih tanggal untuk melihat riwayat TMA harian</p>
+            </div>
+            <div class="grid grid-cols-5 gap-2" id="grafik-date-strip">
+              <button type="button" onclick="selectGrafikDate(21)" data-day="21" class="g-date-btn rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F4F6F5] px-3.5 py-2 text-center transition">
+                <span class="block text-[11px] font-medium text-[#5F6B66]">Sen 21</span>
+                <span class="block text-[11px] font-bold text-[#D99B00] mt-0.5">Siaga 3</span>
+              </button>
+              <button type="button" onclick="selectGrafikDate(22)" data-day="22" class="g-date-btn rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F4F6F5] px-3.5 py-2 text-center transition">
+                <span class="block text-[11px] font-medium text-[#5F6B66]">Sel 22</span>
+                <span class="block text-[11px] font-bold text-[#168055] mt-0.5">Normal</span>
+              </button>
+              <button type="button" onclick="selectGrafikDate(23)" data-day="23" class="g-date-btn rounded-xl border border-[#1F655E] bg-[#1F655E] px-3.5 py-2 text-center shadow-sm transition">
+                <span class="block text-[11px] font-bold text-white">Rab 23</span>
+                <span class="block text-[11px] font-bold text-amber-300 mt-0.5">Siaga 2</span>
+              </button>
+              <button type="button" onclick="selectGrafikDate(24)" data-day="24" class="g-date-btn rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F4F6F5] px-3.5 py-2 text-center transition">
+                <span class="block text-[11px] font-medium text-[#5F6B66]">Kam 24</span>
+                <span class="block text-[11px] font-bold text-[#168055] mt-0.5">Normal</span>
+              </button>
+              <button type="button" onclick="selectGrafikDate(25)" data-day="25" class="g-date-btn rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F4F6F5] px-3.5 py-2 text-center transition">
+                <span class="block text-[11px] font-medium text-[#5F6B66]">Jum 25</span>
+                <span class="block text-[11px] font-bold text-[#168055] mt-0.5">Normal</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 12-Col Split: Chart + Hourly Detail (8 cols) | Live Simulasi + Ambang Batas (4 cols) -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Left 8 cols -->
+            <div class="lg:col-span-8 space-y-5">
+              <!-- Interactive SVG Multi-Line Chart -->
+              <div class="rounded-2xl bg-white border border-[#E5E7EB] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 class="text-[16px] font-extrabold text-[#181D1B]">Grafik Tinggi Muka Air (cm)</h3>
+                    <p class="text-[12px] text-[#5F6B66]">Klik titik jam pada grafik untuk melihat detail cuaca &amp; TMA per pos</p>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-3">
+                    <button type="button" onclick="toggleSeries('p2c')" data-series="p2c" class="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#181D1B] transition"><span class="w-4 h-[3px] rounded-full bg-[#5E3A9C]"></span>P2C</button>
+                    <button type="button" onclick="toggleSeries('cileungsi')" data-series="cileungsi" class="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#181D1B] transition"><span class="w-4 h-[2.5px] rounded-full bg-[#B8336A]"></span>Cileungsi</button>
+                    <button type="button" onclick="toggleSeries('cikeas')" data-series="cikeas" class="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#181D1B] transition"><span class="w-4 border-t-[2.5px] border-dashed border-[#34526E]"></span>Cikeas</button>
+                    <button type="button" onclick="toggleSeries('bekasi')" data-series="bekasi" class="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#181D1B] transition"><span class="w-4 border-t-[2.5px] border-dotted border-[#0E8A7D]"></span>Bendung Bekasi</button>
+                  </div>
+                </div>
+
+                <div class="w-full select-none">
+                  <svg id="tma-line-chart" viewBox="0 0 640 250" class="w-full h-auto overflow-visible" role="img" aria-label="Grafik Garis TMA"></svg>
+                </div>
+
+                <div id="grafik-time-pills" class="flex items-center gap-1.5 flex-wrap pt-1"></div>
+              </div>
+
+              <!-- Hourly Detail Card -->
+              <div class="rounded-2xl bg-white border border-[#E5E7EB] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-4">
+                <div class="flex items-center justify-between gap-2 pb-3 border-b border-gray-100">
+                  <div class="flex items-center gap-2.5">
+                    <h3 id="detail-time-title" class="text-[16px] font-extrabold text-[#181D1B]">Pukul 22.30 WIB</h3>
+                    <span id="detail-est-tag" class="hidden text-[10.5px] font-bold uppercase tracking-wide bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">Proyeksi</span>
+                  </div>
+                  <span id="detail-p2c-status" class="text-[13px] font-extrabold text-[#168055]">Normal di P2C</span>
+                </div>
+                <div id="grafik-station-rows" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+              </div>
+            </div>
+
+            <!-- Right 4 cols: Embedded Live Simulasi TMA P2C + Ambang Batas -->
+            <div class="lg:col-span-4 space-y-5">
+              <div class="rounded-2xl bg-white border border-[#E5E7EB] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-5">
+                <div>
+                  <h3 class="text-[16px] font-extrabold text-[#181D1B]">Simulasi TMA P2C</h3>
+                  <p class="text-[12px] text-[#5F6B66] mt-0.5">Geser slider hulu untuk estimasi proyeksi di P2C</p>
+                </div>
+
+                <div class="space-y-4">
+                  <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                      <label for="sim-cileungsi" class="text-[13px] font-bold text-[#181D1B] flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-[#B8336A]"></span>Hulu Cileungsi
+                      </label>
+                      <span class="text-[14px] font-extrabold font-mono text-[#B8336A]"><span id="sim-cileungsi-val">80</span> cm</span>
+                    </div>
+                    <input id="sim-cileungsi" type="range" min="50" max="350" step="10" value="80" class="w-full" oninput="updateSimulation()" />
+                    <div class="flex justify-between text-[10.5px] text-[#5F6B66]"><span>50 cm</span><span>Normal ≤ 100</span><span>350 cm</span></div>
+                  </div>
+
+                  <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                      <label for="sim-cikeas" class="text-[13px] font-bold text-[#181D1B] flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-[#34526E]"></span>Hulu Cikeas
+                      </label>
+                      <span class="text-[14px] font-extrabold font-mono text-[#34526E]"><span id="sim-cikeas-val">320</span> cm</span>
+                    </div>
+                    <input id="sim-cikeas" type="range" min="100" max="450" step="10" value="320" class="w-full" oninput="updateSimulation()" />
+                    <div class="flex justify-between text-[10.5px] text-[#5F6B66]"><span>100 cm</span><span>Normal ≤ 200</span><span>450 cm</span></div>
+                  </div>
+                </div>
+
+                <!-- Simulation Result Box -->
+                <div id="sim-result-box" class="rounded-2xl border p-4 space-y-3 transition-colors">
+                  <div class="flex items-center justify-between gap-2">
+                    <div>
+                      <p class="text-[11.5px] font-semibold text-[#5F6B66]">Estimasi TMA P2C</p>
+                      <p class="text-[32px] font-extrabold font-mono leading-tight" id="sim-p2c-val">375 <span class="text-[14px] font-sans font-semibold">cm</span></p>
+                    </div>
+                    <span id="sim-status-badge" class="px-3 py-1 rounded-full text-[12px] font-extrabold">Siaga 3</span>
+                  </div>
+                  <div class="border-t border-black/10 pt-2.5 grid grid-cols-2 gap-2 text-[11.5px]">
+                    <div>
+                      <p class="text-[#5F6B66]">Tiba di P2C</p>
+                      <p class="font-bold text-[#181D1B]" id="sim-eta-p2c">2–3 jam (Cikeas)</p>
+                    </div>
+                    <div>
+                      <p class="text-[#5F6B66]">Bendung Bekasi</p>
+                      <p class="font-bold text-[#181D1B]">3,5–5 jam</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 2x2 Ambang Batas P2C Reference -->
+              <div class="rounded-2xl bg-white border border-[#E5E7EB] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-3">
+                <h3 class="text-[14px] font-extrabold text-[#181D1B]">Ambang Batas Status P2C</h3>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div class="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3">
+                    <p class="text-[12.5px] font-bold text-[#168055]">Normal</p>
+                    <p class="text-[12px] font-mono font-semibold text-[#3A4641] mt-0.5">≤ 350 cm</p>
+                  </div>
+                  <div class="rounded-xl bg-[#FEF9E7] border border-[#FDE68A] p-3">
+                    <p class="text-[12.5px] font-bold text-[#D99B00]">Siaga 3</p>
+                    <p class="text-[12px] font-mono font-semibold text-[#3A4641] mt-0.5">351–450 cm</p>
+                  </div>
+                  <div class="rounded-xl bg-[#FFF7ED] border border-[#FDBA74] p-3">
+                    <p class="text-[12.5px] font-bold text-[#E56B00]">Siaga 2</p>
+                    <p class="text-[12px] font-mono font-semibold text-[#3A4641] mt-0.5">451–550 cm</p>
+                  </div>
+                  <div class="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-3">
+                    <p class="text-[12.5px] font-bold text-[#C81E1E]">Siaga 1</p>
+                    <p class="text-[12px] font-mono font-semibold text-[#3A4641] mt-0.5">&gt; 550 cm</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================= -->
+        <!-- VIEW 3: PETA & POSKO (Command Center Split-View)  -->
+        <!-- ================================================= -->
+        <section id="view-peta" class="hidden space-y-4">
+          <!-- Top Toolbar -->
+          <div class="rounded-2xl bg-white border border-[#E5E7EB] p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="toggle-layer-flood" onclick="toggleMapLayer('flood')"
+                class="rounded-xl border px-3 py-1.5 text-[12px] font-bold flex items-center gap-1.5 transition bg-[#FEF2F2] border-[#FCA5A5] text-[#C81E1E]">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#C81E1E]"></span>
+                <span id="layer-flood-label">Titik Banjir (6)</span>
+              </button>
+              <button type="button" id="toggle-layer-shelter" onclick="toggleMapLayer('shelter')"
+                class="rounded-xl border px-3 py-1.5 text-[12px] font-bold flex items-center gap-1.5 transition bg-[#EFF6FF] border-[#93C5FD] text-[#2563EB]">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12h6"/><path d="M12 9v6"/></svg>
+                <span id="layer-shelter-label">Posko Evakuasi (4)</span>
+              </button>
+
+              <span class="hidden sm:inline-block h-5 w-px bg-gray-200 mx-1"></span>
+
+              <div class="flex items-center gap-1.5 flex-wrap" id="map-date-pills">
+                <button type="button" onclick="setMapDateFilter('all')" data-date="all" class="map-date-pill rounded-full px-3 py-1 text-[11.5px] font-bold transition bg-[#1F655E] text-white">Semua Tanggal</button>
+                <button type="button" onclick="setMapDateFilter('2026-12-23')" data-date="2026-12-23" class="map-date-pill rounded-full px-3 py-1 text-[11.5px] font-semibold transition bg-[#F2F4F2] text-[#5F6B66] hover:bg-[#E6EAE8]">23 Des</button>
+                <button type="button" onclick="setMapDateFilter('2026-12-22')" data-date="2026-12-22" class="map-date-pill rounded-full px-3 py-1 text-[11.5px] font-semibold transition bg-[#F2F4F2] text-[#5F6B66] hover:bg-[#E6EAE8]">22 Des</button>
+                <button type="button" onclick="setMapDateFilter('2026-12-21')" data-date="2026-12-21" class="map-date-pill rounded-full px-3 py-1 text-[11.5px] font-semibold transition bg-[#F2F4F2] text-[#5F6B66] hover:bg-[#E6EAE8]">21 Des</button>
+                <input id="map-date-input" type="date" onchange="setMapDateFilter(this.value)" class="rounded-full border border-gray-300 bg-[#F8F9F8] px-2.5 py-1 text-[11px] font-semibold text-[#181D1B] focus:outline-none focus:border-[#1F655E]" />
+              </div>
+            </div>
+
+            <button type="button" onclick="openShelterModal('suggest')"
+              class="rounded-xl bg-[#1F655E] hover:bg-[#174E48] active:scale-95 transition px-3.5 py-2 text-[12px] font-bold text-white shadow-sm whitespace-nowrap">
+              + Usulkan Posko
+            </button>
+          </div>
+
+          <!-- Split Container (8 cols Map | 4 cols Side Panel) -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <!-- Left 8 cols: Full Leaflet Map -->
+            <div class="lg:col-span-8 rounded-2xl bg-white border border-[#E5E7EB] p-3 flex flex-col gap-2.5">
+              <div class="relative w-full h-[540px] lg:h-[600px] rounded-xl overflow-hidden border border-gray-200 bg-[#E8ECEA]">
+                <div id="flood-map" class="w-full h-full"></div>
+
+                <!-- Top-Right Voyager | OSM Switcher -->
+                <div class="absolute top-3 right-3 z-[400] bg-white/95 backdrop-blur-sm p-1 rounded-xl shadow-md border border-gray-200 flex items-center gap-0.5">
+                  <button type="button" id="btn-style-voyager" onclick="setMapStyle('voyager')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition bg-[#1F655E] text-white shadow-sm">Voyager</button>
+                  <button type="button" id="btn-style-osm" onclick="setMapStyle('osm')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition text-[#5F6B66] hover:text-[#181D1B]">OSM</button>
+                </div>
+
+                <!-- Bottom-Right Floating GPS & P2C Reset -->
+                <div class="absolute bottom-7 right-3 z-[400] flex flex-col items-end gap-2">
+                  <button type="button" onclick="resetToP2C()" title="Pusatkan ke Area P2C"
+                    class="px-2.5 py-1.5 rounded-xl bg-white/95 hover:bg-white active:scale-95 transition border border-gray-200 shadow-md text-[11px] font-extrabold text-[#1F655E]">
+                    P2C
+                  </button>
+                  <button type="button" id="btn-gps-locate" onclick="detectUserLocation()" title="Deteksi Lokasi Saya" aria-label="Deteksi Lokasi Saya"
+                    class="w-11 h-11 rounded-2xl bg-white hover:bg-gray-50 active:scale-95 transition border border-gray-200 shadow-lg flex items-center justify-center text-[#181D1B]">
+                    <svg id="gps-icon-crosshair" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/><circle cx="12" cy="12" r="7" stroke-opacity="0.35"/></svg>
+                    <svg id="gps-icon-spinner" class="hidden animate-spin" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Map Legend -->
+              <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] font-medium text-[#5F6B66]">
+                <div class="flex flex-wrap items-center gap-x-3.5 gap-y-1">
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#D99B00]"></span>10–20 cm</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#E56B00]"></span>30–50 cm</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#C81E1E]"></span>60–100 cm</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#7F1D1D]"></span>&gt;100 cm</span>
+                  <span class="inline-flex items-center gap-1 font-semibold text-[#2563EB]"><span class="w-2.5 h-2.5 rounded-[3px] bg-[#2563EB]"></span>Posko</span>
+                  <span class="inline-flex items-center gap-1 font-semibold text-[#1F655E]"><span class="w-2.5 h-2.5 rounded-[3px] bg-[#1F655E]"></span>Parkir Aman</span>
+                </div>
+                <span class="text-[11px] text-[#7D8E89]">Klik area kosong di peta untuk melapor titik banjir</span>
+              </div>
+            </div>
+
+            <!-- Right 4 cols: Scrollable Side Panel -->
+            <div class="lg:col-span-4 rounded-2xl bg-white border border-[#E5E7EB] p-4 flex flex-col gap-3.5 max-h-[655px]">
+              <!-- GPS Nearest Summary Banner -->
+              <div id="map-gps-banner" class="hidden rounded-xl bg-[#EEF6F4] border border-[#BFDCD6] p-3 space-y-2 shrink-0">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[12px] font-extrabold text-[#1F655E] flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-[#2563EB]"></span> Lokasi Anda Terdeteksi
+                  </span>
+                  <span id="map-gps-sim-tag" class="hidden text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md">Simulasi</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-[11px]">
+                  <div class="rounded-lg bg-white p-2 border border-gray-200">
+                    <p class="text-[#5F6B66]">Banjir Terdekat</p>
+                    <p id="gps-nearest-flood" class="font-extrabold font-mono text-[#C81E1E] text-[13px]">—</p>
+                  </div>
+                  <div class="rounded-lg bg-white p-2 border border-gray-200">
+                    <p class="text-[#5F6B66]">Posko Terdekat</p>
+                    <p id="gps-nearest-shelter" class="font-extrabold font-mono text-[#2563EB] text-[13px]">—</p>
+                  </div>
+                </div>
+                <a id="gps-route-link" href="#" target="_blank" rel="noopener noreferrer"
+                  class="block w-full text-center rounded-lg bg-[#1F655E] hover:bg-[#174E48] py-1.5 text-[11.5px] font-bold text-white transition">
+                  Rute Posko Terdekat →
+                </a>
+              </div>
+
+              <!-- Sub-tabs: Laporan Warga | Posko Evakuasi -->
+              <div class="grid grid-cols-2 gap-1 p-1 bg-[#EEF2F0] rounded-xl shrink-0">
+                <button type="button" id="map-subtab-reports" onclick="switchMapSideTab('reports')"
+                  class="py-2 px-2 rounded-lg text-xs font-bold transition bg-white text-[#1F655E] shadow-sm">
+                  Laporan Warga
+                </button>
+                <button type="button" id="map-subtab-shelters" onclick="switchMapSideTab('shelters')"
+                  class="py-2 px-2 rounded-lg text-xs font-semibold transition text-[#5F6B66] hover:text-[#181D1B]">
+                  Posko Evakuasi (4)
+                </button>
+              </div>
+
+              <!-- Panel A: Laporan Warga -->
+              <div id="map-side-reports" class="flex-1 flex flex-col min-h-0 gap-2.5">
+                <input id="map-search-reports" type="text" oninput="onMapReportSearch(this.value)" placeholder="Cari lokasi laporan..."
+                  class="w-full rounded-xl border border-gray-200 bg-[#FAFAFA] px-3 py-2 text-[12.5px] focus:outline-none focus:border-[#1F655E] focus:bg-white shrink-0" />
+                <div id="map-reports-list" class="flex-1 overflow-y-auto divide-y divide-gray-100 pr-1"></div>
+                <div class="pt-2.5 border-t border-gray-100 flex items-center justify-between gap-2 shrink-0">
+                  <button type="button" id="map-btn-prev" onclick="changeMapReportPage(-1)" class="rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-40 px-2.5 py-1 text-xs font-semibold">Sebelumnya</button>
+                  <span id="map-page-ind" class="text-xs font-bold text-[#1F655E]">Hal. 1 / 2</span>
+                  <button type="button" id="map-btn-next" onclick="changeMapReportPage(1)" class="rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-40 px-2.5 py-1 text-xs font-semibold">Selanjutnya</button>
+                </div>
+              </div>
+
+              <!-- Panel B: Posko Evakuasi -->
+              <div id="map-side-shelters" class="hidden flex-1 overflow-y-auto space-y-2.5 pr-1"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================= -->
+        <!-- VIEW 4: LAPORAN KP2C                              -->
+        <!-- ================================================= -->
+        <section id="view-kp2c" class="hidden">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Left 7 cols: Verbatim KP2C Text -->
+            <div class="lg:col-span-7 rounded-2xl bg-white border border-[#E5E7EB] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-4">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <h2 class="text-[16px] font-extrabold text-[#181D1B]">Laporan Asli KP2C (Utuh)</h2>
+                  <p class="text-[12.5px] text-[#5F6B66] mt-0.5">Ditampilkan utuh tanpa pengeditan sesuai ketentuan resmi KP2C.</p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <a href="https://t.me/kp2c_info" target="_blank" rel="noopener noreferrer" class="text-[12px] font-bold text-[#1F655E] hover:underline px-2">@kp2c_info</a>
+                  <button type="button" id="btn-copy-kp2c" onclick="copyKp2cText()"
+                    class="rounded-xl border border-[#DCE1DC] bg-[#F8FAF9] hover:bg-[#EDF3F1] active:scale-95 transition px-3 py-1.5 text-[12px] font-bold text-[#1F655E]">
+                    Salin Teks
+                  </button>
+                </div>
+              </div>
+              <div class="rounded-xl bg-[#FAFAFA] border border-[#E5E7EB] p-4 max-h-[540px] overflow-y-auto">
+                <pre id="kp2c-raw-text" class="font-mono text-[12px] leading-relaxed whitespace-pre-wrap break-words text-[#1E2422]"></pre>
+              </div>
+            </div>
+
+            <!-- Right 5 cols: Parsed Table + Admin Access Card -->
+            <div class="lg:col-span-5 space-y-5">
+              <div class="rounded-2xl bg-white border border-[#E5E7EB] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-3.5">
+                <div>
+                  <h3 class="text-[15.5px] font-extrabold text-[#181D1B]">Ringkasan Hasil Parsing TMA</h3>
+                  <p class="text-[12px] text-[#5F6B66]">Rabu, 23 Des 2026 · Data terbaru per pos</p>
+                </div>
+                <div class="rounded-xl border border-[#E5E7EB] overflow-hidden">
+                  <table class="w-full text-left border-collapse text-[12px]">
+                    <thead class="bg-[#F4F6F5] text-[#5F6B66] border-b border-[#E5E7EB]">
+                      <tr>
+                        <th class="py-2.5 px-3 font-bold">Pos Pantau</th>
+                        <th class="py-2.5 px-2.5 font-bold">Jam</th>
+                        <th class="py-2.5 px-2.5 font-bold">TMA</th>
+                        <th class="py-2.5 px-3 font-bold">Cuaca</th>
+                      </tr>
+                    </thead>
+                    <tbody id="kp2c-parsed-tbody" class="divide-y divide-gray-100"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- Akses Pengelola -->
+              <div class="rounded-2xl bg-white border border-[#E5E7EB] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] flex items-center justify-between gap-4">
+                <div>
+                  <h3 class="text-[14.5px] font-extrabold text-[#181D1B]">Akses Pengelola / Petugas</h3>
+                  <p class="text-[12px] text-[#5F6B66] mt-0.5">Kelola laporan banjir, posko evakuasi &amp; input manual data KP2C.</p>
+                </div>
+                <button type="button" onclick="switchView('admin')"
+                  class="shrink-0 rounded-xl bg-[#1F655E] hover:bg-[#174E48] active:scale-95 transition px-4 py-2.5 text-[12.5px] font-bold text-white shadow-sm whitespace-nowrap">
+                  Buka Portal Admin
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================= -->
+        <!-- VIEW 5: NOTIFIKASI                                -->
+        <!-- ================================================= -->
+        <section id="view-notif" class="hidden">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Left 6 cols: Alert Settings -->
+            <div class="lg:col-span-6 rounded-2xl bg-white border border-[#E5E7EB] p-6 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-5">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <h2 class="text-[16.5px] font-extrabold text-[#181D1B]">Pengaturan Peringatan Dini</h2>
+                  <p class="text-[12.5px] text-[#5F6B66] mt-0.5">Dapatkan notifikasi otomatis saat TMA naik atau masuk status Siaga.</p>
+                </div>
+                <span id="notif-status-badge" class="hidden rounded-full bg-[#ECFDF5] border border-[#A7F3D0] px-3 py-0.5 text-[11px] font-bold text-[#168055]">Aktif</span>
+              </div>
+
+              <div class="space-y-1.5">
+                <label for="notif-min-level" class="block text-[13px] font-bold text-[#181D1B]">Level minimum peringatan</label>
+                <select id="notif-min-level" class="w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-[13px] font-medium focus:outline-none focus:border-[#1F655E]">
+                  <option value="all">Semua perubahan TMA</option>
+                  <option value="siaga3" selected>Siaga 3 ke atas (Disarankan)</option>
+                  <option value="siaga2">Siaga 2 ke atas</option>
+                  <option value="siaga1">Hanya Siaga 1</option>
+                </select>
+              </div>
+
+              <div class="space-y-2">
+                <label class="block text-[13px] font-bold text-[#181D1B]">Pos yang dipantau</label>
+                <div id="notif-station-pills" class="flex flex-wrap gap-2"></div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                <button type="button" id="btn-toggle-notif" onclick="toggleNotifications()"
+                  class="rounded-xl bg-[#1F655E] hover:bg-[#174E48] active:scale-[0.98] transition text-white text-[13px] font-bold py-3 px-4 shadow-sm">
+                  Aktifkan Notifikasi
+                </button>
+                <button type="button" onclick="sendTestNotif()"
+                  class="rounded-xl bg-white border border-gray-300 hover:bg-[#F4F6F5] active:scale-[0.98] transition text-[#181D1B] text-[13px] font-bold py-3 px-4">
+                  Kirim Notif Tes
+                </button>
+              </div>
+            </div>
+
+            <!-- Right 6 cols: Desktop & iOS Guide -->
+            <div class="lg:col-span-6 space-y-4">
+              <div class="rounded-2xl bg-[#EEF6F4] border border-[#BFDCD6] p-5 space-y-2.5">
+                <h3 class="text-[14.5px] font-extrabold text-[#181D1B]">Notifikasi Browser Desktop (Chrome / Edge / Firefox)</h3>
+                <p class="text-[12.5px] text-[#3A4641] leading-relaxed">
+                  Klik <strong>Aktifkan Notifikasi</strong> lalu pilih <strong>Allow (Izinkan)</strong> pada pop-up izin browser di pojok kiri atas address bar. Notifikasi tetap masuk selama browser berjalan di latar belakang.
+                </p>
+              </div>
+
+              <div class="rounded-2xl bg-white border border-[#E5E7EB] p-5 space-y-2.5">
+                <h3 class="text-[14.5px] font-extrabold text-[#181D1B]">Pengguna iPhone / iOS (16.4+)</h3>
+                <p class="text-[12.5px] text-[#3A4641] leading-relaxed">
+                  Di Safari, ketuk <strong>Share (Bagikan) → Add to Home Screen</strong>, lalu buka Siaga P2C dari ikon layar utama agar notifikasi Web Push dapat diaktifkan.
+                </p>
+                <p class="text-[12px] text-[#5F6B66]">Catatan: Notifikasi web bersifat standar dan tidak menembus mode Silent / Do Not Disturb.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================= -->
+        <!-- VIEW 6: PORTAL ADMIN (Full Desktop Workspace)     -->
+        <!-- ================================================= -->
+        <section id="view-admin" class="hidden space-y-6">
+
+          <!-- Demo Login Screen -->
+          <div id="admin-login-box" class="max-w-md mx-auto mt-10 rounded-2xl bg-white border border-[#E5E7EB] p-6 shadow-sm space-y-5">
+            <div class="space-y-1">
+              <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#1F655E]">Portal Pengelola</span>
+              <h2 class="text-[20px] font-extrabold text-[#181D1B]">Login Admin Siaga P2C</h2>
+              <p class="text-[12.5px] text-[#5F6B66]">Mode demo: masukkan sandi apa saja atau langsung klik <strong>Masuk</strong>.</p>
+            </div>
+
+            <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+              <div class="relative">
+                <input id="admin-pw-input" type="password" placeholder="Password admin (opsional)"
+                  class="w-full rounded-xl border border-gray-300 bg-[#FAFAFA] pl-3.5 pr-11 py-2.5 text-[13.5px] focus:outline-none focus:border-[#1F655E] focus:bg-white" />
+                <button type="button" onclick="toggleAdminPw()" aria-label="Tampilkan sandi"
+                  class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-gray-500 hover:bg-gray-100">
+                  <svg id="admin-eye-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                  <svg id="admin-eye-closed" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                </button>
+              </div>
+              <button type="submit" class="w-full rounded-xl bg-[#1F655E] hover:bg-[#174E48] text-white text-[13.5px] font-bold py-3 shadow-sm transition">
+                Masuk
+              </button>
+            </form>
+          </div>
+
+          <!-- Logged-In Admin Workspace -->
+          <div id="admin-workspace" class="hidden space-y-5">
+            <!-- Top Admin Bar -->
+            <div class="rounded-2xl bg-white border border-[#E5E7EB] p-4 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <button type="button" onclick="switchView('beranda')"
+                  class="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 px-3 py-1.5 text-xs font-bold text-[#181D1B]">
+                  ← Kembali ke Dashboard
+                </button>
+                <div class="h-5 w-px bg-gray-200"></div>
+                <div class="flex items-center gap-1.5 bg-[#EEF2F0] p-1 rounded-xl">
+                  <button type="button" id="admin-tab-input" onclick="switchAdminTab('input')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition bg-white text-[#1F655E] shadow-sm">Input KP2C</button>
+                  <button type="button" id="admin-tab-reports" onclick="switchAdminTab('reports')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-[#5F6B66] flex items-center gap-1.5">
+                    <span>Laporan</span>
+                    <span id="admin-reports-badge" class="px-1.5 py-0.2 rounded-full text-[10.5px] font-bold bg-gray-300 text-gray-700">6</span>
+                  </button>
+                  <button type="button" id="admin-tab-posko" onclick="switchAdminTab('posko')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-[#5F6B66] flex items-center gap-1.5">
+                    <span>Posko Evakuasi</span>
+                    <span id="admin-pending-badge" class="px-1.5 py-0.2 rounded-full text-[10.5px] font-bold bg-[#E56B00] text-white">1</span>
+                  </button>
+                </div>
+              </div>
+
+              <button type="button" onclick="adminLogout()"
+                class="rounded-xl border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2] px-3.5 py-1.5 text-xs font-bold text-[#C81E1E]">
+                Keluar
+              </button>
+            </div>
+
+            <!-- ADMIN TAB 1: INPUT KP2C (2-Column Split) -->
+            <div id="admin-panel-input" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div class="lg:col-span-6 rounded-2xl bg-white border border-[#E5E7EB] p-5 space-y-4">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-[15.5px] font-extrabold text-[#181D1B]">Paste Teks WhatsApp KP2C</h3>
+                  <button type="button" onclick="fillSampleKp2c()" class="rounded-lg bg-[#EEF6F4] px-2.5 py-1 text-[11.5px] font-bold text-[#1F655E] hover:bg-[#DFECE9]">Isi Contoh</button>
+                </div>
+                <textarea id="admin-kp2c-textarea" rows="12" oninput="parseAdminKp2c()"
+                  class="w-full rounded-xl border border-gray-300 bg-[#FAFAFA] p-3.5 font-mono text-[11.5px] leading-relaxed focus:outline-none focus:border-[#1F655E] focus:bg-white"></textarea>
+
+                <!-- OCR Upload Zone -->
+                <div class="rounded-xl border-2 border-dashed border-gray-300 bg-[#FAFBFB] p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+                  <div>
+                    <p class="text-[12.5px] font-bold text-[#181D1B]">Upload Screenshot KP2C (OCR Simulasi)</p>
+                    <p class="text-[11px] text-[#5F6B66]">Unggah gambar laporan WA untuk dibaca otomatis ke pratinjau.</p>
+                  </div>
+                  <button type="button" onclick="simulateOcr()" class="shrink-0 rounded-xl bg-slate-700 hover:bg-slate-800 px-3.5 py-2 text-xs font-bold text-white">Baca Screenshot</button>
+                </div>
+              </div>
+
+              <div class="lg:col-span-6 rounded-2xl bg-white border border-[#E5E7EB] p-5 flex flex-col justify-between space-y-4">
+                <div class="space-y-3">
+                  <div class="flex items-center justify-between">
+                    <h3 class="text-[15.5px] font-extrabold text-[#181D1B]">Pratinjau Hasil Parsing</h3>
+                    <span id="admin-parse-count" class="text-[11.5px] font-bold text-[#168055] bg-[#ECFDF5] px-2.5 py-0.5 rounded-full">0 pembacaan</span>
+                  </div>
+                  <div class="rounded-xl border border-[#E5E7EB] overflow-hidden max-h-[340px] overflow-y-auto">
+                    <table class="w-full text-left border-collapse text-[12px]">
+                      <thead class="bg-[#F4F6F5] sticky top-0 text-[#5F6B66] border-b border-[#E5E7EB]">
+                        <tr>
+                          <th class="py-2 px-3 font-bold">Pos</th>
+                          <th class="py-2 px-2.5 font-bold">Jam</th>
+                          <th class="py-2 px-2.5 font-bold">TMA</th>
+                          <th class="py-2 px-3 font-bold">Cuaca</th>
+                        </tr>
+                      </thead>
+                      <tbody id="admin-parse-tbody" class="divide-y divide-gray-100"></tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div class="space-y-3 pt-2 border-t border-gray-100">
+                  <label class="flex items-center gap-2 text-[12.5px] font-medium text-[#181D1B] cursor-pointer">
+                    <input type="checkbox" checked class="w-4 h-4 accent-[#1F655E] rounded" />
+                    <span>Kirim push notification otomatis jika status siaga naik</span>
+                  </label>
+                  <button type="button" onclick="saveAdminKp2c()" class="w-full rounded-xl bg-[#1F655E] hover:bg-[#174E48] text-white text-[13.5px] font-bold py-3 shadow-sm transition">
+                    Simpan Laporan KP2C
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- ADMIN TAB 2: LAPORAN (Desktop Data Table) -->
+            <div id="admin-panel-reports" class="hidden rounded-2xl bg-white border border-[#E5E7EB] p-5 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 class="text-[16px] font-extrabold text-[#181D1B]">Kelola Laporan Banjir Warga</h3>
+                  <p id="admin-rep-subtitle" class="text-[12px] text-[#5F6B66]">6 laporan aktif · Tersinkronisasi langsung dengan Peta Warga</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <input id="admin-rep-search" type="text" oninput="onAdminRepSearch(this.value)" placeholder="Cari lokasi atau catatan..."
+                    class="rounded-xl border border-gray-300 bg-[#FAFAFA] px-3 py-1.5 text-[12.5px] focus:outline-none focus:border-[#1F655E] focus:bg-white w-56" />
+                  <div class="flex items-center gap-1" id="admin-rep-date-pills">
+                    <button type="button" onclick="setAdminRepDate('all')" data-date="all" class="adm-date-pill rounded-full px-3 py-1 text-[11.5px] font-bold bg-[#1F655E] text-white">Semua</button>
+                    <button type="button" onclick="setAdminRepDate('2026-12-23')" data-date="2026-12-23" class="adm-date-pill rounded-full px-3 py-1 text-[11.5px] font-semibold bg-[#F2F4F2] text-[#5F6B66]">23 Des</button>
+                    <button type="button" onclick="setAdminRepDate('2026-12-22')" data-date="2026-12-22" class="adm-date-pill rounded-full px-3 py-1 text-[11.5px] font-semibold bg-[#F2F4F2] text-[#5F6B66]">22 Des</button>
+                    <button type="button" onclick="setAdminRepDate('2026-12-21')" data-date="2026-12-21" class="adm-date-pill rounded-full px-3 py-1 text-[11.5px] font-semibold bg-[#F2F4F2] text-[#5F6B66]">21 Des</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="rounded-xl border border-[#E5E7EB] overflow-x-auto">
+                <table class="w-full text-left border-collapse text-[12.5px]">
+                  <thead class="bg-[#F4F6F5] text-[#5F6B66] border-b border-[#E5E7EB]">
+                    <tr>
+                      <th class="py-3 px-4 font-bold">Lokasi</th>
+                      <th class="py-3 px-3 font-bold">Ketinggian</th>
+                      <th class="py-3 px-3 font-bold">Catatan</th>
+                      <th class="py-3 px-3 font-bold">Waktu</th>
+                      <th class="py-3 px-4 font-bold text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="admin-rep-tbody" class="divide-y divide-gray-100"></tbody>
+                </table>
+              </div>
+
+              <div class="flex items-center justify-between pt-1">
+                <span id="admin-rep-summary" class="text-[12px] text-[#5F6B66]">Menampilkan 1–5 dari 6 laporan</span>
+                <div class="flex items-center gap-2">
+                  <button type="button" id="admin-rep-prev" onclick="changeAdminRepPage(-1)" class="rounded-xl border border-gray-200 px-3 py-1.5 text-xs font-semibold disabled:opacity-40">Sebelumnya</button>
+                  <span id="admin-rep-page-ind" class="text-xs font-bold text-[#1F655E]">Hal. 1 / 2</span>
+                  <button type="button" id="admin-rep-next" onclick="changeAdminRepPage(1)" class="rounded-xl border border-gray-200 px-3 py-1.5 text-xs font-semibold disabled:opacity-40">Selanjutnya</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- ADMIN TAB 3: POSKO EVAKUASI -->
+            <div id="admin-panel-posko" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <!-- Left 5 cols: Pending Citizen Proposals -->
+              <div class="lg:col-span-5 rounded-2xl bg-white border border-[#E5E7EB] p-5 space-y-3.5">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-[15.5px] font-extrabold text-[#181D1B]">Usulan Warga (Pending)</h3>
+                  <span id="admin-pending-pill" class="rounded-full bg-[#FFF7ED] border border-[#FDBA74] px-2.5 py-0.5 text-[11px] font-bold text-[#C2410C]">1 pending</span>
+                </div>
+                <div id="admin-pending-list" class="space-y-3"></div>
+              </div>
+
+              <!-- Right 7 cols: Registered Shelters -->
+              <div class="lg:col-span-7 rounded-2xl bg-white border border-[#E5E7EB] p-5 space-y-4">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 class="text-[15.5px] font-extrabold text-[#181D1B]">Posko Evakuasi Terdaftar</h3>
+                    <p class="text-[12px] text-[#5F6B66]">Ubah status 1-tap untuk memperbarui pin di Peta Warga</p>
+                  </div>
+                  <button type="button" onclick="openShelterModal('admin_add')"
+                    class="rounded-xl bg-[#1F655E] hover:bg-[#174E48] px-3.5 py-2 text-xs font-bold text-white shadow-sm whitespace-nowrap">
+                    + Tambah Posko
+                  </button>
+                </div>
+                <div id="admin-shelters-list" class="space-y-3"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- MODAL 1: LAPOR BANJIR (Hard Limit 80 Karakter)        -->
+  <!-- ===================================================== -->
+  <div id="report-modal" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/50 backdrop-blur-[2px] p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-[18px] font-extrabold text-[#181D1B]">Lapor Lokasi Terkena Banjir</h3>
+          <p class="text-[12.5px] text-[#5F6B66] mt-0.5">Tandai lokasi tergenang agar langsung muncul di peta warga.</p>
+        </div>
+        <button type="button" onclick="closeReportModal()" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 font-bold">×</button>
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="report-search" class="block text-[13px] font-bold text-[#181D1B]">Cari lokasi / perumahan</label>
+        <div class="flex gap-2">
+          <input id="report-search" type="text" placeholder="Contoh: Vila Nusa Indah, Jatiasih, PGP"
+            class="flex-1 rounded-xl border border-gray-300 px-3.5 py-2 text-[13px] focus:outline-none focus:border-[#1F655E]" />
+          <button type="button" onclick="searchReportLocation()" class="rounded-xl bg-[#1F655E] hover:bg-[#174E48] px-4 py-2 text-[13px] font-bold text-white">Cari</button>
+        </div>
+        <button type="button" onclick="useReportGPS()" class="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#1F655E] hover:underline pt-1">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+          <span>Pakai lokasi GPS saya (otomatis)</span>
+        </button>
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="report-area" class="block text-[13px] font-bold text-[#181D1B]">Nama daerah (bisa diedit)</label>
+        <input id="report-area" type="text" placeholder="Terisi otomatis dari GPS / pencarian"
+          class="w-full rounded-xl border border-gray-300 px-3.5 py-2 text-[13px] focus:outline-none focus:border-[#1F655E]" />
+      </div>
+
+      <div class="space-y-1.5">
+        <label class="block text-[13px] font-bold text-[#181D1B]">Perkiraan ketinggian air</label>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button type="button" onclick="selectDepth('10–20 cm')" data-depth="10–20 cm" class="depth-btn rounded-xl border py-2 text-[12px] font-bold bg-[#FEF9E7] border-[#D99B00] text-[#854D0E]">10–20 cm</button>
+          <button type="button" onclick="selectDepth('30–50 cm')" data-depth="30–50 cm" class="depth-btn rounded-xl border py-2 text-[12px] font-semibold bg-[#F9FAFA] border-gray-200 text-[#4A5A55]">30–50 cm</button>
+          <button type="button" onclick="selectDepth('60–100 cm')" data-depth="60–100 cm" class="depth-btn rounded-xl border py-2 text-[12px] font-semibold bg-[#F9FAFA] border-gray-200 text-[#4A5A55]">60–100 cm</button>
+          <button type="button" onclick="selectDepth('> 100 cm')" data-depth="> 100 cm" class="depth-btn rounded-xl border py-2 text-[12px] font-semibold bg-[#F9FAFA] border-gray-200 text-[#4A5A55]">&gt; 100 cm</button>
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between">
+          <label for="report-note" class="block text-[13px] font-bold text-[#181D1B]">Catatan singkat (opsional)</label>
+          <span id="report-note-counter" class="text-[11.5px] font-semibold text-[#5F6B66]">0/80</span>
+        </div>
+        <input id="report-note" type="text" maxlength="80" oninput="updateNoteCounter()" placeholder="Contoh: Air masuk jalan blok C, mobil belum bisa lewat"
+          class="w-full rounded-xl border border-gray-300 px-3.5 py-2 text-[13px] focus:outline-none focus:border-[#1F655E]" />
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeReportModal()" class="rounded-xl border border-gray-200 px-4 py-2.5 text-[13px] font-bold text-[#5F6B66] hover:bg-gray-50">Batal</button>
+        <button type="button" onclick="submitFloodReport()" class="rounded-xl bg-[#C81E1E] hover:bg-[#991B1B] px-5 py-2.5 text-[13px] font-bold text-white shadow-sm">Kirim Laporan Banjir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- MODAL 2: DIREKTORI NOMOR DARURAT 1-TAP                -->
+  <!-- ===================================================== -->
+  <div id="emergency-modal" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/50 backdrop-blur-[2px] p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-white shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-[17px] font-extrabold text-[#181D1B]">Nomor Darurat Banjir</h3>
+          <p class="text-[12px] text-[#5F6B66]">Akses cepat 1-tap ke instansi penyelamatan &amp; evakuasi</p>
+        </div>
+        <button type="button" onclick="closeEmergencyModal()" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 font-bold">×</button>
+      </div>
+
+      <div class="p-6 space-y-4 overflow-y-auto bg-[#F8FAF9]">
+        <div class="grid grid-cols-2 gap-3">
+          <a href="tel:112" onclick="showToast('Menghubungi Call Center 112...')" class="rounded-2xl bg-[#FEF2F2] border border-[#FECACA] p-4 hover:bg-[#FEE2E2] transition">
+            <span class="text-[11px] font-extrabold text-[#C81E1E]">Call Center Nasional</span>
+            <p class="text-[30px] font-extrabold font-mono text-[#991B1B] leading-tight mt-1">112</p>
+            <p class="text-[11px] text-[#7F1D1D]">Darurat Umum · Gratis</p>
+          </a>
+          <a href="tel:115" onclick="showToast('Menghubungi Basarnas 115...')" class="rounded-2xl bg-[#FFF7ED] border border-[#FDBA74] p-4 hover:bg-[#FFEDD5] transition">
+            <span class="text-[11px] font-extrabold text-[#C2410C]">Basarnas</span>
+            <p class="text-[30px] font-extrabold font-mono text-[#9A3412] leading-tight mt-1">115</p>
+            <p class="text-[11px] text-[#7C2D12]">Evakuasi &amp; Tim SAR</p>
+          </a>
+        </div>
+
+        <div class="space-y-2">
+          <div class="rounded-xl bg-white border border-gray-200 p-3.5 flex items-center justify-between">
+            <div><p class="text-[13.5px] font-bold text-[#181D1B]">BPBD Kota Bekasi</p><p class="text-[11.5px] text-[#5F6B66]">Evakuasi Perahu Karet &amp; Logistik</p></div>
+            <a href="tel:02188967543" onclick="showToast('Memanggil BPBD Kota Bekasi...')" class="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3.5 py-2 text-xs font-bold text-[#C81E1E]">Telepon</a>
+          </div>
+          <div class="rounded-xl bg-white border border-gray-200 p-3.5 flex items-center justify-between">
+            <div><p class="text-[13.5px] font-bold text-[#181D1B]">BPBD Kab. Bekasi</p><p class="text-[11.5px] text-[#5F6B66]">Penanganan Banjir Wilayah Kab.</p></div>
+            <a href="tel:02189970506" onclick="showToast('Memanggil BPBD Kab. Bekasi...')" class="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3.5 py-2 text-xs font-bold text-[#C81E1E]">Telepon</a>
+          </div>
+          <div class="rounded-xl bg-white border border-gray-200 p-3.5 flex items-center justify-between">
+            <div><p class="text-[13.5px] font-bold text-[#181D1B]">Damkar Kota Bekasi</p><p class="text-[11.5px] text-[#5F6B66]">Penyelamatan &amp; Pompa Air</p></div>
+            <a href="tel:02188957805" onclick="showToast('Memanggil Damkar Kota Bekasi...')" class="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3.5 py-2 text-xs font-bold text-[#C81E1E]">Telepon</a>
+          </div>
+          <div class="rounded-xl bg-white border border-gray-200 p-3.5 flex items-center justify-between">
+            <div><p class="text-[13.5px] font-bold text-[#181D1B]">PLN 123</p><p class="text-[11.5px] text-[#5F6B66]">Lapor Gardu Terendam / Listrik</p></div>
+            <a href="tel:123" onclick="showToast('Menghubungi PLN 123...')" class="rounded-xl bg-[#FEF9E7] border border-[#FDE68A] px-3.5 py-2 text-xs font-bold text-[#92400E]">Hubungi 123</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 bg-white border-t border-gray-200">
+        <button type="button" onclick="goToSheltersFromEmergency()" class="w-full rounded-xl bg-[#1F655E] hover:bg-[#174E48] py-3 text-[13.5px] font-bold text-white shadow-sm">
+          Lihat Posko di Peta
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- MODAL 3: BAGIKAN KARTU STATUS (4:5 & 9:16 + PNG)      -->
+  <!-- ===================================================== -->
+  <div id="share-modal" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/50 backdrop-blur-[2px] p-4">
+    <div class="w-full max-w-2xl rounded-2xl bg-white shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-[17px] font-extrabold text-[#181D1B]">Bagikan Kartu Status TMA</h3>
+          <p class="text-[12px] text-[#5F6B66]">Pilih rasio gambar untuk grup WhatsApp atau Story</p>
+        </div>
+        <button type="button" onclick="closeShareModal()" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 font-bold">×</button>
+      </div>
+
+      <div class="p-6 overflow-y-auto bg-[#F8FAF9] grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+        <!-- Left: Preview Card -->
+        <div class="md:col-span-7 flex justify-center">
+          <div id="share-card-preview" class="w-full max-w-[320px] rounded-2xl bg-white border border-gray-200 shadow-md overflow-hidden"></div>
+        </div>
+
+        <!-- Right: Controls & Actions -->
+        <div class="md:col-span-5 space-y-4">
+          <div class="space-y-1.5">
+            <label class="block text-[12px] font-bold text-[#181D1B]">Format Rasio</label>
+            <div class="grid grid-cols-2 gap-1.5 p-1 bg-[#EAEFED] rounded-xl">
+              <button type="button" id="share-fmt-45" onclick="setShareFormat('4:5')" class="py-1.5 rounded-lg text-xs font-bold bg-white text-[#1F655E] shadow-sm">Grup WA (4:5)</button>
+              <button type="button" id="share-fmt-916" onclick="setShareFormat('9:16')" class="py-1.5 rounded-lg text-xs font-semibold text-[#5F6B66]">Story (9:16)</button>
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-white border border-gray-200 p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11.5px] font-bold text-[#181D1B]">Caption Otomatis</span>
+              <button type="button" onclick="copyShareCaption()" class="text-[11px] font-bold text-[#1F655E] hover:underline">Salin Caption</button>
+            </div>
+            <p id="share-caption-text" class="text-[11px] text-[#4A5651] leading-relaxed">
+              Update TMA KP2C (Rabu, 23 Des · 22.30 WIB): Hulu Cikeas Siaga 2 (320 cm), P2C Normal (250 cm), Hulu Cileungsi Normal (80 cm), Bendung Bekasi Normal (230 cm). Pantau live: siaga-p2c.vercel.app
+            </p>
+          </div>
+
+          <button type="button" onclick="downloadSharePng()" class="w-full rounded-xl bg-[#1F655E] hover:bg-[#174E48] py-3 text-[13px] font-bold text-white shadow-sm">
+            Unduh Gambar PNG
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- MODAL 4: USULKAN / TAMBAH POSKO (GPS + AUTOCOMPLETE)  -->
+  <!-- ===================================================== -->
+  <div id="shelter-modal" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/50 backdrop-blur-[2px] p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-white shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+        <div>
+          <h3 id="shelter-modal-title" class="text-[17px] font-extrabold text-[#181D1B]">Usulkan Posko Evakuasi</h3>
+          <p class="text-[12px] text-[#5F6B66]">Gunakan pencarian atau GPS lalu geser pin di mini-map agar akurat.</p>
+        </div>
+        <button type="button" onclick="closeShelterModal()" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 font-bold">×</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 bg-[#F8FAF9]">
+        <div class="rounded-xl bg-white border border-gray-200 p-3.5 space-y-3">
+          <div class="relative space-y-1.5">
+            <label for="sh-loc-search" class="block text-[12.5px] font-bold text-[#181D1B]">1. Titik Lokasi Posko <span class="text-[#C81E1E]">*</span></label>
+            <input id="sh-loc-search" type="text" autocomplete="off" oninput="onShelterSearch(this.value)" placeholder="Ketik masjid, kelurahan, perumahan..."
+              class="w-full rounded-xl border border-gray-300 px-3.5 py-2 text-[13px] focus:outline-none focus:border-[#1F655E]" />
+            <div id="sh-autocomplete" class="hidden absolute left-0 right-0 top-[66px] z-40 rounded-xl bg-white border border-gray-200 shadow-xl max-h-44 overflow-y-auto divide-y divide-gray-100"></div>
+          </div>
+
+          <button type="button" onclick="useShelterGPS()" class="w-full rounded-xl bg-[#ECFDF5] hover:bg-[#D1FAE5] border border-[#A7F3D0] py-2 text-[12px] font-bold text-[#168055]">
+            Pakai Lokasi GPS Saya (Otomatis)
+          </button>
+
+          <div id="sh-minimap-wrap" class="hidden space-y-2">
+            <div class="rounded-xl overflow-hidden border border-gray-300">
+              <div id="sh-mini-map" class="w-full h-[160px] bg-[#E8ECEA]"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] bg-[#F4F6F5] px-3 py-1.5 rounded-lg">
+              <span id="sh-coords-text" class="font-mono text-[#4A5651]">-6.3025, 106.9605</span>
+              <span id="sh-dist-text" class="font-bold text-[#1F655E]">0,0 km dari P2C</span>
+            </div>
+            <p id="sh-radius-warn" class="hidden text-[11px] font-bold text-[#C81E1E] bg-[#FEF2F2] border border-[#FECACA] p-2 rounded-lg">
+              ⚠️ Titik berada di luar radius 25 km dari P2C. Geser pin mendekati koridor.
+            </p>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-white border border-gray-200 p-3.5 space-y-3">
+          <div class="space-y-1">
+            <label for="sh-name-input" class="block text-[12.5px] font-bold text-[#181D1B]">2. Nama Posko</label>
+            <input id="sh-name-input" type="text" placeholder="Contoh: Posko Masjid Al-Muhajirin VNI" class="w-full rounded-xl border border-gray-300 px-3.5 py-2 text-[13px] focus:outline-none focus:border-[#1F655E]" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label for="sh-cat-select" class="block text-[12.5px] font-bold text-[#181D1B]">Kategori</label>
+              <select id="sh-cat-select" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-[12.5px]">
+                <option value="Posko Pengungsian">Posko Pengungsian</option>
+                <option value="Parkir Aman">Parkir Aman</option>
+                <option value="Dapur Umum">Dapur Umum</option>
+              </select>
+            </div>
+            <div class="space-y-1">
+              <label for="sh-pic-input" class="block text-[12.5px] font-bold text-[#181D1B]">WA Penanggung Jawab</label>
+              <input id="sh-pic-input" type="tel" placeholder="0812-xxxx-xxxx" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-[12.5px]" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 bg-white border-t border-gray-200 flex items-center justify-between gap-3">
+        <span id="sh-submit-hint" class="text-[11.5px] font-semibold text-[#E56B00]">Pilih titik lokasi dulu</span>
+        <button type="button" id="btn-sh-submit" onclick="submitShelterModal()" disabled
+          class="rounded-xl bg-gray-300 text-gray-500 cursor-not-allowed px-5 py-2.5 text-[13px] font-bold transition">
+          Simpan Posko
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Canvas for Share Card PNG Export -->
+  <canvas id="share-export-canvas" class="hidden"></canvas>
+
+  <script>
+    // =========================================================
+    // 1. DATA & STATE GLOBAL
+    // =========================================================
+    const P2C_CENTER = { lat: -6.3025, lng: 106.9605 };
+
+    let rawKp2cText = `Info Komunitas Peduli Sungai Cileungsi Cikeas (KP2C)
+
+Level Siaga:
+Pos Cileungsi: *Normal*
+Pos Cikeas: *Siaga 2*
+P2C: *Normal*
+Bawah Bendung Bekasi: *Normal*
+
+Rabu, 23/12/2026
+
+*Hulu Cileungsi*
+BATAS NORMAL 100 cm
+Jam 07.00 tma 40 (terang)
+Jam 16.30 tma 30 (gerimis)
+Jam 17.00 tma 130 (gerimis)
+Jam 18.00 tma 120 (mendung)
+Jam 19.00 tma 100 (mendung)
+Jam 21.00 tma 80 (mendung)
+Jam 22.30 tma 80 (mendung)
+
+*Hulu Cikeas*
+BATAS NORMAL 200 cm
+Jam 07.00 tma 110 (mendung tipis)
+Jam 16.30 tma 100 (mendung)
+Jam 17.00 tma 110 (gerimis)
+Jam 18.00 tma 110 (mendung)
+Jam 19.00 tma 110 (mendung)
+Jam 21.00 tma 110 (mendung)
+Jam 22.30 tma 320 (mendung)
+
+*Pertemuan Cileungsi - Cikeas (P2C)*
+BATAS NORMAL 350
+Jam 07.00 tma 80 (terang)
+Jam 16.30 tma 80 (mendung)
+Jam 19.00 tma 80 (mendung)
+Jam 21.00 tma 180 (mendung)
+Jam 22.30 tma 250 (mendung)
+
+*Bawah Bendung Bekasi*
+BATAS NORMAL 250
+Jam 07.00 tma < 100 (terang)
+Jam 21.00 tma 110 (mendung)
+Jam 22.30 tma 230 (mendung)
+
+Ket:
+1. Info TMA KP2C boleh dishare tanpa pengeditan.
+2. Perkiraan waktu perjalanan air: Cileungsi-P2C 3-4 jam, Cikeas-P2C 2-3 jam, P2C-Bekasi 1,5-2 jam.`;
+
+    const TIMESTAMPS = [
+      { time: '07.00', isProj: false, cileungsi: { val: 40, w: 'Terang' }, cikeas: { val: 110, w: 'Mendung tipis' }, p2c: { val: 80, w: 'Terang' }, bekasi: { val: 90, disp: '< 100', w: 'Terang' } },
+      { time: '16.30', isProj: false, cileungsi: { val: 30, w: 'Gerimis' }, cikeas: { val: 100, w: 'Mendung' }, p2c: { val: 80, w: 'Mendung' }, bekasi: { val: 90, disp: '< 100', w: 'Mendung' } },
+      { time: '17.00', isProj: false, cileungsi: { val: 130, w: 'Gerimis' }, cikeas: { val: 110, w: 'Gerimis' }, p2c: { val: 80, w: 'Mendung' }, bekasi: { val: null, disp: '—', w: 'Belum update' } },
+      { time: '18.00', isProj: false, cileungsi: { val: 120, w: 'Mendung' }, cikeas: { val: 110, w: 'Mendung' }, p2c: { val: 80, w: 'Mendung' }, bekasi: { val: null, disp: '—', w: 'Belum update' } },
+      { time: '19.00', isProj: false, cileungsi: { val: 100, w: 'Mendung' }, cikeas: { val: 110, w: 'Mendung' }, p2c: { val: 80, w: 'Mendung' }, bekasi: { val: null, disp: '—', w: 'Belum update' } },
+      { time: '21.00', isProj: false, cileungsi: { val: 80, w: 'Mendung' }, cikeas: { val: 110, w: 'Mendung' }, p2c: { val: 180, w: 'Mendung' }, bekasi: { val: 110, disp: '110', w: 'Mendung' } },
+      { time: '22.30', isProj: false, cileungsi: { val: 80, w: 'Mendung' }, cikeas: { val: 320, w: 'Mendung' }, p2c: { val: 250, w: 'Mendung' }, bekasi: { val: 230, disp: '230', w: 'Mendung' } },
+      { time: '01.00*', isProj: true, cileungsi: { val: null, w: 'Estimasi' }, cikeas: { val: null, w: 'Estimasi' }, p2c: { val: 375, w: 'Proyeksi kiriman Cikeas' }, bekasi: { val: null, disp: '—', w: 'Estimasi' } }
+    ];
+
+    const STATION_META = {
+      cileungsi: { label: 'Cileungsi', title: 'Hulu Cileungsi hari ini (cm)', limit: 100, status: 'Normal', max: 160 },
+      cikeas:    { label: 'Cikeas', title: 'Hulu Cikeas hari ini (cm)', limit: 200, status: 'Siaga 2', max: 350 },
+      p2c:       { label: 'P2C', title: 'P2C hari ini (cm)', limit: 350, status: 'Normal', max: 380 },
+      bekasi:    { label: 'Bendung Bekasi', title: 'Bawah Bendung Bekasi hari ini (cm)', limit: 250, status: 'Normal', max: 280 }
+    };
+
+    const DEPTH_STYLE = {
+      '10–20 cm':  { color: '#D99B00', bg: 'bg-[#FEF9E7]', border: 'border-[#FDE68A]', text: 'text-[#854D0E]' },
+      '30–50 cm':  { color: '#E56B00', bg: 'bg-[#FFF7ED]', border: 'border-[#FDBA74]', text: 'text-[#9A3412]' },
+      '60–100 cm': { color: '#C81E1E', bg: 'bg-[#FEF2F2]', border: 'border-[#FCA5A5]', text: 'text-[#991B1B]' },
+      '> 100 cm':  { color: '#7F1D1D', bg: 'bg-[#FFF1F2]', border: 'border-[#FDA4AF]', text: 'text-[#881337]' }
+    };
+
+    const CORRIDOR_POIS = [
+      { name: 'Masjid Al-Muhajirin VNI', area: 'Vila Nusa Indah, Bojongkulur', lat: -6.3082, lng: 106.9718 },
+      { name: 'Kantor Kel. Jatiasih', area: 'Jatiasih, Kota Bekasi', lat: -6.2945, lng: 106.9612 },
+      { name: 'Lapangan Pondok Gede Permai', area: 'Jatirasa, Jatiasih, Bekasi', lat: -6.2992, lng: 106.9681 },
+      { name: 'Masjid Al-Ikhlas Vila Nusa Indah', area: 'Bojongkulur, Gunung Putri', lat: -6.3068, lng: 106.9685 },
+      { name: 'SDN Jatirasa III', area: 'Jatirasa, Jatiasih, Bekasi', lat: -6.2998, lng: 106.9530 },
+      { name: 'Parkir Tinggi Kemang Pratama', area: 'Rawalumbu, Kota Bekasi', lat: -6.2840, lng: 106.9765 }
+    ];
+
+    let floodReports = [
+      { id: 'f1', name: 'Jalan Haji Misan, Jatiasih, Bekasi', lat: -6.3068, lng: 106.9565, depth: '30–50 cm', note: 'Air mulai naik di depan gang, motor harap hati-hati', date: '2026-12-23', dateLabel: '23 Des 2026, 23.51 WIB' },
+      { id: 'f2', name: 'Puri Duren Asri 4, Jatiasih, Bekasi', lat: -6.3025, lng: 106.9605, depth: '10–20 cm', note: 'Genangan mulai masuk jalan depan perumahan', date: '2026-12-23', dateLabel: '23 Des 2026, 23.46 WIB' },
+      { id: 'f3', name: 'Vila Nusa Indah 2 Blok S, Bojong Kulur', lat: -6.3105, lng: 106.9735, depth: '60–100 cm', note: 'Luapan sungai Cikeas masuk blok S dan sekitarnya', date: '2026-12-23', dateLabel: '23 Des 2026, 23.15 WIB' },
+      { id: 'f4', name: 'Kemang Pratama 2 Blok AM, Bekasi', lat: -6.2772, lng: 106.9854, depth: '10–20 cm', note: 'Air menggenang di bundaran gerbang belakang', date: '2026-12-23', dateLabel: '23 Des 2026, 22.55 WIB' },
+      { id: 'f5', name: 'Pondok Gede Permai Blok C, Jatiasih', lat: -6.2985, lng: 106.9688, depth: '30–50 cm', note: 'Air masuk jalan blok C, mobil sedan belum lewat', date: '2026-12-22', dateLabel: '22 Des 2026, 19.20 WIB' },
+      { id: 'f6', name: 'Villa Jatirasa, Jatiasih, Bekasi', lat: -6.2960, lng: 106.9725, depth: '> 100 cm', note: 'Air tinggi dekat tanggul, warga siaga evakuasi', date: '2026-12-21', dateLabel: '21 Des 2026, 20.40 WIB' }
+    ];
+
+    let evacuationShelters = [
+      { id: 's1', name: 'Posko Masjid Al-Ikhlas, Vila Nusa Indah', category: 'Posko Pengungsian', status: 'Aktif', lat: -6.3068, lng: 106.9685, facilities: ['Dapur Umum', 'Parkir Tinggi', 'P3K'], pic: '0812-8801-2233' },
+      { id: 's2', name: 'Posko Kelurahan Jatiasih', category: 'Posko Pengungsian', status: 'Aktif', lat: -6.2945, lng: 106.9612, facilities: ['Perahu Karet', 'Air Bersih', 'Genset'], pic: '0813-1122-4455' },
+      { id: 's3', name: 'SDN Jatirasa III (Titik Parkir Aman)', category: 'Parkir Aman', status: 'Siaga', lat: -6.2998, lng: 106.9530, facilities: ['Parkir Tinggi', 'Air Bersih'], pic: '0815-9900-1122' },
+      { id: 's4', name: 'Dapur Umum Kemang Pratama', category: 'Dapur Umum', status: 'Aktif', lat: -6.2840, lng: 106.9765, facilities: ['Dapur Umum', 'P3K'], pic: '0812-7766-5544' }
+    ];
+
+    let pendingShelters = [
+      { id: 'p1', name: 'Masjid Al-Muhajirin VNI Blok K', category: 'Posko Pengungsian', lat: -6.3082, lng: 106.9718, facilities: ['Parkir Tinggi', 'Air Bersih'], pic: '0812-9090-1234 (Pak RT 04)', submittedAt: '10 menit lalu' }
+    ];
+
+    const VIEW_HEADERS = {
+      beranda: { title: 'Beranda Pantauan TMA', sub: 'Ringkasan status 4 pos pantau koridor Sungai Cileungsi–Cikeas–Bekasi' },
+      grafik:  { title: 'Grafik & Simulasi TMA', sub: 'Tren tinggi muka air per jam, proyeksi P2C, dan simulasi kiriman hulu' },
+      peta:    { title: 'Peta Banjir & Posko Evakuasi', sub: 'Command center pantauan titik genangan warga dan lokasi posko aktif' },
+      kp2c:    { title: 'Laporan Asli KP2C', sub: 'Teks resmi KP2C tanpa pengeditan beserta tabel ringkasan hasil parsing' },
+      notif:   { title: 'Pengaturan Notifikasi', sub: 'Peringatan dini otomatis via Web Push saat status siaga meningkat' },
+      admin:   { title: 'Portal Admin · Siaga P2C', sub: 'Input manual laporan KP2C, moderasi laporan warga, dan manajemen posko' }
+    };
+
+    function calcDistanceKm(lat1, lng1, lat2, lng2) {
+      const R = 6371, dLat = (lat2 - lat1) * Math.PI / 180, dLng = (lng2 - lng1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+    function formatDist(km) { return km < 1 ? Math.round(km * 1000) + ' m' : km.toFixed(1).replace('.', ',') + ' km'; }
+
+    // =========================================================
+    // 2. NAVIGATION & SIDEBAR
+    // =========================================================
+    window.toggleMobileSidebar = function(open) {
+      const sb = document.getElementById('desktop-sidebar');
+      const bd = document.getElementById('sidebar-backdrop');
+      if (open) {
+        sb.classList.remove('-translate-x-full');
+        bd.classList.remove('hidden');
+      } else {
+        sb.classList.add('-translate-x-full');
+        bd.classList.add('hidden');
+      }
+    };
+
+    window.switchView = function(viewKey) {
+      ['beranda', 'grafik', 'peta', 'kp2c', 'notif', 'admin'].forEach(function(k) {
+        document.getElementById('view-' + k).classList.toggle('hidden', k !== viewKey);
+        const nav = document.getElementById('nav-' + k);
+        if (!nav) return;
+        if (k === 'admin') {
+          nav.className = k === viewKey
+            ? 'nav-item w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#1F655E] text-white text-[13px] font-bold text-left shadow-sm transition-colors'
+            : 'nav-item w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border border-[#DCE1DC] bg-white hover:bg-[#F4F6F5] text-[13px] font-bold text-[#4A5651] text-left transition-colors';
+        } else {
+          nav.className = k === viewKey
+            ? 'nav-item w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-[13.5px] font-bold text-left transition-colors bg-[#1F655E] text-white shadow-sm'
+            : 'nav-item w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-left transition-colors text-[#4A5651] hover:bg-[#F4F6F5] hover:text-[#181D1B]';
+        }
+      });
+
+      document.getElementById('topbar-title').textContent = VIEW_HEADERS[viewKey].title;
+      document.getElementById('topbar-subtitle').textContent = VIEW_HEADERS[viewKey].sub;
+      toggleMobileSidebar(false);
+
+      if (viewKey === 'peta') {
+        initMapIfNeeded();
+        setTimeout(function() {
+          if (floodMap) {
+            floodMap.invalidateSize();
+            syncFloodMarkers();
+            syncShelterMarkers();
+          }
+        }, 120);
+      }
+    };
+
+    // =========================================================
+    // 3. BERANDA: BAR CHART & RECENT FEED
+    // =========================================================
+    let activeBarStation = 'cikeas';
+
+    function getBarColor(st, val) {
+      if (st === 'cikeas') return val >= 300 ? '#E56B00' : (val > 200 ? '#D99B00' : '#168055');
+      if (st === 'cileungsi') return val > 100 ? '#D99B00' : '#168055';
+      if (st === 'p2c') return val > 550 ? '#C81E1E' : (val > 450 ? '#E56B00' : (val > 350 ? '#D99B00' : '#168055'));
+      return val > 250 ? '#D99B00' : '#168055';
+    }
+
+    function renderBarChart() {
+      const m = STATION_META[activeBarStation];
+      document.getElementById('bar-chart-title').textContent = m.title;
+      document.getElementById('bar-chart-subtitle').textContent = 'Batas normal: ' + m.limit + ' cm · Status terbaru KP2C: ' + m.status;
+
+      document.getElementById('bar-station-tabs').innerHTML = Object.keys(STATION_META).map(function(k) {
+        const cls = k === activeBarStation ? 'bg-[#1F655E] text-white shadow-sm' : 'bg-[#F4F6F5] text-[#5F6B66] hover:bg-[#E6EAE8]';
+        return '<button type="button" onclick="selectBarStation(\'' + k + '\')" class="rounded-xl px-3 py-1.5 text-[12px] font-bold transition ' + cls + '">' + STATION_META[k].label + '</button>';
+      }).join('');
+
+      const items = TIMESTAMPS.filter(function(t) { return !t.isProj && t[activeBarStation].val !== null; });
+      document.getElementById('bar-chart-bars').innerHTML = items.map(function(t) {
+        const val = t[activeBarStation].val;
+        const disp = t[activeBarStation].disp || String(val);
+        const pct = Math.max(14, Math.min(100, Math.round((val / m.max) * 100)));
+        const col = getBarColor(activeBarStation, val);
+        return '<div class="flex-1 h-full flex flex-col items-center justify-end gap-1.5">' +
+          '<span class="text-[11.5px] font-extrabold font-mono text-[#181D1B]">' + disp + '</span>' +
+          '<div class="w-full max-w-[44px] rounded-t-lg transition-all duration-300" style="height:' + (pct * 0.76) + '%; background:' + col + ';"></div>' +
+          '<span class="text-[11px] font-medium text-[#5F6B66]">' + t.time + '</span>' +
+        '</div>';
+      }).join('');
+    }
+    window.selectBarStation = function(k) { activeBarStation = k; renderBarChart(); };
+
+    function renderBerandaFeed() {
+      document.getElementById('sidebar-map-count').textContent = floodReports.length > 99 ? '99+' : String(floodReports.length);
+      const top3 = floodReports.slice(0, 3);
+      document.getElementById('beranda-recent-feed').innerHTML = top3.map(function(r) {
+        const st = DEPTH_STYLE[r.depth] || DEPTH_STYLE['10–20 cm'];
+        return '<button type="button" onclick="openReportOnMap(\'' + r.id + '\')" class="w-full py-3 first:pt-1 last:pb-1 text-left flex items-start justify-between gap-3 hover:bg-[#F8FAF9] rounded-lg px-1.5 transition">' +
+          '<div class="min-w-0">' +
+            '<p class="text-[13px] font-bold text-[#181D1B] truncate">' + r.name + '</p>' +
+            '<p class="text-[11px] text-[#5F6B66] mt-0.5">' + r.dateLabel + '</p>' +
+            '<p class="text-[11.5px] text-[#4A5651] truncate mt-0.5">' + r.note + '</p>' +
+          '</div>' +
+          '<span class="shrink-0 rounded-lg border px-2 py-0.5 text-[11px] font-bold ' + st.bg + ' ' + st.border + ' ' + st.text + '">' + r.depth + '</span>' +
+        '</button>';
+      }).join('');
+    }
+    window.openReportOnMap = function(id) {
+      switchView('peta');
+      setTimeout(function() { focusFloodReport(id); }, 220);
+    };
+
+    // =========================================================
+    // 4. GRAFIK & SIMULASI
+    // =========================================================
+    let selectedTimeIdx = 6;
+    const visibleSeries = { p2c: true, cileungsi: true, cikeas: true, bekasi: true };
+
+    window.selectGrafikDate = function(day) {
+      document.querySelectorAll('.g-date-btn').forEach(function(b) {
+        const isAct = Number(b.dataset.day) === day;
+        b.className = isAct
+          ? 'g-date-btn rounded-xl border border-[#1F655E] bg-[#1F655E] px-3.5 py-2 text-center shadow-sm transition text-white'
+          : 'g-date-btn rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F4F6F5] px-3.5 py-2 text-center transition';
+      });
+      showToast('Menampilkan data tanggal ' + day + ' Des 2026');
+    };
+
+    function renderLineChart() {
+      const svg = document.getElementById('tma-line-chart');
+      const W = 640, H = 250, PAD = { top: 18, right: 24, bottom: 28, left: 40 };
+      const PW = W - PAD.left - PAD.right, PH = H - PAD.top - PAD.bottom, MAXY = 700;
+      const gx = function(i) { return PAD.left + (i / (TIMESTAMPS.length - 1)) * PW; };
+      const gy = function(v) { return PAD.top + PH - (v / MAXY) * PH; };
+      let html = '';
+
+      [0, 150, 350, 450, 550, 700].forEach(function(tk) {
+        const y = gy(tk);
+        let stroke = '#ECEFED', dash = '', sw = '1';
+        if (tk === 350) { stroke = '#168055'; dash = '4,3'; sw = '1.2'; }
+        else if (tk === 450) { stroke = '#D99B00'; dash = '4,3'; sw = '1.2'; }
+        else if (tk === 550) { stroke = '#C81E1E'; sw = '1.3'; }
+        html += '<line x1="' + PAD.left + '" y1="' + y + '" x2="' + (W - PAD.right) + '" y2="' + y + '" stroke="' + stroke + '" stroke-width="' + sw + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + ' />';
+        html += '<text x="' + (PAD.left - 8) + '" y="' + (y + 3) + '" text-anchor="end" font-size="10.5" fill="#7D8E89">' + tk + '</text>';
+      });
+
+      html += '<text x="' + (W - PAD.right) + '" y="' + (gy(550) - 5) + '" text-anchor="end" font-size="10" font-weight="700" fill="#C81E1E">550 Siaga 1</text>';
+      html += '<text x="' + (W - PAD.right) + '" y="' + (gy(450) - 5) + '" text-anchor="end" font-size="10" font-weight="700" fill="#D99B00">450 Siaga 3</text>';
+      html += '<text x="' + (W - PAD.right) + '" y="' + (gy(350) - 5) + '" text-anchor="end" font-size="10" font-weight="700" fill="#168055">350 Normal</text>';
+
+      html += '<line x1="' + gx(selectedTimeIdx) + '" y1="' + PAD.top + '" x2="' + gx(selectedTimeIdx) + '" y2="' + (PAD.top + PH) + '" stroke="#1F655E" stroke-width="1.5" stroke-opacity="0.65" />';
+
+      function pts(key) {
+        const a = [];
+        for (let i = 0; i <= 6; i++) if (TIMESTAMPS[i][key].val !== null) a.push(gx(i).toFixed(1) + ',' + gy(TIMESTAMPS[i][key].val).toFixed(1));
+        return a.join(' ');
+      }
+      if (visibleSeries.bekasi) html += '<polyline fill="none" stroke="#0E8A7D" stroke-width="2.2" stroke-dasharray="2,3" points="' + pts('bekasi') + '" />';
+      if (visibleSeries.cileungsi) html += '<polyline fill="none" stroke="#B8336A" stroke-width="2.2" points="' + pts('cileungsi') + '" />';
+      if (visibleSeries.cikeas) html += '<polyline fill="none" stroke="#34526E" stroke-width="2.2" stroke-dasharray="5,3" points="' + pts('cikeas') + '" />';
+      if (visibleSeries.p2c) {
+        html += '<polyline fill="none" stroke="#5E3A9C" stroke-width="2.8" points="' + pts('p2c') + '" />';
+        html += '<line x1="' + gx(6) + '" y1="' + gy(250) + '" x2="' + gx(7) + '" y2="' + gy(375) + '" stroke="#D99B00" stroke-width="2.6" stroke-dasharray="5,4" />';
+      }
+
+      for (let i = 0; i < TIMESTAMPS.length; i++) {
+        const cx = gx(i), sel = i === selectedTimeIdx;
+        if (visibleSeries.bekasi && TIMESTAMPS[i].bekasi.val !== null) html += '<circle cx="' + cx + '" cy="' + gy(TIMESTAMPS[i].bekasi.val) + '" r="' + (sel ? 5 : 3.2) + '" fill="#fff" stroke="#0E8A7D" stroke-width="2" />';
+        if (visibleSeries.cileungsi && TIMESTAMPS[i].cileungsi.val !== null) html += '<circle cx="' + cx + '" cy="' + gy(TIMESTAMPS[i].cileungsi.val) + '" r="' + (sel ? 5 : 3.2) + '" fill="#fff" stroke="#B8336A" stroke-width="2" />';
+        if (visibleSeries.cikeas && TIMESTAMPS[i].cikeas.val !== null) html += '<circle cx="' + cx + '" cy="' + gy(TIMESTAMPS[i].cikeas.val) + '" r="' + (sel ? 5 : 3.2) + '" fill="#fff" stroke="#34526E" stroke-width="2" />';
+        if (visibleSeries.p2c && TIMESTAMPS[i].p2c.val !== null) {
+          const col = TIMESTAMPS[i].isProj ? '#D99B00' : '#5E3A9C';
+          html += '<circle cx="' + cx + '" cy="' + gy(TIMESTAMPS[i].p2c.val) + '" r="' + (sel ? 6 : 3.5) + '" fill="' + (sel ? col : '#fff') + '" stroke="' + col + '" stroke-width="2.2" />';
+        }
+        html += '<text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10.5" font-weight="' + (sel ? '700' : '500') + '" fill="' + (sel ? '#1F655E' : '#7D8E89') + '">' + TIMESTAMPS[i].time + '</text>';
+        html += '<rect x="' + (cx - 28) + '" y="' + PAD.top + '" width="56" height="' + (PH + 20) + '" fill="transparent" class="cursor-pointer" onclick="selectTimeIdx(' + i + ')" />';
+      }
+      svg.innerHTML = html;
+    }
+
+    function renderGrafikDetail() {
+      const d = TIMESTAMPS[selectedTimeIdx];
+      document.getElementById('detail-time-title').textContent = 'Pukul ' + d.time + ' WIB';
+      document.getElementById('detail-est-tag').classList.toggle('hidden', !d.isProj);
+      const p2cSt = d.p2c.val > 550 ? 'Siaga 1' : (d.p2c.val > 450 ? 'Siaga 2' : (d.p2c.val > 350 ? 'Siaga 3' : 'Normal'));
+      document.getElementById('detail-p2c-status').textContent = (d.isProj ? 'Est. ' : '') + p2cSt + ' di P2C';
+
+      document.getElementById('grafik-time-pills').innerHTML = TIMESTAMPS.map(function(t, i) {
+        const cls = i === selectedTimeIdx ? 'bg-[#1F655E] text-white' : 'bg-[#F4F6F5] text-[#5F6B66] hover:bg-[#E6EAE8]';
+        return '<button type="button" onclick="selectTimeIdx(' + i + ')" class="rounded-full px-3 py-1 text-[11.5px] font-bold transition ' + cls + '">' + t.time + '</button>';
+      }).join('');
+
+      const rows = [
+        { name: 'Hulu Cileungsi', val: d.cileungsi.val !== null ? d.cileungsi.val + ' cm' : '—', w: d.cileungsi.w, col: '#B8336A' },
+        { name: 'Hulu Cikeas', val: d.cikeas.val !== null ? d.cikeas.val + ' cm' : '—', w: d.cikeas.w, col: '#34526E' },
+        { name: 'Pertemuan (P2C)', val: d.p2c.val + ' cm', w: d.p2c.w, col: '#5E3A9C' },
+        { name: 'Bawah Bendung Bekasi', val: d.bekasi.val !== null ? d.bekasi.disp + ' cm' : '—', w: d.bekasi.w, col: '#0E8A7D' }
+      ];
+      document.getElementById('grafik-station-rows').innerHTML = rows.map(function(r) {
+        return '<div class="rounded-xl bg-[#F8FAF9] border border-gray-200 p-3 flex items-center justify-between gap-2">' +
+          '<div class="flex items-center gap-2.5 min-w-0">' +
+            '<span class="w-1.5 h-8 rounded-full shrink-0" style="background:' + r.col + ';"></span>' +
+            '<div class="min-w-0"><p class="text-[13px] font-bold text-[#181D1B] truncate">' + r.name + '</p><p class="text-[11px] text-[#5F6B66]">' + r.w + '</p></div>' +
+          '</div>' +
+          '<span class="text-[18px] font-extrabold font-mono shrink-0" style="color:' + r.col + ';">' + r.val + '</span>' +
+        '</div>';
+      }).join('');
+    }
+
+    window.selectTimeIdx = function(i) { selectedTimeIdx = i; renderLineChart(); renderGrafikDetail(); };
+    window.toggleSeries = function(k) {
+      visibleSeries[k] = !visibleSeries[k];
+      const btn = document.querySelector('[data-series="' + k + '"]');
+      if (btn) btn.classList.toggle('opacity-35', !visibleSeries[k]);
+      renderLineChart();
+    };
+
+    window.updateSimulation = function() {
+      const cil = Number(document.getElementById('sim-cileungsi').value);
+      const cik = Number(document.getElementById('sim-cikeas').value);
+      document.getElementById('sim-cileungsi-val').textContent = cil;
+      document.getElementById('sim-cikeas-val').textContent = cik;
+
+      const est = Math.round(cil * 0.85 + cik * 0.95 + 5);
+      document.getElementById('sim-p2c-val').innerHTML = est + ' <span class="text-[14px] font-sans font-semibold">cm</span>';
+      document.getElementById('sim-eta-p2c').textContent = cik >= cil ? '2–3 jam (Cikeas)' : '3–4 jam (Cileungsi)';
+
+      const box = document.getElementById('sim-result-box');
+      const badge = document.getElementById('sim-status-badge');
+      if (est > 550) {
+        box.className = 'rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-4 space-y-3';
+        badge.className = 'px-3 py-1 rounded-full text-[12px] font-extrabold bg-[#C81E1E] text-white';
+        badge.textContent = 'Siaga 1';
+      } else if (est > 450) {
+        box.className = 'rounded-2xl border border-[#FDBA74] bg-[#FFF7ED] p-4 space-y-3';
+        badge.className = 'px-3 py-1 rounded-full text-[12px] font-extrabold bg-[#E56B00] text-white';
+        badge.textContent = 'Siaga 2';
+      } else if (est > 350) {
+        box.className = 'rounded-2xl border border-[#FDE68A] bg-[#FEF9E7] p-4 space-y-3';
+        badge.className = 'px-3 py-1 rounded-full text-[12px] font-extrabold bg-[#D99B00] text-white';
+        badge.textContent = 'Siaga 3';
+      } else {
+        box.className = 'rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5] p-4 space-y-3';
+        badge.className = 'px-3 py-1 rounded-full text-[12px] font-extrabold bg-[#168055] text-white';
+        badge.textContent = 'Normal';
+      }
+    };
+
+    // =========================================================
+    // 5. PETA & POSKO (LEAFLET CARTO VOYAGER + GPS)
+    // =========================================================
+    let floodMap = null, voyagerLayer = null, osmLayer = null, activeMapStyle = 'voyager';
+    let floodLayerGroup = null, shelterLayerGroup = null, userMarker = null, userCircle = null;
+    const floodMarkers = {}, shelterMarkers = {};
+    let showFloodLayer = true, showShelterLayer = true;
+    let mapDateFilter = 'all', mapSearchQuery = '', mapRepPage = 1;
+    const MAP_REP_PER_PAGE = 4;
+    let userLoc = null;
+
+    function initMapIfNeeded() {
+      if (floodMap || typeof L === 'undefined') return;
+      floodMap = L.map('flood-map').setView([P2C_CENTER.lat, P2C_CENTER.lng], 14);
+      voyagerLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        subdomains: 'abcd', maxZoom: 20, attribution: '&copy; OpenStreetMap &copy; CARTO'
+      }).addTo(floodMap);
+      osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' });
+      floodLayerGroup = L.layerGroup().addTo(floodMap);
+      shelterLayerGroup = L.layerGroup().addTo(floodMap);
+
+      floodMap.on('click', function(e) {
+        pendingReportCoords = { lat: e.latlng.lat, lng: e.latlng.lng };
+        openReportModal('Titik Peta (' + e.latlng.lat.toFixed(4) + ', ' + e.latlng.lng.toFixed(4) + ')');
+      });
+
+      syncFloodMarkers();
+      syncShelterMarkers();
+    }
+
+    window.setMapStyle = function(st) {
+      if (!floodMap || activeMapStyle === st) return;
+      activeMapStyle = st;
+      const bV = document.getElementById('btn-style-voyager'), bO = document.getElementById('btn-style-osm');
+      if (st === 'voyager') {
+        if (floodMap.hasLayer(osmLayer)) floodMap.removeLayer(osmLayer);
+        voyagerLayer.addTo(floodMap);
+        bV.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold transition bg-[#1F655E] text-white shadow-sm';
+        bO.className = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold transition text-[#5F6B66]';
+      } else {
+        if (floodMap.hasLayer(voyagerLayer)) floodMap.removeLayer(voyagerLayer);
+        osmLayer.addTo(floodMap);
+        bO.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold transition bg-[#1F655E] text-white shadow-sm';
+        bV.className = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold transition text-[#5F6B66]';
+      }
+    };
+
+    window.resetToP2C = function() {
+      if (floodMap) floodMap.flyTo([P2C_CENTER.lat, P2C_CENTER.lng], 14, { duration: 0.65 });
+      showToast('Peta dipusatkan ke area P2C');
+    };
+
+    function getFilteredMapReports() {
+      return floodReports.filter(function(r) {
+        const matchD = mapDateFilter === 'all' || !mapDateFilter || r.date === mapDateFilter;
+        const matchQ = !mapSearchQuery || r.name.toLowerCase().includes(mapSearchQuery) || r.note.toLowerCase().includes(mapSearchQuery);
+        return matchD && matchQ;
+      });
+    }
+
+    function syncFloodMarkers() {
+      const list = getFilteredMapReports();
+      document.getElementById('layer-flood-label').textContent = 'Titik Banjir (' + list.length + ')';
+      if (!floodMap || !floodLayerGroup) return;
+      floodLayerGroup.clearLayers();
+      Object.keys(floodMarkers).forEach(function(k) { delete floodMarkers[k]; });
+      if (!showFloodLayer) return;
+
+      list.forEach(function(r) {
+        const st = DEPTH_STYLE[r.depth] || DEPTH_STYLE['10–20 cm'];
+        const icon = L.divIcon({
+          className: 'custom-flood-pin',
+          html: '<div class="flood-pin-wrap"><span class="flood-pin-pulse" style="background:' + st.color + ';"></span><span class="flood-pin-dot" style="background:' + st.color + ';"></span></div>',
+          iconSize: [24, 24], iconAnchor: [12, 12]
+        });
+        const pop = '<div style="width:215px;">' +
+          '<div style="font-weight:800;font-size:13px;color:#181D1B;padding-right:16px;">' + r.name + '</div>' +
+          '<div style="margin-top:6px;display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:' + st.color + '20;color:' + st.color + ';">Ketinggian: ' + r.depth + '</div>' +
+          '<div style="margin-top:6px;font-size:12px;color:#4A5651;">' + r.note + '</div>' +
+          '<div style="margin-top:6px;font-size:11px;color:#7D8E89;">' + r.dateLabel + '</div></div>';
+        floodMarkers[r.id] = L.marker([r.lat, r.lng], { icon: icon }).addTo(floodLayerGroup).bindPopup(pop);
+      });
+    }
+
+    function syncShelterMarkers() {
+      const vis = evacuationShelters.filter(function(s) { return s.status !== 'Nonaktif'; });
+      document.getElementById('layer-shelter-label').textContent = 'Posko Evakuasi (' + vis.length + ')';
+      document.getElementById('map-subtab-shelters').textContent = 'Posko Evakuasi (' + vis.length + ')';
+      if (!floodMap || !shelterLayerGroup) return;
+      shelterLayerGroup.clearLayers();
+      Object.keys(shelterMarkers).forEach(function(k) { delete shelterMarkers[k]; });
+      if (!showShelterLayer) return;
+
+      vis.forEach(function(s) {
+        const bg = s.status === 'Penuh' ? '#C81E1E' : (s.category === 'Parkir Aman' ? '#1F655E' : (s.category === 'Dapur Umum' ? '#D97706' : '#2563EB'));
+        const icon = L.divIcon({
+          className: 'custom-shelter-pin',
+          html: '<div class="shelter-pin-box" style="background:' + bg + ';"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12h6"/><path d="M12 9v6"/></svg></div>',
+          iconSize: [32, 32], iconAnchor: [16, 16]
+        });
+        const gmaps = 'https://www.google.com/maps/dir/?api=1&destination=' + s.lat + ',' + s.lng;
+        const pop = '<div style="width:220px;">' +
+          '<div style="font-size:10px;font-weight:800;color:' + bg + ';">' + s.category.toUpperCase() + ' · ' + s.status + '</div>' +
+          '<div style="margin-top:4px;font-weight:800;font-size:13px;color:#181D1B;">' + s.name + '</div>' +
+          '<div style="margin-top:6px;font-size:11px;color:#4A5651;">Fasilitas: ' + s.facilities.join(', ') + '</div>' +
+          '<a href="' + gmaps + '" target="_blank" rel="noopener noreferrer" style="margin-top:8px;display:block;text-align:center;padding:7px;border-radius:9px;background:#1F655E;color:#fff;font-size:11.5px;font-weight:700;text-decoration:none;">Buka Rute Google Maps</a></div>';
+        shelterMarkers[s.id] = L.marker([s.lat, s.lng], { icon: icon }).addTo(shelterLayerGroup).bindPopup(pop);
+      });
+    }
+
+    window.toggleMapLayer = function(type) {
+      if (type === 'flood') {
+        showFloodLayer = !showFloodLayer;
+        document.getElementById('toggle-layer-flood').className = showFloodLayer
+          ? 'rounded-xl border px-3 py-1.5 text-[12px] font-bold flex items-center gap-1.5 transition bg-[#FEF2F2] border-[#FCA5A5] text-[#C81E1E]'
+          : 'rounded-xl border px-3 py-1.5 text-[12px] font-semibold flex items-center gap-1.5 transition bg-[#F4F6F5] border-gray-300 text-gray-400';
+        syncFloodMarkers();
+      } else {
+        showShelterLayer = !showShelterLayer;
+        document.getElementById('toggle-layer-shelter').className = showShelterLayer
+          ? 'rounded-xl border px-3 py-1.5 text-[12px] font-bold flex items-center gap-1.5 transition bg-[#EFF6FF] border-[#93C5FD] text-[#2563EB]'
+          : 'rounded-xl border px-3 py-1.5 text-[12px] font-semibold flex items-center gap-1.5 transition bg-[#F4F6F5] border-gray-300 text-gray-400';
+        syncShelterMarkers();
+      }
+    };
+
+    window.setMapDateFilter = function(val) {
+      mapDateFilter = val || 'all';
+      mapRepPage = 1;
+      document.querySelectorAll('.map-date-pill').forEach(function(b) {
+        const act = b.dataset.date === mapDateFilter;
+        b.className = act ? 'map-date-pill rounded-full px-3 py-1 text-[11.5px] font-bold transition bg-[#1F655E] text-white' : 'map-date-pill rounded-full px-3 py-1 text-[11.5px] font-semibold transition bg-[#F2F4F2] text-[#5F6B66]';
+      });
+      syncFloodMarkers();
+      renderMapSideLists();
+    };
+
+    window.onMapReportSearch = function(v) { mapSearchQuery = v.trim().toLowerCase(); mapRepPage = 1; renderMapSideLists(); syncFloodMarkers(); };
+    window.changeMapReportPage = function(d) {
+      const tp = Math.max(1, Math.ceil(getFilteredMapReports().length / MAP_REP_PER_PAGE));
+      mapRepPage = Math.min(tp, Math.max(1, mapRepPage + d));
+      renderMapSideLists();
+    };
+
+    window.switchMapSideTab = function(tab) {
+      const bR = document.getElementById('map-subtab-reports'), bS = document.getElementById('map-subtab-shelters');
+      const pR = document.getElementById('map-side-reports'), pS = document.getElementById('map-side-shelters');
+      if (tab === 'reports') {
+        pR.classList.remove('hidden'); pS.classList.add('hidden');
+        bR.className = 'py-2 px-2 rounded-lg text-xs font-bold transition bg-white text-[#1F655E] shadow-sm';
+        bS.className = 'py-2 px-2 rounded-lg text-xs font-semibold transition text-[#5F6B66]';
+      } else {
+        pR.classList.add('hidden'); pS.classList.remove('hidden');
+        bS.className = 'py-2 px-2 rounded-lg text-xs font-bold transition bg-white text-[#2563EB] shadow-sm';
+        bR.className = 'py-2 px-2 rounded-lg text-xs font-semibold transition text-[#5F6B66]';
+      }
+    };
+
+    function renderMapSideLists() {
+      const filtered = getFilteredMapReports();
+      const tp = Math.max(1, Math.ceil(filtered.length / MAP_REP_PER_PAGE));
+      if (mapRepPage > tp) mapRepPage = tp;
+      const items = filtered.slice((mapRepPage - 1) * MAP_REP_PER_PAGE, mapRepPage * MAP_REP_PER_PAGE);
+
+      document.getElementById('map-reports-list').innerHTML = items.length === 0
+        ? '<p class="py-6 text-center text-xs text-[#5F6B66]">Tidak ada laporan ditemukan.</p>'
+        : items.map(function(r) {
+            const st = DEPTH_STYLE[r.depth] || DEPTH_STYLE['10–20 cm'];
+            return '<button type="button" onclick="focusFloodReport(\'' + r.id + '\')" class="w-full py-3 text-left flex items-start justify-between gap-2 hover:bg-[#F8FAF9] px-1.5 rounded-lg transition">' +
+              '<div class="min-w-0">' +
+                '<p class="text-[13px] font-bold text-[#181D1B] leading-snug">' + r.name + '</p>' +
+                '<p class="text-[11px] text-[#5F6B66] mt-0.5">' + r.dateLabel + '</p>' +
+                '<p class="text-[11px] text-[#4A5651] mt-0.5 line-clamp-2">' + r.note + '</p>' +
+              '</div>' +
+              '<span class="shrink-0 rounded-lg border px-2 py-0.5 text-[11px] font-bold ' + st.bg + ' ' + st.border + ' ' + st.text + '">' + r.depth + '</span>' +
+            '</button>';
+          }).join('');
+
+      document.getElementById('map-page-ind').textContent = 'Hal. ' + mapRepPage + ' / ' + tp;
+      document.getElementById('map-btn-prev').disabled = mapRepPage <= 1;
+      document.getElementById('map-btn-next').disabled = mapRepPage >= tp;
+
+      const visSh = evacuationShelters.filter(function(s) { return s.status !== 'Nonaktif'; });
+      document.getElementById('map-side-shelters').innerHTML = visSh.map(function(s) {
+        const gmaps = 'https://www.google.com/maps/dir/?api=1&destination=' + s.lat + ',' + s.lng;
+        const stCls = s.status === 'Aktif' ? 'bg-[#ECFDF5] text-[#168055]' : (s.status === 'Penuh' ? 'bg-[#FEF2F2] text-[#C81E1E]' : 'bg-[#FEF9E7] text-[#92400E]');
+        return '<div class="rounded-xl border border-gray-200 bg-[#FAFAFA] p-3 space-y-2">' +
+          '<div class="flex items-start justify-between gap-2">' +
+            '<div class="min-w-0"><p class="text-[13px] font-bold text-[#181D1B] leading-snug">' + s.name + '</p><p class="text-[11px] text-[#5F6B66]">' + s.category + '</p></div>' +
+            '<span class="shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-bold ' + stCls + '">' + s.status + '</span>' +
+          '</div>' +
+          '<div class="flex flex-wrap gap-1">' + s.facilities.map(function(f) { return '<span class="rounded bg-white border border-gray-200 px-1.5 py-0.5 text-[10px] font-semibold text-[#4A5651]">' + f + '</span>'; }).join('') + '</div>' +
+          '<div class="grid grid-cols-2 gap-2 pt-0.5">' +
+            '<button type="button" onclick="focusShelter(\'' + s.id + '\')" class="rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] py-1.5 text-[11px] font-bold text-[#2563EB]">Lihat di Peta</button>' +
+            '<a href="' + gmaps + '" target="_blank" rel="noopener noreferrer" class="rounded-lg bg-[#1F655E] py-1.5 text-[11px] font-bold text-white text-center">Rute Maps</a>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    window.focusFloodReport = function(id) {
+      const r = floodReports.find(function(x) { return x.id === id; });
+      if (!r || !floodMap) return;
+      floodMap.flyTo([r.lat, r.lng], 15, { duration: 0.65 });
+      setTimeout(function() { if (floodMarkers[id]) floodMarkers[id].openPopup(); }, 400);
+    };
+    window.focusShelter = function(id) {
+      const s = evacuationShelters.find(function(x) { return x.id === id; });
+      if (!s || !floodMap) return;
+      floodMap.flyTo([s.lat, s.lng], 15, { duration: 0.65 });
+      setTimeout(function() { if (shelterMarkers[id]) shelterMarkers[id].openPopup(); }, 400);
+    };
+
+    window.detectUserLocation = function() {
+      const btn = document.getElementById('btn-gps-locate');
+      document.getElementById('gps-icon-crosshair').classList.add('hidden');
+      document.getElementById('gps-icon-spinner').classList.remove('hidden');
+
+      const applyLoc = function(lat, lng, sim) {
+        userLoc = { lat: lat, lng: lng };
+        document.getElementById('gps-icon-spinner').classList.add('hidden');
+        document.getElementById('gps-icon-crosshair').classList.remove('hidden');
+        btn.className = 'w-11 h-11 rounded-2xl bg-[#1F655E] text-white border border-[#1F655E] shadow-lg flex items-center justify-center';
+
+        if (floodMap) {
+          if (userMarker) floodMap.removeLayer(userMarker);
+          if (userCircle) floodMap.removeLayer(userCircle);
+          userCircle = L.circle([lat, lng], { radius: 80, color: '#3B82F6', weight: 1.5, fillOpacity: 0.14 }).addTo(floodMap);
+          const uIcon = L.divIcon({ className: 'u-gps', html: '<div class="user-gps-wrap"><span class="user-gps-radar"></span><span class="user-gps-dot"></span></div>', iconSize: [24, 24], iconAnchor: [12, 12] });
+          userMarker = L.marker([lat, lng], { icon: uIcon, zIndexOffset: 1000 }).addTo(floodMap).bindPopup('<strong>Lokasi Anda</strong>');
+          floodMap.flyTo([lat, lng], 15, { duration: 0.7 });
+        }
+
+        const nf = floodReports.slice().sort(function(a, b) { return calcDistanceKm(lat, lng, a.lat, a.lng) - calcDistanceKm(lat, lng, b.lat, b.lng); })[0];
+        const ns = evacuationShelters.slice().sort(function(a, b) { return calcDistanceKm(lat, lng, a.lat, a.lng) - calcDistanceKm(lat, lng, b.lat, b.lng); })[0];
+        document.getElementById('map-gps-banner').classList.remove('hidden');
+        document.getElementById('map-gps-sim-tag').classList.toggle('hidden', !sim);
+        document.getElementById('gps-nearest-flood').textContent = nf ? formatDist(calcDistanceKm(lat, lng, nf.lat, nf.lng)) : '—';
+        document.getElementById('gps-nearest-shelter').textContent = ns ? formatDist(calcDistanceKm(lat, lng, ns.lat, ns.lng)) : '—';
+        if (ns) document.getElementById('gps-route-link').href = 'https://www.google.com/maps/dir/?api=1&origin=' + lat + ',' + lng + '&destination=' + ns.lat + ',' + ns.lng;
+        showToast(sim ? 'Menggunakan lokasi simulasi Jatiasih' : 'Lokasi GPS berhasil dideteksi');
+      };
+
+      if (!navigator.geolocation) { setTimeout(function() { applyLoc(-6.3008, 106.9562, true); }, 400); return; }
+      navigator.geolocation.getCurrentPosition(
+        function(p) { applyLoc(p.coords.latitude, p.coords.longitude, false); },
+        function() { applyLoc(-6.3008, 106.9562, true); },
+        { timeout: 3000 }
+      );
+    };
+
+    // =========================================================
+    // 6. KP2C & NOTIFIKASI
+    // =========================================================
+    function renderKp2cView() {
+      document.getElementById('kp2c-raw-text').textContent = rawKp2cText;
+      const rows = [
+        { pos: 'Hulu Cileungsi', jam: '22.30', tma: '80 cm', c: 'Mendung' },
+        { pos: 'Hulu Cikeas', jam: '22.30', tma: '320 cm', c: 'Mendung' },
+        { pos: 'P2C', jam: '22.30', tma: '250 cm', c: 'Mendung' },
+        { pos: 'Bawah Bendung Bekasi', jam: '22.30', tma: '230 cm', c: 'Mendung' }
+      ];
+      document.getElementById('kp2c-parsed-tbody').innerHTML = rows.map(function(r) {
+        return '<tr><td class="py-2.5 px-3 font-bold text-[#181D1B]">' + r.pos + '</td><td class="py-2.5 px-2.5 font-mono text-[#5F6B66]">' + r.jam + '</td><td class="py-2.5 px-2.5 font-mono font-bold text-[#181D1B]">' + r.tma + '</td><td class="py-2.5 px-3 text-[#5F6B66]">' + r.c + '</td></tr>';
+      }).join('');
+    }
+
+    function copyTextFallback(txt) {
+      const ta = document.createElement('textarea');
+      ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    window.copyKp2cText = function() {
+      copyTextFallback(rawKp2cText);
+      const b = document.getElementById('btn-copy-kp2c');
+      b.textContent = 'Tersalin ✓';
+      showToast('Teks asli KP2C disalin');
+      setTimeout(function() { b.textContent = 'Salin Teks'; }, 2000);
+    };
+
+    let notifOn = false;
+    const notifPos = [{ k: 'P2C', on: true }, { k: 'Cileungsi', on: true }, { k: 'Cikeas', on: true }, { k: 'Bendung Bekasi', on: false }];
+    function renderNotifPills() {
+      document.getElementById('notif-station-pills').innerHTML = notifPos.map(function(p, i) {
+        const cls = p.on ? 'bg-[#1F655E] text-white shadow-sm' : 'bg-white border border-gray-300 text-[#4A5651]';
+        return '<button type="button" onclick="toggleNotifPos(' + i + ')" class="rounded-xl px-4 py-2 text-[12.5px] font-bold transition ' + cls + '">' + p.k + '</button>';
+      }).join('');
+    }
+    window.toggleNotifPos = function(i) { notifPos[i].on = !notifPos[i].on; renderNotifPills(); };
+    window.toggleNotifications = function() {
+      notifOn = !notifOn;
+      const b = document.getElementById('btn-toggle-notif'), badge = document.getElementById('notif-status-badge');
+      b.textContent = notifOn ? 'Notifikasi Aktif ✓' : 'Aktifkan Notifikasi';
+      b.className = notifOn ? 'rounded-xl bg-[#168055] text-white text-[13px] font-bold py-3 px-4 shadow-sm' : 'rounded-xl bg-[#1F655E] hover:bg-[#174E48] text-white text-[13px] font-bold py-3 px-4 shadow-sm';
+      badge.classList.toggle('hidden', !notifOn);
+      showToast(notifOn ? 'Notifikasi peringatan TMA diaktifkan' : 'Notifikasi dinonaktifkan');
+    };
+    window.sendTestNotif = function() { showToast('Notif Tes: Hulu Cikeas Siaga 2 (320 cm) · P2C 250 cm'); };
+
+    // =========================================================
+    // 7. PORTAL ADMIN
+    // =========================================================
+    let adminRepSearch = '', adminRepDate = 'all', adminRepPage = 1;
+    const ADMIN_REP_PER_PAGE = 5;
+
+    window.toggleAdminPw = function() {
+      const inp = document.getElementById('admin-pw-input');
+      const isPw = inp.type === 'password';
+      inp.type = isPw ? 'text' : 'password';
+      document.getElementById('admin-eye-open').classList.toggle('hidden', isPw);
+      document.getElementById('admin-eye-closed').classList.toggle('hidden', !isPw);
+    };
+
+    window.handleAdminLogin = function(e) {
+      if (e) e.preventDefault();
+      document.getElementById('admin-login-box').classList.add('hidden');
+      document.getElementById('admin-workspace').classList.remove('hidden');
+      document.getElementById('admin-kp2c-textarea').value = rawKp2cText;
+      parseAdminKp2c();
+      renderAdminReportsTable();
+      renderAdminPosko();
+      showToast('Berhasil masuk ke Portal Admin');
+    };
+
+    window.adminLogout = function() {
+      document.getElementById('admin-workspace').classList.add('hidden');
+      document.getElementById('admin-login-box').classList.remove('hidden');
+      showToast('Keluar dari Portal Admin');
+    };
+
+    window.switchAdminTab = function(t) {
+      ['input', 'reports', 'posko'].forEach(function(k) {
+        document.getElementById('admin-panel-' + k).classList.toggle('hidden', k !== t);
+        const btn = document.getElementById('admin-tab-' + k);
+        btn.className = k === t
+          ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition bg-white text-[#1F655E] shadow-sm flex items-center gap-1.5'
+          : 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-[#5F6B66] flex items-center gap-1.5';
+      });
+    };
+
+    window.fillSampleKp2c = function() { document.getElementById('admin-kp2c-textarea').value = rawKp2cText; parseAdminKp2c(); };
+    window.simulateOcr = function() { fillSampleKp2c(); showToast('OCR simulasi selesai membaca screenshot KP2C'); };
+
+    window.parseAdminKp2c = function() {
+      const txt = document.getElementById('admin-kp2c-textarea').value;
+      const lines = txt.split(/\r?\n/);
+      let pos = '';
+      const out = [];
+      lines.forEach(function(l) {
+        const t = l.trim();
+        if (/Hulu Cileungsi/i.test(t)) pos = 'Cileungsi';
+        else if (/Hulu Cikeas/i.test(t)) pos = 'Cikeas';
+        else if (/Pertemuan Cileungsi/i.test(t)) pos = 'P2C';
+        else if (/Bawah Bendung Bekasi/i.test(t)) pos = 'Bendung Bekasi';
+        const m = t.match(/^Jam\s+(\d{2}[.:]\d{2})\s+tma\s+(\d+)\s*\(([^)]+)\)/i);
+        if (m && pos) out.push({ pos: pos, jam: m[1], tma: m[2] + ' cm', c: m[3] });
+      });
+      document.getElementById('admin-parse-count').textContent = out.length + ' pembacaan';
+      document.getElementById('admin-parse-tbody').innerHTML = out.length
+        ? out.map(function(r) { return '<tr><td class="py-2 px-3 font-semibold">' + r.pos + '</td><td class="py-2 px-2.5 font-mono text-[#5F6B66]">' + r.jam + '</td><td class="py-2 px-2.5 font-mono font-bold">' + r.tma + '</td><td class="py-2 px-3 text-[#5F6B66]">' + r.c + '</td></tr>'; }).join('')
+        : '<tr><td colspan="4" class="py-5 text-center text-[#5F6B66]">Belum ada baris TMA terbaca</td></tr>';
+    };
+
+    window.saveAdminKp2c = function() {
+      const v = document.getElementById('admin-kp2c-textarea').value.trim();
+      if (!v) return;
+      rawKp2cText = v;
+      renderKp2cView();
+      showToast('Laporan KP2C berhasil disimpan');
+    };
+
+    window.onAdminRepSearch = function(v) { adminRepSearch = v.trim().toLowerCase(); adminRepPage = 1; renderAdminReportsTable(); };
+    window.setAdminRepDate = function(d) {
+      adminRepDate = d; adminRepPage = 1;
+      document.querySelectorAll('.adm-date-pill').forEach(function(b) {
+        b.className = b.dataset.date === d ? 'adm-date-pill rounded-full px-3 py-1 text-[11.5px] font-bold bg-[#1F655E] text-white' : 'adm-date-pill rounded-full px-3 py-1 text-[11.5px] font-semibold bg-[#F2F4F2] text-[#5F6B66]';
+      });
+      renderAdminReportsTable();
+    };
+    window.changeAdminRepPage = function(delta) {
+      const tp = Math.max(1, Math.ceil(getAdminFilteredReports().length / ADMIN_REP_PER_PAGE));
+      adminRepPage = Math.min(tp, Math.max(1, adminRepPage + delta));
+      renderAdminReportsTable();
+    };
+    function getAdminFilteredReports() {
+      return floodReports.filter(function(r) {
+        const md = adminRepDate === 'all' || r.date === adminRepDate;
+        const mq = !adminRepSearch || r.name.toLowerCase().includes(adminRepSearch) || r.note.toLowerCase().includes(adminRepSearch);
+        return md && mq;
+      });
+    }
+    function renderAdminReportsTable() {
+      const total = floodReports.length;
+      document.getElementById('admin-reports-badge').textContent = total > 99 ? '99+' : String(total);
+      const filtered = getAdminFilteredReports();
+      document.getElementById('admin-rep-subtitle').textContent = filtered.length.toLocaleString('id-ID') + ' laporan aktif · Tersinkronisasi langsung dengan Peta Warga';
+      const tp = Math.max(1, Math.ceil(filtered.length / ADMIN_REP_PER_PAGE));
+      if (adminRepPage > tp) adminRepPage = tp;
+      const start = (adminRepPage - 1) * ADMIN_REP_PER_PAGE;
+      const items = filtered.slice(start, start + ADMIN_REP_PER_PAGE);
+
+      document.getElementById('admin-rep-tbody').innerHTML = items.length === 0
+        ? '<tr><td colspan="5" class="py-6 text-center text-[#5F6B66]">Tidak ada laporan yang cocok.</td></tr>'
+        : items.map(function(r) {
+            const st = DEPTH_STYLE[r.depth] || DEPTH_STYLE['10–20 cm'];
+            return '<tr class="hover:bg-[#FAFBFB]">' +
+              '<td class="py-3 px-4 font-bold text-[#181D1B]">' + r.name + '</td>' +
+              '<td class="py-3 px-3"><span class="rounded-lg border px-2 py-0.5 text-[11px] font-bold ' + st.bg + ' ' + st.border + ' ' + st.text + '">' + r.depth + '</span></td>' +
+              '<td class="py-3 px-3 text-[#4A5651] max-w-xs truncate">' + r.note + '</td>' +
+              '<td class="py-3 px-3 text-[#5F6B66] whitespace-nowrap">' + r.dateLabel + '</td>' +
+              '<td class="py-3 px-4 text-right"><button type="button" onclick="deleteAdminReport(\'' + r.id + '\')" class="rounded-lg bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] px-2.5 py-1 text-[11.5px] font-bold text-[#C81E1E]">Hapus</button></td>' +
+            '</tr>';
+          }).join('');
+
+      document.getElementById('admin-rep-page-ind').textContent = 'Hal. ' + adminRepPage + ' / ' + tp;
+      document.getElementById('admin-rep-prev').disabled = adminRepPage <= 1;
+      document.getElementById('admin-rep-next').disabled = adminRepPage >= tp;
+      document.getElementById('admin-rep-summary').textContent = filtered.length === 0 ? '0 laporan' : 'Menampilkan ' + (start + 1) + '–' + Math.min(start + ADMIN_REP_PER_PAGE, filtered.length) + ' dari ' + filtered.length + ' laporan';
+    }
+    window.deleteAdminReport = function(id) {
+      floodReports = floodReports.filter(function(r) { return r.id !== id; });
+      renderAdminReportsTable(); renderBerandaFeed(); renderMapSideLists(); syncFloodMarkers();
+      showToast('Laporan dihapus dari peta & daftar');
+    };
+
+    function renderAdminPosko() {
+      const pc = pendingShelters.length;
+      const b = document.getElementById('admin-pending-badge');
+      b.textContent = pc; b.classList.toggle('hidden', pc === 0);
+      document.getElementById('admin-pending-pill').textContent = pc + ' pending';
+
+      document.getElementById('admin-pending-list').innerHTML = pc === 0
+        ? '<p class="py-6 text-center text-xs text-[#5F6B66]">Tidak ada usulan pending.</p>'
+        : pendingShelters.map(function(p) {
+            return '<div class="rounded-xl border border-[#FDBA74] bg-[#FFF7ED]/60 p-3.5 space-y-2">' +
+              '<p class="text-[13.5px] font-bold text-[#181D1B]">' + p.name + '</p>' +
+              '<p class="text-[11.5px] text-[#5F6B66]">' + p.category + ' · ' + p.lat.toFixed(4) + ', ' + p.lng.toFixed(4) + ' · PIC: ' + p.pic + '</p>' +
+              '<div class="grid grid-cols-2 gap-2 pt-1">' +
+                '<button type="button" onclick="approvePending(\'' + p.id + '\')" class="rounded-lg bg-[#168055] hover:bg-[#146C33] py-1.5 text-xs font-bold text-white">Setujui</button>' +
+                '<button type="button" onclick="rejectPending(\'' + p.id + '\')" class="rounded-lg bg-white border border-[#FECACA] py-1.5 text-xs font-bold text-[#C81E1E]">Tolak</button>' +
+              '</div>' +
+            '</div>';
+          }).join('');
+
+      document.getElementById('admin-shelters-list').innerHTML = evacuationShelters.map(function(s) {
+        const statuses = ['Aktif', 'Siaga', 'Penuh', 'Nonaktif'];
+        const pills = statuses.map(function(st) {
+          const act = s.status === st;
+          let cls = 'bg-white border-gray-200 text-gray-500';
+          if (act) cls = st === 'Aktif' ? 'bg-[#168055] border-[#168055] text-white' : (st === 'Siaga' ? 'bg-[#D97706] border-[#D97706] text-white' : (st === 'Penuh' ? 'bg-[#C81E1E] border-[#C81E1E] text-white' : 'bg-slate-600 border-slate-600 text-white'));
+          return '<button type="button" onclick="setShelterStatus(\'' + s.id + '\',\'' + st + '\')" class="rounded-lg border py-1 text-[11px] font-bold transition ' + cls + '">' + st + '</button>';
+        }).join('');
+        return '<div class="rounded-xl border border-gray-200 bg-[#FAFAFA] p-3.5 space-y-2.5">' +
+          '<div class="flex items-start justify-between gap-2">' +
+            '<div><p class="text-[13.5px] font-bold text-[#181D1B]">' + s.name + '</p><p class="text-[11px] text-[#5F6B66]">' + s.category + ' · ' + s.lat.toFixed(4) + ', ' + s.lng.toFixed(4) + '</p></div>' +
+            '<button type="button" onclick="deleteShelter(\'' + s.id + '\')" class="rounded-lg bg-[#FEF2F2] border border-[#FECACA] px-2.5 py-1 text-[11px] font-bold text-[#C81E1E]">Hapus</button>' +
+          '</div>' +
+          '<div class="grid grid-cols-4 gap-1.5">' + pills + '</div>' +
+        '</div>';
+      }).join('');
+    }
+    window.approvePending = function(id) {
+      const idx = pendingShelters.findIndex(function(p) { return p.id === id; });
+      if (idx === -1) return;
+      const p = pendingShelters.splice(idx, 1)[0];
+      evacuationShelters.unshift({ id: 's-' + Date.now(), name: p.name, category: p.category, status: 'Aktif', lat: p.lat, lng: p.lng, facilities: p.facilities, pic: p.pic });
+      renderAdminPosko(); renderMapSideLists(); syncShelterMarkers();
+      showToast('Usulan posko disetujui & tayang di peta');
+    };
+    window.rejectPending = function(id) { pendingShelters = pendingShelters.filter(function(p) { return p.id !== id; }); renderAdminPosko(); showToast('Usulan ditolak'); };
+    window.setShelterStatus = function(id, st) {
+      const s = evacuationShelters.find(function(x) { return x.id === id; });
+      if (s) s.status = st;
+      renderAdminPosko(); renderMapSideLists(); syncShelterMarkers();
+      showToast('Status posko diubah ke ' + st);
+    };
+    window.deleteShelter = function(id) {
+      evacuationShelters = evacuationShelters.filter(function(x) { return x.id !== id; });
+      renderAdminPosko(); renderMapSideLists(); syncShelterMarkers();
+      showToast('Posko dihapus');
+    };
+
+    // =========================================================
+    // 8. MODALS (LAPOR BANJIR, DARURAT, SHARE CARD, POSKO)
+    // =========================================================
+    let pendingReportCoords = null, selectedDepth = '10–20 cm';
+    window.openReportModal = function(prefill) {
+      document.getElementById('report-search').value = '';
+      document.getElementById('report-area').value = prefill || '';
+      document.getElementById('report-note').value = '';
+      updateNoteCounter(); selectDepth('10–20 cm');
+      const m = document.getElementById('report-modal'); m.classList.remove('hidden'); m.classList.add('flex');
+    };
+    window.closeReportModal = function() { const m = document.getElementById('report-modal'); m.classList.add('hidden'); m.classList.remove('flex'); };
+    window.selectDepth = function(d) {
+      selectedDepth = d;
+      document.querySelectorAll('.depth-btn').forEach(function(b) {
+        b.className = b.dataset.depth === d ? 'depth-btn rounded-xl border py-2 text-[12px] font-bold bg-[#FEF9E7] border-[#D99B00] text-[#854D0E]' : 'depth-btn rounded-xl border py-2 text-[12px] font-semibold bg-[#F9FAFA] border-gray-200 text-[#4A5A55]';
+      });
+    };
+    window.updateNoteCounter = function() {
+      const i = document.getElementById('report-note');
+      if (i.value.length > 80) i.value = i.value.slice(0, 80);
+      const len = i.value.length, c = document.getElementById('report-note-counter');
+      c.textContent = len + '/80';
+      c.className = len >= 80 ? 'text-[11.5px] font-bold text-[#C81E1E]' : (len >= 70 ? 'text-[11.5px] font-bold text-[#E56B00]' : 'text-[11.5px] font-semibold text-[#5F6B66]');
+    };
+    window.searchReportLocation = function() {
+      const q = document.getElementById('report-search').value.trim();
+      if (!q) return;
+      const found = CORRIDOR_POIS.find(function(p) { return p.name.toLowerCase().includes(q.toLowerCase()) || p.area.toLowerCase().includes(q.toLowerCase()); });
+      pendingReportCoords = found ? { lat: found.lat, lng: found.lng } : { lat: P2C_CENTER.lat + (Math.random() - 0.5) * 0.015, lng: P2C_CENTER.lng + (Math.random() - 0.5) * 0.015 };
+      document.getElementById('report-area').value = found ? found.name : q;
+      showToast('Lokasi diatur: ' + (found ? found.name : q));
+    };
+    window.useReportGPS = function() {
+      pendingReportCoords = { lat: -6.3008, lng: 106.9562 };
+      document.getElementById('report-area').value = 'Jatiasih, Bekasi (GPS Otomatis)';
+      showToast('Lokasi GPS terdeteksi');
+    };
+    window.submitFloodReport = function() {
+      const area = document.getElementById('report-area').value.trim();
+      const note = document.getElementById('report-note').value.trim().slice(0, 80);
+      if (!area) { showToast('Mohon isi nama daerah'); return; }
+      const c = pendingReportCoords || { lat: P2C_CENTER.lat + (Math.random() - 0.5) * 0.012, lng: P2C_CENTER.lng + (Math.random() - 0.5) * 0.012 };
+      const nr = { id: 'f-' + Date.now(), name: area, lat: c.lat, lng: c.lng, depth: selectedDepth, note: note || 'Laporan warga Siaga P2C', date: '2026-12-23', dateLabel: '23 Des 2026, baru saja' };
+      floodReports.unshift(nr); pendingReportCoords = null;
+      closeReportModal(); renderBerandaFeed(); renderMapSideLists(); renderAdminReportsTable();
+      switchView('peta');
+      setTimeout(function() { syncFloodMarkers(); focusFloodReport(nr.id); showToast('Laporan banjir ditambahkan ke peta'); }, 220);
+    };
+
+    // Emergency Modal
+    window.openEmergencyModal = function() { const m = document.getElementById('emergency-modal'); m.classList.remove('hidden'); m.classList.add('flex'); };
+    window.closeEmergencyModal = function() { const m = document.getElementById('emergency-modal'); m.classList.add('hidden'); m.classList.remove('flex'); };
+    window.goToSheltersFromEmergency = function() {
+      closeEmergencyModal(); switchView('peta'); switchMapSideTab('shelters');
+      if (!showShelterLayer) toggleMapLayer('shelter');
+    };
+
+    // Share Card Modal
+    let shareFmt = '4:5';
+    window.openShareModal = function() { renderSharePreview(); const m = document.getElementById('share-modal'); m.classList.remove('hidden'); m.classList.add('flex'); };
+    window.closeShareModal = function() { const m = document.getElementById('share-modal'); m.classList.add('hidden'); m.classList.remove('flex'); };
+    window.setShareFormat = function(f) {
+      shareFmt = f;
+      document.getElementById('share-fmt-45').className = f === '4:5' ? 'py-1.5 rounded-lg text-xs font-bold bg-white text-[#1F655E] shadow-sm' : 'py-1.5 rounded-lg text-xs font-semibold text-[#5F6B66]';
+      document.getElementById('share-fmt-916').className = f === '9:16' ? 'py-1.5 rounded-lg text-xs font-bold bg-white text-[#1F655E] shadow-sm' : 'py-1.5 rounded-lg text-xs font-semibold text-[#5F6B66]';
+      renderSharePreview();
+    };
+    function renderSharePreview() {
+      const is916 = shareFmt === '9:16';
+      document.getElementById('share-card-preview').innerHTML =
+        '<div style="background:linear-gradient(135deg,#E56B00,#C2410C);color:#fff;" class="p-4 space-y-1">' +
+          '<div class="flex items-center justify-between"><span class="font-extrabold text-sm">Siaga P2C</span><span class="rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-extrabold">● SIAGA 2</span></div>' +
+          '<p class="font-mono text-[10.5px] text-white/90">Rabu, 23 Des 2026 · 22.30 WIB</p>' +
+        '</div>' +
+        '<div class="p-3.5 space-y-2.5">' +
+          '<div class="rounded-xl bg-[#FFF7ED] border border-[#FDBA74] p-2.5 text-[10.5px] font-bold text-[#9A3412]">⚠️ Hulu Cikeas 320 cm (Siaga 2) · Estimasi tiba di P2C 00.30–01.30 WIB.</div>' +
+          '<div class="grid grid-cols-2 gap-2 text-[11px]">' +
+            '<div class="rounded-xl bg-[#F8FAF9] border border-gray-200 p-2.5"><p class="font-bold">Hulu Cileungsi</p><p class="font-mono font-extrabold text-base mt-0.5">80 cm</p><p class="text-[10px] text-[#168055] font-bold">Normal</p></div>' +
+            '<div class="rounded-xl bg-[#FFF7ED] border border-[#FDBA74] p-2.5"><p class="font-bold">Hulu Cikeas</p><p class="font-mono font-extrabold text-base text-[#9A3412] mt-0.5">320 cm</p><p class="text-[10px] text-[#E56B00] font-extrabold">Siaga 2 ↗</p></div>' +
+            '<div class="rounded-xl bg-[#F8FAF9] border border-gray-200 p-2.5"><p class="font-bold">P2C</p><p class="font-mono font-extrabold text-base mt-0.5">250 cm</p><p class="text-[10px] text-[#168055] font-bold">Normal</p></div>' +
+            '<div class="rounded-xl bg-[#F8FAF9] border border-gray-200 p-2.5"><p class="font-bold">Bendung Bekasi</p><p class="font-mono font-extrabold text-base mt-0.5">230 cm</p><p class="text-[10px] text-[#168055] font-bold">Normal</p></div>' +
+          '</div>' +
+          (is916 ? '<div class="rounded-xl bg-[#F8FAF9] border border-gray-200 p-2.5"><p class="text-[10px] font-bold text-[#181D1B] mb-2">Tren 6 Jam Terakhir (Hulu Cikeas)</p><div class="flex items-end justify-between gap-1.5 h-16"><div class="flex-1 bg-[#168055] rounded-t h-5"></div><div class="flex-1 bg-[#168055] rounded-t h-6"></div><div class="flex-1 bg-[#168055] rounded-t h-6"></div><div class="flex-1 bg-[#168055] rounded-t h-6"></div><div class="flex-1 bg-[#168055] rounded-t h-6"></div><div class="flex-1 bg-[#E56B00] rounded-t h-14"></div></div></div>' : '') +
+        '</div>' +
+        '<div class="px-3.5 py-2.5 border-t border-gray-200 bg-white flex items-center justify-between text-[10px]">' +
+          '<div><p class="font-bold text-[#181D1B]">Sumber: Data Asli KP2C</p><p class="font-mono text-[#1F655E] font-semibold">siaga-p2c.vercel.app</p></div>' +
+          '<span class="font-mono font-bold text-[#5F6B66]">' + shareFmt + '</span>' +
+        '</div>';
+    }
+    window.copyShareCaption = function() {
+      copyTextFallback(document.getElementById('share-caption-text').textContent.trim());
+      showToast('Caption WhatsApp disalin');
+    };
+    window.downloadSharePng = function() {
+      const c = document.getElementById('share-export-canvas');
+      c.width = 1080; c.height = shareFmt === '9:16' ? 1920 : 1350;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.fillStyle = '#E56B00'; ctx.fillRect(0, 0, c.width, 220);
+      ctx.fillStyle = '#FFFFFF'; ctx.font = 'bold 48px sans-serif'; ctx.fillText('Siaga P2C — SIAGA 2', 60, 105);
+      ctx.font = '32px monospace'; ctx.fillText('Rabu, 23 Des 2026 · 22.30 WIB', 60, 168);
+      ctx.fillStyle = '#181D1B'; ctx.font = 'bold 36px sans-serif';
+      ctx.fillText('Hulu Cikeas: 320 cm (Siaga 2)', 60, 340);
+      ctx.fillText('P2C: 250 cm (Normal)', 60, 420);
+      ctx.fillText('Hulu Cileungsi: 80 cm (Normal)', 60, 500);
+      ctx.fillText('Bendung Bekasi: 230 cm (Normal)', 60, 580);
+      ctx.fillStyle = '#1F655E'; ctx.font = 'bold 30px monospace'; ctx.fillText('Sumber: KP2C · siaga-p2c.vercel.app', 60, c.height - 80);
+      const a = document.createElement('a'); a.download = 'siaga-p2c-status-' + shareFmt.replace(':', 'x') + '.png'; a.href = c.toDataURL('image/png'); a.click();
+      showToast('Gambar PNG berhasil diunduh');
+    };
+
+    // Shelter Modal (GPS + Autocomplete + Mini-Map Draggable Pin)
+    let shMode = 'suggest', shCoords = null, shMiniMap = null, shMiniMarker = null;
+    window.openShelterModal = function(mode) {
+      shMode = mode || 'suggest'; shCoords = null;
+      document.getElementById('shelter-modal-title').textContent = shMode === 'admin_add' ? 'Tambah Posko Evakuasi' : 'Usulkan Posko Evakuasi';
+      document.getElementById('sh-loc-search').value = '';
+      document.getElementById('sh-name-input').value = '';
+      document.getElementById('sh-pic-input').value = '';
+      document.getElementById('sh-autocomplete').classList.add('hidden');
+      document.getElementById('sh-minimap-wrap').classList.add('hidden');
+      updateShSubmitBtn();
+      const m = document.getElementById('shelter-modal'); m.classList.remove('hidden'); m.classList.add('flex');
+    };
+    window.closeShelterModal = function() { const m = document.getElementById('shelter-modal'); m.classList.add('hidden'); m.classList.remove('flex'); };
+    window.onShelterSearch = function(v) {
+      const dd = document.getElementById('sh-autocomplete'), q = v.trim().toLowerCase();
+      if (q.length < 2) { dd.classList.add('hidden'); return; }
+      const matches = CORRIDOR_POIS.filter(function(p) { return p.name.toLowerCase().includes(q) || p.area.toLowerCase().includes(q); });
+      dd.innerHTML = matches.length === 0
+        ? '<div class="p-3 text-xs text-[#5F6B66]">Tidak ditemukan. Gunakan tombol GPS.</div>'
+        : matches.map(function(p) {
+            return '<button type="button" onclick="pickShPoi(' + p.lat + ',' + p.lng + ',\'' + p.name.replace(/'/g, "\\'") + '\')" class="w-full text-left px-3.5 py-2 hover:bg-[#F4F6F5]"><p class="text-xs font-bold text-[#181D1B]">' + p.name + '</p><p class="text-[11px] text-[#5F6B66]">' + p.area + '</p></button>';
+          }).join('');
+      dd.classList.remove('hidden');
+    };
+    window.pickShPoi = function(lat, lng, name) {
+      document.getElementById('sh-loc-search').value = name;
+      document.getElementById('sh-autocomplete').classList.add('hidden');
+      if (!document.getElementById('sh-name-input').value.trim()) document.getElementById('sh-name-input').value = name;
+      lockShCoords(lat, lng, true);
+    };
+    window.useShelterGPS = function() {
+      document.getElementById('sh-loc-search').value = 'Lokasi GPS Jatiasih (Simulasi)';
+      if (!document.getElementById('sh-name-input').value.trim()) document.getElementById('sh-name-input').value = 'Posko Warga Jatiasih';
+      lockShCoords(-6.3042, 106.9590, true);
+      showToast('Titik GPS dikunci di mini-map');
+    };
+    function lockShCoords(lat, lng, pan) {
+      shCoords = { lat: lat, lng: lng };
+      document.getElementById('sh-minimap-wrap').classList.remove('hidden');
+      document.getElementById('sh-coords-text').textContent = lat.toFixed(5) + ', ' + lng.toFixed(5);
+      const km = calcDistanceKm(P2C_CENTER.lat, P2C_CENTER.lng, lat, lng);
+      document.getElementById('sh-dist-text').textContent = formatDist(km) + ' dari P2C';
+      document.getElementById('sh-radius-warn').classList.toggle('hidden', km <= 25);
+      updateShSubmitBtn();
+      setTimeout(function() {
+        if (typeof L === 'undefined') return;
+        if (!shMiniMap) {
+          shMiniMap = L.map('sh-mini-map', { attributionControl: false }).setView([lat, lng], 15);
+          L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 20 }).addTo(shMiniMap);
+          shMiniMarker = L.marker([lat, lng], { draggable: true }).addTo(shMiniMap);
+          shMiniMarker.on('dragend', function(e) { const p = e.target.getLatLng(); lockShCoords(p.lat, p.lng, false); });
+        } else {
+          shMiniMarker.setLatLng([lat, lng]);
+          if (pan) shMiniMap.setView([lat, lng], 15);
+        }
+        shMiniMap.invalidateSize();
+      }, 120);
+    }
+    function updateShSubmitBtn() {
+      const b = document.getElementById('btn-sh-submit'), h = document.getElementById('sh-submit-hint');
+      if (shCoords) {
+        b.disabled = false; b.className = 'rounded-xl bg-[#1F655E] hover:bg-[#174E48] text-white px-5 py-2.5 text-[13px] font-bold transition';
+        h.textContent = 'Titik lokasi siap disimpan'; h.className = 'text-[11.5px] font-semibold text-[#168055]';
+      } else {
+        b.disabled = true; b.className = 'rounded-xl bg-gray-300 text-gray-500 cursor-not-allowed px-5 py-2.5 text-[13px] font-bold transition';
+        h.textContent = 'Pilih titik lokasi dulu'; h.className = 'text-[11.5px] font-semibold text-[#E56B00]';
+      }
+    }
+    window.submitShelterModal = function() {
+      if (!shCoords) return;
+      const name = document.getElementById('sh-name-input').value.trim();
+      const cat = document.getElementById('sh-cat-select').value;
+      const pic = document.getElementById('sh-pic-input').value.trim() || '-';
+      if (!name) { showToast('Mohon isi nama posko'); return; }
+      if (shMode === 'admin_add') {
+        evacuationShelters.unshift({ id: 's-' + Date.now(), name: name, category: cat, status: 'Aktif', lat: shCoords.lat, lng: shCoords.lng, facilities: ['Parkir Tinggi', 'Air Bersih'], pic: pic });
+        renderAdminPosko(); renderMapSideLists(); syncShelterMarkers();
+        showToast('Posko baru ditambahkan ke peta');
+      } else {
+        pendingShelters.unshift({ id: 'p-' + Date.now(), name: name, category: cat, lat: shCoords.lat, lng: shCoords.lng, facilities: ['Parkir Tinggi'], pic: pic, submittedAt: 'Baru saja' });
+        renderAdminPosko();
+        showToast('Usulan posko terkirim ke Portal Admin');
+      }
+      closeShelterModal();
+    };
+
+    // Toast & Backdrop Close
+    let toastTimer = null;
+    window.showToast = function(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = msg;
+      el.classList.remove('opacity-0', 'translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function() { el.classList.add('opacity-0', 'translate-y-2'); el.classList.remove('opacity-100', 'translate-y-0'); }, 2400);
+    };
+
+    ['report-modal', 'emergency-modal', 'share-modal', 'shelter-modal'].forEach(function(id) {
+      document.getElementById(id).addEventListener('click', function(e) {
+        if (e.target.id === id) { e.target.classList.add('hidden'); e.target.classList.remove('flex'); }
+      });
+    });
+
+    // Initial Render
+    window.onload = function() {
+      renderBarChart();
+      renderBerandaFeed();
+      renderLineChart();
+      renderGrafikDetail();
+      updateSimulation();
+      renderMapSideLists();
+      renderKp2cView();
+      renderNotifPills();
+    };
+  </script>
+</body>
+</html>

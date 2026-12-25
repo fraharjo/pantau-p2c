@@ -14,11 +14,23 @@ interface FloodMapProps {
   focusReport?: { id: string; lat: number; lng: number; seq: number } | null;
   focusShelter?: { id: string; lat: number; lng: number; seq: number } | null;
   fitSheltersSeq?: number;
+  mapHeightClass?: string;
   onMapClick?: (lat: number, lng: number) => void;
+  onUserLocationChange?: (loc: { lat: number; lng: number } | null) => void;
 }
 
 const DEFAULT_CENTER: [number, number] = [-6.3025, 106.9605];
 const DEFAULT_ZOOM = 14;
+
+const TILE_URLS = {
+  voyager: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+  osm: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+} as const;
+
+const TILE_ATTRIBUTIONS = {
+  voyager: "&copy; OpenStreetMap &copy; CARTO",
+  osm: "&copy; OpenStreetMap contributors",
+} as const;
 
 function escapeHtml(input: string): string {
   return input
@@ -52,16 +64,21 @@ export default function FloodMap({
   focusReport,
   focusShelter,
   fitSheltersSeq = 0,
+  mapHeightClass = "h-[320px]",
   onMapClick,
+  onUserLocationChange,
 }: FloodMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
   const shelterLayerRef = useRef<L.LayerGroup | null>(null);
   const userLocLayerRef = useRef<L.LayerGroup | null>(null);
   const markersByIdRef = useRef<Record<string, L.Marker>>({});
   const shelterMarkersByIdRef = useRef<Record<string, L.Marker>>({});
   const onMapClickRef = useRef(onMapClick);
+  const onUserLocRef = useRef(onUserLocationChange);
+  const [mapStyle, setMapStyle] = useState<"voyager" | "osm">("voyager");
   const [gpsBusy, setGpsBusy] = useState(false);
   const [gpsToast, setGpsToast] = useState("");
 
@@ -70,7 +87,12 @@ export default function FloodMap({
   }, [onMapClick]);
 
   useEffect(() => {
+    onUserLocRef.current = onUserLocationChange;
+  }, [onUserLocationChange]);
+
+  useEffect(() => {
     let cancelled = false;
+    let observer: ResizeObserver | null = null;
 
     async function initMap() {
       const container = containerRef.current;
@@ -86,12 +108,13 @@ export default function FloodMap({
         attributionControl: true,
       });
 
-      leaflet
-        .tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          attribution: "&copy; OpenStreetMap contributors",
+      const tileLayer = leaflet
+        .tileLayer(TILE_URLS.voyager, {
+          attribution: TILE_ATTRIBUTIONS.voyager,
           maxZoom: 19,
         })
         .addTo(map);
+      tileLayerRef.current = tileLayer;
 
       const markersLayer = leaflet.layerGroup().addTo(map);
       const shelterLayer = leaflet.layerGroup().addTo(map);
@@ -108,6 +131,13 @@ export default function FloodMap({
       markersLayerRef.current = markersLayer;
       shelterLayerRef.current = shelterLayer;
       userLocLayerRef.current = userLocLayer;
+
+      if (typeof ResizeObserver !== "undefined" && containerRef.current) {
+        observer = new ResizeObserver(() => {
+          map.invalidateSize();
+        });
+        observer.observe(containerRef.current);
+      }
 
       syncFloodMarkers(
         leaflet,
@@ -130,16 +160,45 @@ export default function FloodMap({
 
     return () => {
       cancelled = true;
+      if (observer) {
+        observer.disconnect();
+      }
       if (mapRef.current) {
         mapRef.current.remove();
         mapRef.current = null;
       }
+      tileLayerRef.current = null;
       markersLayerRef.current = null;
       shelterLayerRef.current = null;
+      userLocLayerRef.current = null;
       markersByIdRef.current = {};
       shelterMarkersByIdRef.current = {};
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function syncTileStyle() {
+      const map = mapRef.current;
+      if (!map) return;
+      const leaflet = (await import("leaflet")).default;
+      if (cancelled || !mapRef.current) return;
+      if (tileLayerRef.current) {
+        tileLayerRef.current.remove();
+      }
+      tileLayerRef.current = leaflet
+        .tileLayer(TILE_URLS[mapStyle], {
+          attribution: TILE_ATTRIBUTIONS[mapStyle],
+          maxZoom: 19,
+        })
+        .addTo(map);
+    }
+    void syncTileStyle();
+    return () => {
+      cancelled = true;
+    };
+  }, [mapStyle]);
 
   useEffect(() => {
     let cancelled = false;
@@ -243,6 +302,7 @@ export default function FloodMap({
             )
             .openPopup();
           map.flyTo([lat, lng], 16, { duration: 0.6 });
+          onUserLocRef.current?.({ lat, lng });
         }
         setGpsBusy(false);
         setGpsToast("");
@@ -261,36 +321,72 @@ export default function FloodMap({
       <div className="relative isolate z-0 rounded-xl border border-[#E5E7EB] overflow-hidden bg-[#E8ECEA]">
         <div
           ref={containerRef}
-          className="w-full h-[320px]"
+          className={`w-full ${mapHeightClass}`}
           aria-label="Peta interaktif lokasi laporan banjir dan posko evakuasi"
         />
 
-        {/* Floating GPS Icon Button (Bottom Right, above Leaflet attribution) */}
-        <button
-          type="button"
-          onClick={handleGpsCenterMap}
-          disabled={gpsBusy}
-          title="Pusatkan ke lokasi GPS saya"
-          aria-label="Pusatkan peta ke lokasi GPS saya"
-          className="absolute bottom-7 right-3 z-[400] w-11 h-11 rounded-xl bg-white/95 hover:bg-white border border-[#D5DDD9] shadow-md text-[#1F655E] flex items-center justify-center active:scale-95 transition disabled:opacity-60"
-        >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className={gpsBusy ? "animate-spin" : ""}
-            aria-hidden="true"
+        {/* Top-Right Voyager | OSM Switcher */}
+        <div className="absolute top-3 right-3 z-[400] bg-white/95 backdrop-blur-sm p-1 rounded-xl shadow-md border border-[#D5DDD9] flex items-center gap-0.5">
+          <button
+            type="button"
+            onClick={() => setMapStyle("voyager")}
+            className={`px-2.5 py-1 rounded-lg text-[11px] transition ${
+              mapStyle === "voyager"
+                ? "bg-[#1F655E] text-white font-bold shadow-sm"
+                : "text-[#5F6B66] font-semibold hover:text-[#181D1B]"
+            }`}
           >
-            <circle cx="12" cy="12" r="3" />
-            <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-            <circle cx="12" cy="12" r="7" />
-          </svg>
-        </button>
+            Voyager
+          </button>
+          <button
+            type="button"
+            onClick={() => setMapStyle("osm")}
+            className={`px-2.5 py-1 rounded-lg text-[11px] transition ${
+              mapStyle === "osm"
+                ? "bg-[#1F655E] text-white font-bold shadow-sm"
+                : "text-[#5F6B66] font-semibold hover:text-[#181D1B]"
+            }`}
+          >
+            OSM
+          </button>
+        </div>
+
+        {/* Bottom-Right Floating P2C Reset + GPS Icon */}
+        <div className="absolute bottom-7 right-3 z-[400] flex flex-col items-end gap-2">
+          <button
+            type="button"
+            onClick={() => mapRef.current?.flyTo(DEFAULT_CENTER, DEFAULT_ZOOM, { duration: 0.5 })}
+            title="Pusatkan ke Area P2C"
+            className="px-2.5 py-1.5 rounded-xl bg-white/95 hover:bg-white active:scale-95 transition border border-[#D5DDD9] shadow-md text-[11px] font-extrabold text-[#1F655E]"
+          >
+            P2C
+          </button>
+          <button
+            type="button"
+            onClick={handleGpsCenterMap}
+            disabled={gpsBusy}
+            title="Pusatkan ke lokasi GPS saya"
+            aria-label="Pusatkan peta ke lokasi GPS saya"
+            className="w-11 h-11 rounded-xl bg-white/95 hover:bg-white border border-[#D5DDD9] shadow-md text-[#1F655E] flex items-center justify-center active:scale-95 transition disabled:opacity-60"
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={gpsBusy ? "animate-spin" : ""}
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="3" />
+              <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+              <circle cx="12" cy="12" r="7" />
+            </svg>
+          </button>
+        </div>
 
         {gpsToast && (
           <div className="pointer-events-none absolute bottom-3 left-3 z-[400] rounded-lg bg-[#181D1B]/90 text-white px-2.5 py-1.5 text-[11px] font-semibold shadow-sm">
@@ -299,7 +395,7 @@ export default function FloodMap({
         )}
 
         {reports.length === 0 && (!showShelterLayer || shelters.length === 0) && (
-          <div className="pointer-events-none absolute top-3 left-12 right-3 z-[400] rounded-lg bg-white/95 border border-[#E5E7EB] px-2.5 py-1.5 text-[11.5px] text-[#5F6B66] shadow-sm">
+          <div className="pointer-events-none absolute top-3 left-12 right-36 z-[400] rounded-lg bg-white/95 border border-[#E5E7EB] px-2.5 py-1.5 text-[11.5px] text-[#5F6B66] shadow-sm">
             Belum ada pin. Ketuk peta atau tombol <strong>+ Lapor Banjir</strong>.
           </div>
         )}

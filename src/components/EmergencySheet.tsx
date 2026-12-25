@@ -15,15 +15,15 @@ export default function EmergencySheet({
 
   return (
     <div
-      className="fixed inset-0 z-[1100] flex items-end justify-center bg-black/50 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[1100] flex items-end lg:items-center justify-center bg-black/50 backdrop-blur-[2px] lg:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md max-h-[92dvh] flex flex-col rounded-t-3xl bg-white shadow-2xl overflow-hidden"
+        className="w-full max-w-md lg:max-w-lg max-h-[92dvh] lg:max-h-[88vh] flex flex-col rounded-t-3xl lg:rounded-2xl bg-white shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 pt-3 pb-3.5 border-b border-gray-200 shrink-0">
-          <div className="w-10 h-1 rounded-full bg-gray-300 mx-auto mb-3" />
+        <div className="px-5 pt-3 lg:pt-4 pb-3.5 border-b border-gray-200 shrink-0">
+          <div className="w-10 h-1 rounded-full bg-gray-300 mx-auto mb-3 lg:hidden" />
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-2.5 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#C81E1E] flex items-center justify-center shrink-0 mt-0.5">

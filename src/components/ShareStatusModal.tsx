@@ -784,7 +784,7 @@ export default function ShareStatusModal({
 
   return (
     <div
-      className="fixed inset-0 z-[1100] flex items-end justify-center bg-black/50 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[1100] flex items-end lg:items-center justify-center bg-black/50 backdrop-blur-[2px] lg:p-4"
       onClick={onClose}
     >
       {actionToast && (
@@ -797,12 +797,12 @@ export default function ShareStatusModal({
       )}
 
       <div
-        className="w-full max-w-md max-h-[92dvh] flex flex-col rounded-t-3xl bg-white shadow-2xl overflow-hidden"
+        className="w-full max-w-md lg:max-w-4xl max-h-[92dvh] lg:max-h-[90vh] flex flex-col rounded-t-3xl lg:rounded-2xl bg-white shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header Modal */}
-        <div className="px-5 pt-3 pb-3 border-b border-[#E5E7EB] shrink-0">
-          <div className="w-10 h-1 rounded-full bg-[#D5DDD9] mx-auto mb-3" />
+        <div className="px-5 pt-3 lg:pt-4 pb-3 border-b border-[#E5E7EB] shrink-0">
+          <div className="w-10 h-1 rounded-full bg-[#D5DDD9] mx-auto mb-3 lg:hidden" />
           <div className="flex items-center justify-between gap-2">
             <div>
               <h2 className="text-[17px] font-extrabold text-[#181D1B] leading-tight">
@@ -824,9 +824,9 @@ export default function ShareStatusModal({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3 bg-[#F8FAF9]">
+        <div className="flex-1 overflow-y-auto px-4 lg:p-6 py-3 space-y-3 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start bg-[#F8FAF9]">
           {/* Toggle Format & Gaya Visual */}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 lg:col-span-6 lg:order-2">
             <div className="p-1 rounded-xl bg-[#EAEFED] grid grid-cols-2 gap-1">
               <button
                 type="button"
@@ -879,7 +879,7 @@ export default function ShareStatusModal({
           </div>
 
           {/* Live Preview Card */}
-          <div className="flex justify-center py-1">
+          <div className="flex justify-center py-1 lg:col-span-6 lg:order-1 lg:row-span-2">
             <div
               className={`w-full mx-auto transition-all duration-300 ${
                 isStory ? "max-w-[290px]" : "max-w-[320px]"
@@ -1176,7 +1176,7 @@ export default function ShareStatusModal({
           </div>
 
           {/* Caption Otomatis WhatsApp */}
-          <div className="rounded-xl bg-white border border-[#E5E7EB] p-3 space-y-2">
+          <div className="rounded-xl bg-white border border-[#E5E7EB] p-3 space-y-2 lg:col-span-6 lg:order-3 lg:mt-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11.5px] font-bold text-[#181D1B]">
                 Caption Otomatis WhatsApp
@@ -1196,7 +1196,7 @@ export default function ShareStatusModal({
         </div>
 
         {/* Sticky Bottom Action Buttons */}
-        <div className="px-4 pt-3 pb-6 bg-white border-t border-[#E5E7EB] grid grid-cols-2 gap-2.5 shrink-0">
+        <div className="px-4 lg:px-6 pt-3 pb-6 lg:pb-4 bg-white border-t border-[#E5E7EB] grid grid-cols-2 gap-2.5 shrink-0">
           <button
             type="button"
             disabled={!report}

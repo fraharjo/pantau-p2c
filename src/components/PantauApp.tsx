@@ -39,6 +39,7 @@ import {
 } from "@/lib/flood";
 import {
   CORRIDOR_POIS,
+  calcDistanceKm,
   formatDistanceFromP2c,
 } from "@/lib/shelters";
 import type {
@@ -334,6 +335,8 @@ export default function PantauApp() {
   const [emergencyOpen, setEmergencyOpen] = useState(false);
   const [shelterModalOpen, setShelterModalOpen] = useState(false);
   const [shelterToast, setShelterToast] = useState<string | null>(null);
+  const [mapSearchQuery, setMapSearchQuery] = useState("");
+  const [userMapLoc, setUserMapLoc] = useState<{ lat: number; lng: number } | null>(null);
 
   async function loadShelters() {
     try {
@@ -610,12 +613,40 @@ export default function PantauApp() {
   const yesterdayWibKey = addDaysToDateKey(todayWibKey, -1);
 
   const filteredMapReports = useMemo(() => {
-    if (mapDateFilter === "all") return floodReports;
+    const q = mapSearchQuery.trim().toLowerCase();
     return floodReports.filter((r) => {
-      const key = toWibDateKeyFromIso(r.reportedAt);
-      return mapDateFilter === "today" ? key === todayWibKey : key === yesterdayWibKey;
+      if (mapDateFilter !== "all") {
+        const key = toWibDateKeyFromIso(r.reportedAt);
+        const matchesDate = mapDateFilter === "today" ? key === todayWibKey : key === yesterdayWibKey;
+        if (!matchesDate) return false;
+      }
+      if (q) {
+        const hay = `${r.areaName} ${r.note || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
     });
-  }, [floodReports, mapDateFilter, todayWibKey, yesterdayWibKey]);
+  }, [floodReports, mapDateFilter, mapSearchQuery, todayWibKey, yesterdayWibKey]);
+
+  const nearestFromUser = useMemo(() => {
+    if (!userMapLoc) return null;
+    let nearestFloodKm: number | null = null;
+    for (const r of floodReports) {
+      const d = calcDistanceKm(userMapLoc.lat, userMapLoc.lng, r.lat, r.lng);
+      if (nearestFloodKm === null || d < nearestFloodKm) nearestFloodKm = d;
+    }
+    let nearestShelter: EvacuationShelter | null = null;
+    let nearestShelterKm: number | null = null;
+    for (const s of shelters) {
+      if (s.pending || s.status === "Nonaktif") continue;
+      const d = calcDistanceKm(userMapLoc.lat, userMapLoc.lng, s.lat, s.lng);
+      if (nearestShelterKm === null || d < nearestShelterKm) {
+        nearestShelterKm = d;
+        nearestShelter = s;
+      }
+    }
+    return { nearestFloodKm, nearestShelter, nearestShelterKm };
+  }, [userMapLoc, floodReports, shelters]);
 
   const totalMapPages = Math.max(1, Math.ceil(filteredMapReports.length / MAP_REPORTS_PER_PAGE));
   const safeMapPage = Math.min(mapPage, totalMapPages);
@@ -965,74 +996,292 @@ export default function PantauApp() {
 
   const p2cSimLevel = classifyP2CLevel(projectedPeak);
 
+  const desktopPageMeta: Record<TabId, { title: string; subtitle: string }> = {
+    home: {
+      title: "Beranda Pantauan TMA",
+      subtitle: "Ringkasan status 4 pos pantau koridor Sungai Cileungsi–Cikeas–Bekasi",
+    },
+    chart: {
+      title: "Grafik & Simulasi TMA",
+      subtitle: "Riwayat tinggi muka air per jam dan simulasi dampak pertemuan P2C",
+    },
+    map: {
+      title: "Peta Banjir & Posko Evakuasi",
+      subtitle: `${filteredMapReports.length} titik banjir · ${shelters.length} posko evakuasi aktif`,
+    },
+    raw: {
+      title: "Laporan Asli KP2C",
+      subtitle: "Teks laporan resmi @kp2c_info tanpa pengeditan dan ringkasan TMA",
+    },
+    notify: {
+      title: "Pengaturan Notifikasi",
+      subtitle: "Peringatan dini otomatis Web Push saat status siaga naik",
+    },
+  };
+
+  const activeDesktopMeta = desktopPageMeta[tab];
+  const mapBadgeText =
+    floodReports.length > 99 ? "99+" : String(floodReports.length);
+
   return (
-    <div className="max-w-md mx-auto min-h-screen bg-[#F4F6F5] relative pb-24 shadow-sm flex flex-col">
-      {/* Global Header (sesuai desain HTML, tanpa tombol Admin) */}
-      <header className="px-4 pt-5 space-y-3">
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-[#1F655E] flex items-center justify-center shadow-sm shrink-0 text-white">
-            <svg
-              width="26"
-              height="26"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="white"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M2 7c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
-              <path d="M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
-              <path d="M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
-            </svg>
+    <div className="min-h-screen bg-[#F4F6F5] relative">
+      {/* DESKTOP FIXED LEFT SIDEBAR (256px) */}
+      <aside className="hidden lg:flex lg:flex-col lg:justify-between fixed inset-y-0 left-0 z-30 w-64 bg-white border-r border-[#E5E7EB]">
+        <div>
+          {/* Brand Header */}
+          <div className="h-16 px-5 flex items-center gap-3 border-b border-[#E5E7EB]">
+            <div className="w-10 h-10 rounded-xl bg-[#1F655E] flex items-center justify-center shadow-sm shrink-0 text-white">
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="white"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M2 7c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+                <path d="M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+                <path d="M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+              </svg>
+            </div>
+            <div className="min-w-0">
+              <p className="text-[16px] font-extrabold tracking-tight text-[#181D1B] leading-tight">
+                Siaga P2C
+              </p>
+              <p className="text-[11px] font-medium text-[#5F6B66] truncate">
+                Sungai Cileungsi–Cikeas
+              </p>
+            </div>
           </div>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-[21px] font-extrabold tracking-tight text-[#181D1B] leading-tight">
-              Siaga P2C
-            </h1>
-            <p className="text-[12.5px] font-medium text-[#5F6B66]">
-              Pertemuan Sungai Cileungsi–Cikeas
+
+          {/* 5 Main Nav Items */}
+          <nav className="p-3.5 space-y-1">
+            {(
+              [
+                { id: "home", label: "Beranda" },
+                { id: "chart", label: "Grafik & Simulasi" },
+                { id: "map", label: "Peta & Posko" },
+                { id: "raw", label: "Laporan KP2C" },
+                { id: "notify", label: "Notifikasi" },
+              ] as const
+            ).map((item) => {
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id)}
+                  className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-[13.5px] text-left transition-colors ${
+                    active
+                      ? "bg-[#1F655E] text-white font-bold shadow-sm"
+                      : "text-[#4A5651] font-semibold hover:bg-[#F4F6F5] hover:text-[#181D1B]"
+                  }`}
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <NavIcon id={item.id} active={active} />
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  {item.id === "map" && (
+                    <span
+                      className={`shrink-0 text-[10.5px] font-bold px-2 py-0.5 rounded-full ${
+                        active
+                          ? "bg-white/20 text-white"
+                          : "bg-[#FEF2F2] text-[#C81E1E]"
+                      }`}
+                    >
+                      {mapBadgeText}
+                    </span>
+                  )}
+                  {item.id === "notify" && pushState !== "subscribed" && (
+                    <span className="shrink-0 w-2 h-2 rounded-full bg-[#E56B00]" />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Sidebar Footer */}
+        <div className="p-4 border-t border-[#E5E7EB] space-y-3 bg-[#FAFBFB]">
+          <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3 space-y-1">
+            <div className="flex items-center gap-1.5">
+              <span className="relative flex h-2 w-2 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#168055] opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#168055]" />
+              </span>
+              <span className="text-[11px] font-extrabold text-[#168055] uppercase tracking-wide">
+                Live Data KP2C
+              </span>
+            </div>
+            <p className="text-[11.5px] font-semibold text-[#181D1B] leading-snug">
+              {loading && !latest
+                ? "Memuat data..."
+                : displayHeaderTime || "Belum ada data"}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setEmergencyOpen(true)}
-            aria-label="Buka Nomor Darurat Evakuasi"
-            className="shrink-0 min-h-[38px] px-3 py-1.5 rounded-full bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] text-[#B91C1C] text-[12px] font-extrabold flex items-center gap-1.5 shadow-sm active:scale-95 transition"
+
+          <a
+            href="/admin"
+            className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border border-[#DCE1DC] bg-white hover:bg-[#F4F6F5] text-[13px] font-bold text-[#4A5651] text-left transition-colors"
           >
-            <span className="relative flex h-2 w-2 shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#DC2626] opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-[#DC2626]" />
+            <span className="flex items-center gap-3 min-w-0">
+              <svg
+                className="w-5 h-5 shrink-0"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              </svg>
+              <span className="truncate">Portal Admin</span>
             </span>
-            <svg
-              width="13"
-              height="13"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+          </a>
+        </div>
+      </aside>
+
+      {/* MAIN CONTENT SHELL */}
+      <div className="max-w-md mx-auto lg:max-w-none lg:pl-64 min-h-screen bg-[#F4F6F5] relative pb-24 lg:pb-8 shadow-sm lg:shadow-none flex flex-col">
+        {/* DESKTOP STICKY TOP BAR (64px) */}
+        <header className="hidden lg:flex sticky top-0 z-20 h-16 bg-white/95 backdrop-blur-md border-b border-[#E5E7EB] px-7 items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-[18px] font-extrabold text-[#181D1B] leading-tight">
+              {activeDesktopMeta.title}
+            </h1>
+            <p className="text-[12px] font-medium text-[#5F6B66]">
+              {activeDesktopMeta.subtitle}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShareOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#1F655E] bg-white hover:bg-[#F1F7F6] active:scale-95 transition px-3.5 py-2 text-[12.5px] font-bold text-[#1F655E] whitespace-nowrap"
             >
-              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
-            </svg>
-            <span>Darurat</span>
-          </button>
-        </div>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="18" cy="5" r="3" />
+                <circle cx="6" cy="12" r="3" />
+                <circle cx="18" cy="19" r="3" />
+                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+              </svg>
+              <span>Bagikan Status</span>
+            </button>
 
-        <div className="border-t border-[#E5E9E7] pt-2.5">
-          <p className="text-[12.5px] font-medium text-[#5F6B66] leading-snug whitespace-normal">
-            {loading && !latest
-              ? "Memuat data KP2C..."
-              : `Data KP2C · ${displayHeaderTime || "Belum ada data"}`}
-          </p>
-        </div>
-      </header>
+            <button
+              type="button"
+              onClick={() => setReportOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#C81E1E] hover:bg-[#991B1B] active:scale-95 transition px-3.5 py-2 text-[12.5px] font-bold text-white shadow-sm whitespace-nowrap"
+            >
+              <span>+ Lapor Banjir</span>
+            </button>
 
-      {/* Main Content */}
-      <main className="flex-1 px-4 pt-4 space-y-4">
+            <button
+              type="button"
+              onClick={() => setEmergencyOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#FEF2F2] hover:bg-[#FEE2E2] active:scale-95 transition border border-[#FECACA] px-3.5 py-2 text-[12.5px] font-bold text-[#C81E1E] whitespace-nowrap"
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+              </svg>
+              <span>Darurat 112</span>
+            </button>
+          </div>
+        </header>
+
+        {/* MOBILE HEADER (< 1024px) */}
+        <header className="lg:hidden px-4 pt-5 space-y-3">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-[#1F655E] flex items-center justify-center shadow-sm shrink-0 text-white">
+              <svg
+                width="26"
+                height="26"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="white"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M2 7c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+                <path d="M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+                <path d="M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+              </svg>
+            </div>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-[21px] font-extrabold tracking-tight text-[#181D1B] leading-tight">
+                Siaga P2C
+              </h1>
+              <p className="text-[12.5px] font-medium text-[#5F6B66]">
+                Pertemuan Sungai Cileungsi–Cikeas
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setEmergencyOpen(true)}
+              aria-label="Buka Nomor Darurat Evakuasi"
+              className="shrink-0 min-h-[38px] px-3 py-1.5 rounded-full bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] text-[#B91C1C] text-[12px] font-extrabold flex items-center gap-1.5 shadow-sm active:scale-95 transition"
+            >
+              <span className="relative flex h-2 w-2 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#DC2626] opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#DC2626]" />
+              </span>
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
+              </svg>
+              <span>Darurat</span>
+            </button>
+          </div>
+
+          <div className="border-t border-[#E5E9E7] pt-2.5">
+            <p className="text-[12.5px] font-medium text-[#5F6B66] leading-snug whitespace-normal">
+              {loading && !latest
+                ? "Memuat data KP2C..."
+                : `Data KP2C · ${displayHeaderTime || "Belum ada data"}`}
+            </p>
+          </div>
+        </header>
+
+        {/* Main Content */}
+        <main className="flex-1 px-4 pt-4 lg:p-7 max-w-[1440px] w-full mx-auto space-y-4 lg:space-y-6">
         {error && (
           <div className="rounded-2xl bg-[#FEF2F2] border border-[#FECACA] p-3.5 text-xs text-[#B91C1C]">
             Gagal memuat data terbaru ({error}).{" "}
@@ -1053,7 +1302,7 @@ export default function PantauApp() {
               /* Neutral Loading Skeleton (mencegah flash hijau -> oren saat buka/refresh) */
               <div className="space-y-3.5 animate-pulse">
                 <div className="rounded-2xl bg-[#E5E9E7] h-24 w-full" />
-                <div className="space-y-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
                   {[0, 1, 2, 3].map((i) => (
                     <div
                       key={i}
@@ -1155,7 +1404,7 @@ export default function PantauApp() {
                 </section>
 
                 {/* 4 Kartu Status Pos Pantau (Progress Bar Cards) */}
-                <section className="space-y-2.5">
+                <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
                   {STATION_ORDER.map((id) => {
                     const meta = STATION_META[id];
                     const reading = latestReadingByStation(id);
@@ -1186,7 +1435,7 @@ export default function PantauApp() {
                         key={id}
                         type="button"
                         onClick={() => openStationInGrafik(id)}
-                        className={`w-full text-left rounded-2xl border p-4 active:scale-[0.99] transition space-y-2 ${cardStyle.card}`}
+                        className={`w-full text-left rounded-2xl border p-4 lg:p-5 active:scale-[0.99] transition space-y-2 ${cardStyle.card}`}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <h3 className="text-[14.5px] font-bold text-[#181D1B]">
@@ -1198,7 +1447,7 @@ export default function PantauApp() {
                         </div>
 
                         <div className="flex items-baseline gap-1.5">
-                          <span className="text-[28px] font-extrabold tracking-tight text-[#181D1B] leading-none tabular-nums">
+                          <span className="text-[28px] lg:text-[32px] font-extrabold tracking-tight text-[#181D1B] leading-none tabular-nums">
                             {tmaVal !== null ? formatTma(tmaVal, reading?.isPlus) : "–"}
                           </span>
                           <span className="text-[12.5px] font-medium text-[#5F6B66]">
@@ -1222,42 +1471,118 @@ export default function PantauApp() {
                   })}
                 </section>
 
-                {/* Station Bar Chart */}
-                <StationBarChart
-                  stationId={activeBarStation}
-                  readings={effectiveReadings}
-                  rawText={latest?.rawText}
-                  onChangeStation={(id) => setSelectedBarStation(id)}
-                />
+                {/* 12-Col Split: Bar Chart (7 cols) + Recent Feed & CTA (5 cols) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
+                  <div className="lg:col-span-7">
+                    <StationBarChart
+                      stationId={activeBarStation}
+                      readings={effectiveReadings}
+                      rawText={latest?.rawText}
+                      onChangeStation={(id) => setSelectedBarStation(id)}
+                    />
+                  </div>
 
-                {/* CTA Lapor Banjir & Nomor Darurat */}
-                <section className="rounded-2xl bg-white border border-[#E5E9E7] p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-[14px] font-bold text-[#181D1B] leading-snug">
-                      Daerah kamu sudah kena banjir?
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTab("map");
-                        setReportOpen(true);
-                      }}
-                      className="shrink-0 min-h-[44px] rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] active:scale-95 transition text-white text-[13px] font-bold px-4 py-2.5 shadow-sm"
-                    >
-                      Lapor Banjir
-                    </button>
+                  <div className="lg:col-span-5 space-y-4">
+                    {/* Desktop-Only Recent Flood Reports Feed */}
+                    <section className="hidden lg:flex lg:flex-col rounded-2xl bg-white border border-[#E5E9E7] p-5 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-[15.5px] font-extrabold text-[#181D1B]">
+                          Laporan Banjir Warga Terbaru
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMapListTab("reports");
+                            setTab("map");
+                          }}
+                          className="text-[12px] font-bold text-[#1F655E] hover:underline whitespace-nowrap"
+                        >
+                          Buka Peta Lengkap →
+                        </button>
+                      </div>
+
+                      {floodReports.length === 0 ? (
+                        <p className="text-xs text-[#6B7772] py-6 text-center">
+                          Belum ada laporan banjir warga saat ini.
+                        </p>
+                      ) : (
+                        <div className="divide-y divide-[#E5E9E7]">
+                          {floodReports.slice(0, 4).map((r) => {
+                            const depthMeta = FLOOD_DEPTH_META[r.depth];
+                            return (
+                              <button
+                                key={r.id}
+                                type="button"
+                                onClick={() => {
+                                  setShowFloodLayer(true);
+                                  setMapListTab("reports");
+                                  setTab("map");
+                                  setMapFocusReport({
+                                    id: r.id,
+                                    lat: r.lat,
+                                    lng: r.lng,
+                                    seq: Date.now(),
+                                  });
+                                }}
+                                className="w-full text-left py-2.5 first:pt-1 last:pb-1 hover:bg-[#F4F6F5]/60 rounded-lg px-1.5 -mx-1.5 transition-colors"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-bold text-[#181D1B] truncate">
+                                    {r.areaName}
+                                  </span>
+                                  <span
+                                    className={`shrink-0 whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full border ${depthBadgeClass(
+                                      r.depth
+                                    )}`}
+                                  >
+                                    {depthMeta.shortLabel}
+                                  </span>
+                                </div>
+                                {r.note && (
+                                  <p className="text-[11px] text-[#5F6B66] truncate mt-0.5">
+                                    {r.note}
+                                  </p>
+                                )}
+                                <p className="text-[10px] text-[#7D8E89] mt-0.5">
+                                  {formatRelativeMinutes(r.reportedAt)} · Klik untuk lihat di peta
+                                </p>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
+
+                    {/* CTA Lapor Banjir & Nomor Darurat */}
+                    <section className="rounded-2xl bg-white border border-[#E5E9E7] p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-[14px] font-bold text-[#181D1B] leading-snug">
+                          Daerah kamu sudah kena banjir?
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTab("map");
+                            setReportOpen(true);
+                          }}
+                          className="shrink-0 min-h-[44px] rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] active:scale-95 transition text-white text-[13px] font-bold px-4 py-2.5 shadow-sm"
+                        >
+                          Lapor Banjir
+                        </button>
+                      </div>
+                      <div className="border-t border-[#E5E9E7] pt-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setEmergencyOpen(true)}
+                          className="w-full min-h-[38px] text-left text-[12.5px] font-bold text-[#B91C1C] hover:text-[#991B1B] flex items-center justify-between gap-2 transition-colors"
+                        >
+                          <span>Butuh evakuasi darurat? Hubungi Nomor Darurat</span>
+                          <span aria-hidden="true">→</span>
+                        </button>
+                      </div>
+                    </section>
                   </div>
-                  <div className="border-t border-[#E5E9E7] pt-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setEmergencyOpen(true)}
-                      className="w-full min-h-[38px] text-left text-[12.5px] font-bold text-[#B91C1C] hover:text-[#991B1B] flex items-center justify-between gap-2 transition-colors"
-                    >
-                      <span>Butuh evakuasi darurat? Hubungi Nomor Darurat</span>
-                      <span aria-hidden="true">→</span>
-                    </button>
-                  </div>
-                </section>
+                </div>
               </>
             )}
           </div>
@@ -1432,63 +1757,195 @@ export default function PantauApp() {
               </div>
             )}
 
-            <ImpactChart
-              points={chartPoints}
-              projectedP2CPeakCm={projectedPeak}
-              showProjection={isViewingLatestDay}
-              headerAction={
-                isViewingLatestDay ? (
-                  <button
-                    type="button"
-                    onClick={() => setSimOpen(true)}
-                    className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#1F655E] text-white text-[11px] font-bold hover:bg-[#18524C] transition-colors shrink-0"
-                  >
-                    Coba Simulasi
-                  </button>
-                ) : undefined
-              }
-            />
-
-            {/* 2x2 Batas Status Siaga P2C Grid */}
-            <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 shadow-sm">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#6B7772] mb-3">
-                Batas Status Siaga P2C
-              </h3>
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="rounded-xl bg-[#ECFDF3] border border-[#BBF7D0] p-3">
-                  <p className="text-xs font-bold text-[#168055]">Normal</p>
-                  <p className="text-sm font-extrabold tabular-nums text-[#181D1B] mt-0.5">
-                    &lt; 350 cm
-                  </p>
-                </div>
-                <div className="rounded-xl bg-[#FEFCE8] border border-[#FEF08A] p-3">
-                  <p className="text-xs font-bold text-[#A16207]">Siaga 3</p>
-                  <p className="text-sm font-extrabold tabular-nums text-[#181D1B] mt-0.5">
-                    350–449 cm
-                  </p>
-                </div>
-                <div className="rounded-xl bg-[#FFF7ED] border border-[#FED7AA] p-3">
-                  <p className="text-xs font-bold text-[#C2410C]">Siaga 2</p>
-                  <p className="text-sm font-extrabold tabular-nums text-[#181D1B] mt-0.5">
-                    450–549 cm
-                  </p>
-                </div>
-                <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-3">
-                  <p className="text-xs font-bold text-[#C81E1E]">Siaga 1</p>
-                  <p className="text-sm font-extrabold tabular-nums text-[#181D1B] mt-0.5">
-                    ≥ 550 cm
-                  </p>
-                </div>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
+              {/* Left 8 cols: ImpactChart */}
+              <div className="lg:col-span-8">
+                <ImpactChart
+                  points={chartPoints}
+                  projectedP2CPeakCm={projectedPeak}
+                  showProjection={isViewingLatestDay}
+                  headerAction={
+                    isViewingLatestDay ? (
+                      <button
+                        type="button"
+                        onClick={() => setSimOpen(true)}
+                        className="lg:hidden min-h-[36px] px-3 py-1.5 rounded-xl bg-[#1F655E] text-white text-[11px] font-bold hover:bg-[#18524C] transition-colors shrink-0"
+                      >
+                        Coba Simulasi
+                      </button>
+                    ) : undefined
+                  }
+                />
               </div>
-            </section>
+
+              {/* Right 4 cols: Inline Simulasi TMA P2C (Desktop) + 2x2 Batas Status */}
+              <div className="lg:col-span-4 space-y-4 lg:space-y-5">
+                <section className="hidden lg:block bg-white rounded-2xl border border-[#E5EAE8] p-5 shadow-sm space-y-5">
+                  <div>
+                    <h3 className="text-[16px] font-extrabold text-[#181D1B]">
+                      Simulasi TMA P2C
+                    </h3>
+                    <p className="text-[12px] text-[#5F6B66] mt-0.5">
+                      Geser slider hulu untuk estimasi proyeksi di P2C
+                    </p>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label
+                          htmlFor="desktop-sim-cileungsi"
+                          className="text-[13px] font-bold text-[#181D1B] flex items-center gap-2"
+                        >
+                          <span className="w-2.5 h-2.5 rounded-full bg-[#B0367A]" />
+                          Hulu Cileungsi
+                        </label>
+                        <span className="text-[14px] font-extrabold font-mono text-[#B0367A] tabular-nums">
+                          {simCileungsi} cm
+                        </span>
+                      </div>
+                      <input
+                        id="desktop-sim-cileungsi"
+                        type="range"
+                        min={20}
+                        max={350}
+                        step={5}
+                        value={simCileungsi}
+                        onChange={(e) => {
+                          setSimCileungsi(Number(e.target.value));
+                          if (isViewingLatestDay) setSimMode(true);
+                        }}
+                        className="w-full accent-[#1F655E]"
+                      />
+                      <div className="flex justify-between text-[10.5px] text-[#5F6B66]">
+                        <span>20 cm</span>
+                        <span>Normal ≤ 100</span>
+                        <span>350 cm</span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label
+                          htmlFor="desktop-sim-cikeas"
+                          className="text-[13px] font-bold text-[#181D1B] flex items-center gap-2"
+                        >
+                          <span className="w-2.5 h-2.5 rounded-full bg-[#475569]" />
+                          Hulu Cikeas
+                        </label>
+                        <span className="text-[14px] font-extrabold font-mono text-[#475569] tabular-nums">
+                          {simCikeas} cm
+                        </span>
+                      </div>
+                      <input
+                        id="desktop-sim-cikeas"
+                        type="range"
+                        min={50}
+                        max={450}
+                        step={5}
+                        value={simCikeas}
+                        onChange={(e) => {
+                          setSimCikeas(Number(e.target.value));
+                          if (isViewingLatestDay) setSimMode(true);
+                        }}
+                        className="w-full accent-[#1F655E]"
+                      />
+                      <div className="flex justify-between text-[10.5px] text-[#5F6B66]">
+                        <span>50 cm</span>
+                        <span>Normal ≤ 200</span>
+                        <span>450 cm</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl bg-[#F4F6F5] border border-[#E5EAE8] p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-[11.5px] font-semibold text-[#5F6B66]">
+                          Estimasi Puncak P2C
+                        </p>
+                        <p className="text-[30px] font-extrabold font-mono text-[#181D1B] leading-tight tabular-nums">
+                          {projectedPeak}{" "}
+                          <span className="text-[14px] font-sans font-semibold">cm</span>
+                        </p>
+                      </div>
+                      <span
+                        className={`text-xs font-bold px-3 py-1 rounded-full border ${levelBadgeClass(
+                          p2cSimLevel
+                        )}`}
+                      >
+                        {ALERT_LABEL[p2cSimLevel]}
+                      </span>
+                    </div>
+                    <div className="border-t border-[#E5EAE8] pt-2.5 grid grid-cols-2 gap-2 text-[11.5px]">
+                      <div>
+                        <p className="text-[#5F6B66]">Tiba di P2C</p>
+                        <p className="font-bold text-[#181D1B]">2–4 jam</p>
+                      </div>
+                      <div>
+                        <p className="text-[#5F6B66]">Bendung Bekasi</p>
+                        <p className="font-bold text-[#181D1B]">3,5–5 jam</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {simMode && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSimMode(false);
+                        setSimCileungsi(actualCil);
+                        setSimCikeas(actualCik);
+                      }}
+                      className="w-full min-h-[40px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] hover:bg-[#EAEFED] text-xs font-bold text-[#181D1B] transition-colors"
+                    >
+                      Reset ke Data Asli
+                    </button>
+                  )}
+                </section>
+
+                {/* 2x2 Batas Status Siaga P2C Grid */}
+                <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 lg:p-5 shadow-sm">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#6B7772] mb-3">
+                    Batas Status Siaga P2C
+                  </h3>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="rounded-xl bg-[#ECFDF3] border border-[#BBF7D0] p-3">
+                      <p className="text-xs font-bold text-[#168055]">Normal</p>
+                      <p className="text-sm font-extrabold tabular-nums text-[#181D1B] mt-0.5">
+                        &lt; 350 cm
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-[#FEFCE8] border border-[#FEF08A] p-3">
+                      <p className="text-xs font-bold text-[#A16207]">Siaga 3</p>
+                      <p className="text-sm font-extrabold tabular-nums text-[#181D1B] mt-0.5">
+                        350–449 cm
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-[#FFF7ED] border border-[#FED7AA] p-3">
+                      <p className="text-xs font-bold text-[#C2410C]">Siaga 2</p>
+                      <p className="text-sm font-extrabold tabular-nums text-[#181D1B] mt-0.5">
+                        450–549 cm
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-3">
+                      <p className="text-xs font-bold text-[#C81E1E]">Siaga 1</p>
+                      <p className="text-sm font-extrabold tabular-nums text-[#181D1B] mt-0.5">
+                        ≥ 550 cm
+                      </p>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </div>
           </div>
         )}
 
         {/* TAB 3: PETA */}
         {tab === "map" && (
           <div className="space-y-4">
-            <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 shadow-sm space-y-3">
-              <div className="flex items-center justify-between gap-3">
+            <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 lg:p-3.5 shadow-sm space-y-3 lg:space-y-0 lg:flex lg:flex-wrap lg:items-center lg:justify-between lg:gap-3">
+              <div className="flex items-center justify-between gap-3 lg:hidden">
                 <div className="min-w-0">
                   <h2 className="text-sm font-bold text-[#181D1B]">
                     Peta Banjir &amp; Posko Evakuasi
@@ -1507,12 +1964,12 @@ export default function PantauApp() {
                 </button>
               </div>
 
-              {/* 2 Independent Layer Toggles */}
-              <div className="flex items-center gap-2 pt-1 border-t border-[#E5EAE8]">
+              {/* 2 Independent Layer Toggles + Desktop Date Filter */}
+              <div className="flex flex-wrap items-center gap-2 pt-1 lg:pt-0 border-t lg:border-t-0 border-[#E5EAE8]">
                 <button
                   type="button"
                   onClick={() => setShowFloodLayer((v) => !v)}
-                  className={`flex-1 min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-colors ${
+                  className={`flex-1 lg:flex-none min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-colors ${
                     showFloodLayer
                       ? "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]"
                       : "bg-[#F4F6F5] text-[#6B7772] border-[#E5EAE8]"
@@ -1528,7 +1985,7 @@ export default function PantauApp() {
                 <button
                   type="button"
                   onClick={() => setShowShelterLayer((v) => !v)}
-                  className={`flex-1 min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-colors ${
+                  className={`flex-1 lg:flex-none min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-colors ${
                     showShelterLayer
                       ? "bg-[#EEF6F4] text-[#1F655E] border-[#CDE3DE]"
                       : "bg-[#F4F6F5] text-[#6B7772] border-[#E5EAE8]"
@@ -1541,7 +1998,47 @@ export default function PantauApp() {
                   />
                   <span>Posko Evakuasi ({shelters.length})</span>
                 </button>
+
+                <span className="hidden lg:inline-block h-5 w-px bg-[#E5EAE8] mx-1" />
+
+                {/* Desktop 1-line date filter in top toolbar */}
+                <div className="hidden lg:flex items-center gap-1.5">
+                  {(
+                    [
+                      { id: "all", label: "Semua Tanggal" },
+                      { id: "today", label: "Hari Ini" },
+                      { id: "yesterday", label: "Kemarin" },
+                    ] as const
+                  ).map((item) => {
+                    const active = mapDateFilter === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setMapDateFilter(item.id);
+                          setMapPage(1);
+                        }}
+                        className={`whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                          active
+                            ? "bg-[#1F655E] text-white border-[#1F655E]"
+                            : "bg-[#F4F6F5] text-[#181D1B] border-[#E5EAE8] hover:border-[#1F655E]"
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
+
+              <button
+                type="button"
+                onClick={() => setShelterModalOpen(true)}
+                className="hidden lg:inline-flex items-center rounded-xl bg-[#1F655E] hover:bg-[#174E48] px-3.5 py-2 text-xs font-bold text-white shadow-sm whitespace-nowrap transition-colors"
+              >
+                + Usulkan Posko
+              </button>
             </section>
 
             {shelterToast && (
@@ -1557,82 +2054,138 @@ export default function PantauApp() {
               </div>
             )}
 
-            <FloodMap
-              reports={filteredMapReports}
-              shelters={shelters}
-              showFloodLayer={showFloodLayer}
-              showShelterLayer={showShelterLayer}
-              focusReport={mapFocusReport}
-              focusShelter={focusShelter}
-              fitSheltersSeq={fitSheltersSeq}
-              onMapClick={handleMapClick}
-            />
-
-            {/* 2-Subtab List: Laporan Warga | Posko Evakuasi */}
-            <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 shadow-sm space-y-3">
-              <div className="grid grid-cols-2 gap-1.5 bg-[#F4F6F5] p-1 rounded-xl border border-[#E5EAE8]">
-                <button
-                  type="button"
-                  onClick={() => setMapListTab("reports")}
-                  className={`min-h-[38px] rounded-lg text-xs font-bold transition-colors ${
-                    mapListTab === "reports"
-                      ? "bg-white text-[#181D1B] shadow-sm"
-                      : "text-[#6B7772] hover:text-[#181D1B]"
-                  }`}
-                >
-                  Laporan Warga ({filteredMapReports.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMapListTab("shelters")}
-                  className={`min-h-[38px] rounded-lg text-xs font-bold transition-colors ${
-                    mapListTab === "shelters"
-                      ? "bg-white text-[#1F655E] shadow-sm"
-                      : "text-[#6B7772] hover:text-[#181D1B]"
-                  }`}
-                >
-                  Posko Evakuasi ({shelters.length})
-                </button>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch">
+              <div className="lg:col-span-8 lg:rounded-2xl lg:bg-white lg:border lg:border-[#E5EAE8] lg:p-3 lg:shadow-sm">
+                <FloodMap
+                  reports={filteredMapReports}
+                  shelters={shelters}
+                  showFloodLayer={showFloodLayer}
+                  showShelterLayer={showShelterLayer}
+                  focusReport={mapFocusReport}
+                  focusShelter={focusShelter}
+                  fitSheltersSeq={fitSheltersSeq}
+                  mapHeightClass="h-[320px] lg:h-[560px]"
+                  onMapClick={handleMapClick}
+                  onUserLocationChange={setUserMapLoc}
+                />
               </div>
 
-              {mapListTab === "reports" ? (
-                <>
-                  {/* 1-line date filter */}
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                    {(
-                      [
-                        { id: "all", label: "Semua" },
-                        { id: "today", label: "Hari Ini" },
-                        { id: "yesterday", label: "Kemarin" },
-                      ] as const
-                    ).map((item) => {
-                      const active = mapDateFilter === item.id;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => {
-                            setMapDateFilter(item.id);
-                            setMapPage(1);
-                          }}
-                          className={`whitespace-nowrap shrink-0 min-h-[36px] px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
-                            active
-                              ? "bg-[#1F655E] text-white border-[#1F655E]"
-                              : "bg-[#F4F6F5] text-[#181D1B] border-[#E5EAE8] hover:border-[#1F655E]"
-                          }`}
-                        >
-                          {item.label}
-                        </button>
-                      );
-                    })}
+              {/* 2-Subtab List: Laporan Warga | Posko Evakuasi */}
+              <section className="lg:col-span-4 bg-white rounded-2xl border border-[#E5EAE8] p-4 shadow-sm flex flex-col gap-3 lg:max-h-[635px]">
+                {nearestFromUser && (
+                  <div className="rounded-xl bg-[#EEF6F4] border border-[#BFDCD6] p-3 space-y-2 shrink-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11.5px] font-extrabold text-[#1F655E] flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-[#2563EB]" />
+                        Lokasi Anda Terdeteksi
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-[11px]">
+                      <div className="rounded-lg bg-white p-2 border border-[#E5EAE8]">
+                        <p className="text-[#5F6B66]">Banjir Terdekat</p>
+                        <p className="font-extrabold font-mono text-[#C81E1E] text-[12.5px]">
+                          {nearestFromUser.nearestFloodKm !== null
+                            ? `${nearestFromUser.nearestFloodKm.toFixed(1)} km`
+                            : "–"}
+                        </p>
+                      </div>
+                      <div className="rounded-lg bg-white p-2 border border-[#E5EAE8]">
+                        <p className="text-[#5F6B66]">Posko Terdekat</p>
+                        <p className="font-extrabold font-mono text-[#2563EB] text-[12.5px]">
+                          {nearestFromUser.nearestShelterKm !== null
+                            ? `${nearestFromUser.nearestShelterKm.toFixed(1)} km`
+                            : "–"}
+                        </p>
+                      </div>
+                    </div>
+                    {nearestFromUser.nearestShelter && (
+                      <a
+                        href={`https://www.google.com/maps/dir/?api=1&destination=${nearestFromUser.nearestShelter.lat},${nearestFromUser.nearestShelter.lng}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block w-full text-center rounded-lg bg-[#1F655E] hover:bg-[#174E48] py-1.5 text-[11.5px] font-bold text-white transition-colors"
+                      >
+                        Rute Posko Terdekat →
+                      </a>
+                    )}
                   </div>
+                )}
 
-                  {paginatedMapReports.length === 0 ? (
-                    <p className="text-xs text-[#6B7772] py-4 text-center">
-                      Belum ada laporan banjir warga pada rentang waktu ini.
-                    </p>
-                  ) : (
-                    <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-1.5 bg-[#F4F6F5] p-1 rounded-xl border border-[#E5EAE8] shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setMapListTab("reports")}
+                    className={`min-h-[38px] rounded-lg text-xs font-bold transition-colors ${
+                      mapListTab === "reports"
+                        ? "bg-white text-[#181D1B] shadow-sm"
+                        : "text-[#6B7772] hover:text-[#181D1B]"
+                    }`}
+                  >
+                    Laporan Warga ({filteredMapReports.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMapListTab("shelters")}
+                    className={`min-h-[38px] rounded-lg text-xs font-bold transition-colors ${
+                      mapListTab === "shelters"
+                        ? "bg-white text-[#1F655E] shadow-sm"
+                        : "text-[#6B7772] hover:text-[#181D1B]"
+                    }`}
+                  >
+                    Posko Evakuasi ({shelters.length})
+                  </button>
+                </div>
+
+                {mapListTab === "reports" ? (
+                  <>
+                    {/* Search Input */}
+                    <input
+                      type="text"
+                      value={mapSearchQuery}
+                      onChange={(e) => {
+                        setMapSearchQuery(e.target.value);
+                        setMapPage(1);
+                      }}
+                      placeholder="Cari lokasi laporan..."
+                      className="w-full min-h-[38px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] px-3 text-xs text-[#181D1B] focus:outline-none focus:border-[#1F655E] focus:bg-white shrink-0"
+                    />
+
+                    {/* Mobile 1-line date filter */}
+                    <div className="flex lg:hidden items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 shrink-0">
+                      {(
+                        [
+                          { id: "all", label: "Semua" },
+                          { id: "today", label: "Hari Ini" },
+                          { id: "yesterday", label: "Kemarin" },
+                        ] as const
+                      ).map((item) => {
+                        const active = mapDateFilter === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => {
+                              setMapDateFilter(item.id);
+                              setMapPage(1);
+                            }}
+                            className={`whitespace-nowrap shrink-0 min-h-[36px] px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                              active
+                                ? "bg-[#1F655E] text-white border-[#1F655E]"
+                                : "bg-[#F4F6F5] text-[#181D1B] border-[#E5EAE8] hover:border-[#1F655E]"
+                            }`}
+                          >
+                            {item.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {paginatedMapReports.length === 0 ? (
+                      <p className="text-xs text-[#6B7772] py-4 text-center">
+                        Belum ada laporan banjir warga pada filter ini.
+                      </p>
+                    ) : (
+                      <div className="space-y-2 lg:flex-1 lg:overflow-y-auto lg:pr-0.5">
                       {paginatedMapReports.map((r) => {
                         const depthMeta = FLOOD_DEPTH_META[r.depth];
                         return (
@@ -1800,16 +2353,19 @@ export default function PantauApp() {
                 </div>
               )}
             </section>
+            </div>
           </div>
         )}
 
         {/* TAB 4: KP2C */}
         {tab === "raw" && (
-          <div className="space-y-4">
-            <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 shadow-sm space-y-3">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
+            <section className="lg:col-span-7 bg-white rounded-2xl border border-[#E5EAE8] p-4 lg:p-5 shadow-sm space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-bold text-[#181D1B]">Laporan Asli KP2C</h2>
+                  <h2 className="text-sm lg:text-[16px] font-bold text-[#181D1B]">
+                    Laporan Asli KP2C
+                  </h2>
                   <a
                     href="https://x.com/kp2c_info"
                     target="_blank"
@@ -1829,7 +2385,7 @@ export default function PantauApp() {
                 </button>
               </div>
 
-              <pre className="font-mono text-xs bg-[#F4F6F5] border border-[#E5EAE8] rounded-xl p-3.5 whitespace-pre-wrap break-words text-[#181D1B] leading-relaxed">
+              <pre className="font-mono text-xs bg-[#F4F6F5] border border-[#E5EAE8] rounded-xl p-3.5 lg:p-4 lg:max-h-[540px] lg:overflow-y-auto whitespace-pre-wrap break-words text-[#181D1B] leading-relaxed">
                 {latest?.rawText || "Belum ada teks laporan KP2C."}
               </pre>
 
@@ -1838,29 +2394,76 @@ export default function PantauApp() {
               </p>
             </section>
 
-            {/* Bottom Admin Access Card */}
-            <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 shadow-sm space-y-2.5">
-              <h3 className="text-sm font-bold text-[#181D1B]">
-                Akses Pengelola / Petugas
-              </h3>
-              <p className="text-xs text-[#6B7772] leading-relaxed">
-                Khusus petugas untuk input manual laporan KP2C dari WhatsApp atau moderasi
-                laporan banjir warga.
-              </p>
-              <a
-                href="/admin"
-                className="inline-flex items-center justify-center w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#18524C] text-white text-xs font-bold transition-colors"
-              >
-                Buka Portal Admin
-              </a>
-            </section>
+            <div className="lg:col-span-5 space-y-4 lg:space-y-5">
+              {/* Desktop Parsed TMA Summary Table */}
+              <section className="hidden lg:block bg-white rounded-2xl border border-[#E5EAE8] p-5 shadow-sm space-y-3.5">
+                <div>
+                  <h3 className="text-[15.5px] font-extrabold text-[#181D1B]">
+                    Ringkasan Hasil Parsing TMA
+                  </h3>
+                  <p className="text-xs text-[#5F6B66] mt-0.5">
+                    {displayHeaderTime || "Data terbaru per pos"}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#E5E7EB] overflow-hidden">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead className="bg-[#F4F6F5] text-[#5F6B66] border-b border-[#E5E7EB]">
+                      <tr>
+                        <th className="py-2.5 px-3 font-bold">Pos Pantau</th>
+                        <th className="py-2.5 px-2.5 font-bold">Jam</th>
+                        <th className="py-2.5 px-2.5 font-bold">TMA</th>
+                        <th className="py-2.5 px-3 font-bold">Cuaca</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E5E7EB]">
+                      {STATION_ORDER.map((id) => {
+                        const r = latestReadingByStation(id);
+                        return (
+                          <tr key={id}>
+                            <td className="py-2.5 px-3 font-semibold text-[#181D1B]">
+                              {STATION_META[id].shortName}
+                            </td>
+                            <td className="py-2.5 px-2.5 font-mono text-[#5F6B66]">
+                              {r?.observedTime ?? "–"}
+                            </td>
+                            <td className="py-2.5 px-2.5 font-mono font-bold text-[#181D1B]">
+                              {r ? `${formatTma(r.tmaCm, r.isPlus)} cm` : "–"}
+                            </td>
+                            <td className="py-2.5 px-3 text-[#5F6B66]">
+                              {r?.weather || "–"}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              {/* Bottom Admin Access Card */}
+              <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 lg:p-5 shadow-sm space-y-2.5">
+                <h3 className="text-sm font-bold text-[#181D1B]">
+                  Akses Pengelola / Petugas
+                </h3>
+                <p className="text-xs text-[#6B7772] leading-relaxed">
+                  Khusus petugas untuk input manual laporan KP2C dari WhatsApp atau moderasi
+                  laporan banjir warga.
+                </p>
+                <a
+                  href="/admin"
+                  className="inline-flex items-center justify-center w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#18524C] text-white text-xs font-bold transition-colors"
+                >
+                  Buka Portal Admin
+                </a>
+              </section>
+            </div>
           </div>
         )}
 
         {/* TAB 5: NOTIF */}
         {tab === "notify" && (
-          <div className="space-y-4">
-            <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 shadow-sm space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
+            <section className="lg:col-span-6 bg-white rounded-2xl border border-[#E5EAE8] p-4 lg:p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-bold text-[#181D1B]">
@@ -1971,24 +2574,38 @@ export default function PantauApp() {
               )}
             </section>
 
-            {/* iOS 16.4+ PWA Hint Card */}
-            <section className="rounded-2xl bg-[#EEF6F4] border border-[#CDE3DE] p-4 space-y-1.5">
-              <h3 className="text-xs font-bold text-[#1F655E]">
-                Pengguna iPhone / iPad (iOS 16.4+)
-              </h3>
-              <p className="text-xs text-[#2F4F4A] leading-relaxed">
-                Agar notifikasi berjalan di iOS, buka halaman ini di Safari, ketuk ikon{" "}
-                <strong>Bagikan (Share)</strong>, pilih{" "}
-                <strong>Tambahkan ke Layar Utama (Add to Home Screen)</strong>, lalu buka aplikasi
-                dari ikon tersebut sebelum menekan <strong>Aktifkan Notifikasi</strong>.
-              </p>
-            </section>
+            {/* Right 6 cols: Desktop Browser & iOS 16.4+ Guide */}
+            <div className="lg:col-span-6 space-y-4">
+              <section className="hidden lg:block rounded-2xl bg-[#EEF6F4] border border-[#BFDCD6] p-5 space-y-2">
+                <h3 className="text-[14.5px] font-extrabold text-[#181D1B]">
+                  Notifikasi Browser Desktop (Chrome / Edge / Firefox)
+                </h3>
+                <p className="text-xs text-[#3A4641] leading-relaxed">
+                  Klik <strong>Aktifkan Notifikasi</strong> lalu pilih{" "}
+                  <strong>Allow (Izinkan)</strong> pada pop-up izin browser di pojok kiri atas
+                  address bar. Notifikasi tetap masuk selama browser berjalan di latar belakang.
+                </p>
+              </section>
+
+              {/* iOS 16.4+ PWA Hint Card */}
+              <section className="rounded-2xl bg-[#EEF6F4] lg:bg-white border border-[#CDE3DE] lg:border-[#E5EAE8] p-4 lg:p-5 space-y-1.5">
+                <h3 className="text-xs lg:text-[14.5px] font-bold lg:font-extrabold text-[#1F655E] lg:text-[#181D1B]">
+                  Pengguna iPhone / iPad (iOS 16.4+)
+                </h3>
+                <p className="text-xs text-[#2F4F4A] lg:text-[#3A4641] leading-relaxed">
+                  Agar notifikasi berjalan di iOS, buka halaman ini di Safari, ketuk ikon{" "}
+                  <strong>Bagikan (Share)</strong>, pilih{" "}
+                  <strong>Tambahkan ke Layar Utama (Add to Home Screen)</strong>, lalu buka
+                  aplikasi dari ikon tersebut sebelum menekan <strong>Aktifkan Notifikasi</strong>.
+                </p>
+              </section>
+            </div>
           </div>
         )}
       </main>
 
-      {/* Fixed 5-Tab Bottom Navigation */}
-      <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white border-t border-[#E5EAE8] z-30 grid grid-cols-5 h-16">
+      {/* Fixed 5-Tab Bottom Navigation (Mobile only) */}
+      <nav className="lg:hidden fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white border-t border-[#E5EAE8] z-30 grid grid-cols-5 h-16">
         {(
           [
             { id: "home", label: "Beranda" },
@@ -2027,14 +2644,14 @@ export default function PantauApp() {
         })}
       </nav>
 
-      {/* Bottom-Sheet Modal: Simulasi TMA P2C */}
+      {/* Bottom-Sheet / Centered Modal: Simulasi TMA P2C */}
       {simOpen && (
         <div
-          className="fixed inset-0 z-[1100] bg-black/45 flex items-end justify-center"
+          className="fixed inset-0 z-[1100] bg-black/45 flex items-end lg:items-center justify-center lg:p-4"
           onClick={() => setSimOpen(false)}
         >
           <div
-            className="w-full max-w-md bg-white rounded-t-3xl p-5 space-y-4 shadow-xl"
+            className="w-full max-w-md bg-white rounded-t-3xl lg:rounded-2xl p-5 space-y-4 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -2131,11 +2748,11 @@ export default function PantauApp() {
       {/* Modal: Lapor Lokasi Terkena Banjir */}
       {reportOpen && (
         <div
-          className="fixed inset-0 z-[1100] bg-black/45 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-[1100] bg-black/45 flex items-end lg:items-center justify-center p-0 lg:p-4"
           onClick={() => setReportOpen(false)}
         >
           <div
-            className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl max-h-[90dvh] flex flex-col overflow-hidden shadow-xl"
+            className="w-full max-w-md lg:max-w-lg bg-white rounded-t-3xl lg:rounded-2xl max-h-[90dvh] lg:max-h-[88vh] flex flex-col overflow-hidden shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 pt-4 pb-3 border-b border-[#E5EAE8] shrink-0 flex items-center justify-between">
@@ -2350,6 +2967,7 @@ export default function PantauApp() {
           loadShelters();
         }}
       />
+      </div>
     </div>
   );
 }
