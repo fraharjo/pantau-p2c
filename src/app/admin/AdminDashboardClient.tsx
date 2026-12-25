@@ -473,13 +473,13 @@ export default function AdminDashboardClient() {
   const badgeCountText = reports.length > 99 ? "99+" : String(reports.length);
 
   return (
-    <div className="max-w-md mx-auto min-h-screen bg-[#F4F6F5] shadow-sm flex flex-col pb-8">
-      {/* 2-Row Anti-Overlap Header */}
-      <header className="bg-white border-b border-[#E5EAE8] px-4 py-3 sticky top-0 z-30 space-y-2">
-        <div className="flex items-center justify-between gap-2">
+    <div className="max-w-md lg:max-w-6xl mx-auto min-h-screen bg-[#F4F6F5] shadow-sm lg:shadow-none flex flex-col pb-10">
+      {/* Anti-Overlap Responsive Header */}
+      <header className="bg-white border-b border-[#E5EAE8] px-4 lg:px-6 py-3 lg:py-4 sticky top-0 z-30 space-y-2 lg:space-y-0 lg:flex lg:items-center lg:justify-between lg:gap-4">
+        <div className="flex items-center justify-between gap-2 lg:order-2">
           <Link
             href="/?tab=kp2c"
-            className="inline-flex items-center min-h-[36px] px-2.5 py-1 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-xs font-semibold text-[#181D1B] hover:border-[#1F655E]"
+            className="inline-flex items-center min-h-[36px] px-2.5 lg:px-3 py-1 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-xs font-semibold text-[#181D1B] hover:border-[#1F655E]"
           >
             ← Dashboard
           </Link>
@@ -491,21 +491,22 @@ export default function AdminDashboardClient() {
             Keluar
           </button>
         </div>
-        <div>
-          <h1 className="text-[15px] font-bold text-[#181D1B] leading-tight">
+        <div className="lg:order-1">
+          <h1 className="text-[15px] lg:text-[18px] font-bold lg:font-extrabold text-[#181D1B] leading-tight">
             Admin · Pantau P2C
           </h1>
-          <p className="text-[11px] text-[#6B7772]">
-            Input manual laporan KP2C &amp; moderasi laporan banjir warga
+          <p className="text-[11px] lg:text-[12px] text-[#6B7772]">
+            Input manual laporan KP2C, moderasi laporan banjir warga &amp; kelola posko evakuasi
           </p>
         </div>
       </header>
 
       {/* Dashboard-shaped Loading Skeleton */}
       {initialLoading ? (
-        <div className="px-4 pt-4 space-y-4 animate-pulse">
-          <div className="grid grid-cols-2 gap-1.5 bg-white border border-[#E5EAE8] p-1 rounded-2xl">
+        <div className="px-4 lg:px-6 pt-4 space-y-4 animate-pulse">
+          <div className="grid grid-cols-3 gap-1.5 bg-white border border-[#E5EAE8] p-1 rounded-2xl max-w-xl">
             <div className="h-[44px] rounded-xl bg-[#E5EAE8]" />
+            <div className="h-[44px] rounded-xl bg-[#F4F6F5]" />
             <div className="h-[44px] rounded-xl bg-[#F4F6F5]" />
           </div>
           <div className="bg-white rounded-2xl border border-[#E5EAE8] p-4 space-y-3">
@@ -519,8 +520,8 @@ export default function AdminDashboardClient() {
           </div>
         </div>
       ) : loadError ? (
-        <div className="px-4 pt-4">
-          <div className="bg-white rounded-2xl border border-[#FECACA] p-5 shadow-sm space-y-3">
+        <div className="px-4 lg:px-6 pt-4">
+          <div className="bg-white rounded-2xl border border-[#FECACA] p-5 shadow-sm space-y-3 max-w-lg">
             <h2 className="text-sm font-bold text-[#B91C1C]">Gagal Memuat Dashboard</h2>
             <p className="text-xs text-[#4B5853] leading-relaxed">{loadError}</p>
             <button
@@ -535,8 +536,8 @@ export default function AdminDashboardClient() {
       ) : (
         <>
           {/* 3-Tab Switcher */}
-          <div className="px-4 pt-4">
-            <div className="grid grid-cols-3 gap-1.5 bg-white border border-[#E5EAE8] p-1 rounded-2xl shadow-sm">
+          <div className="px-4 lg:px-6 pt-4">
+            <div className="grid grid-cols-3 gap-1.5 bg-white border border-[#E5EAE8] p-1 rounded-2xl shadow-sm lg:max-w-lg">
               <button
                 type="button"
                 onClick={() => setActiveTab("input")}
@@ -603,54 +604,87 @@ export default function AdminDashboardClient() {
             </div>
           </div>
 
-          <main className="flex-1 px-4 pt-4 space-y-4">
+          <main className="flex-1 px-4 lg:px-6 pt-4 space-y-4">
             {/* TAB 1: INPUT KP2C */}
             {activeTab === "input" && (
-              <div className="space-y-4">
-                <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 shadow-sm space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-sm font-bold text-[#181D1B]">
-                      Paste Laporan KP2C (WhatsApp)
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => setPasteText(SAMPLE_KP2C_REPORT)}
-                      className="min-h-[36px] px-2.5 py-1 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-[11px] font-semibold text-[#1F655E] hover:border-[#1F655E]"
-                    >
-                      Isi Contoh
-                    </button>
-                  </div>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
+                {/* Left 6 cols: Paste Textarea + OCR Dropzone */}
+                <div className="lg:col-span-6 space-y-4">
+                  <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 lg:p-5 shadow-sm space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-sm lg:text-[15.5px] font-bold text-[#181D1B]">
+                        Paste Laporan KP2C (WhatsApp)
+                      </h2>
+                      <button
+                        type="button"
+                        onClick={() => setPasteText(SAMPLE_KP2C_REPORT)}
+                        className="min-h-[36px] px-2.5 py-1 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-[11px] font-semibold text-[#1F655E] hover:border-[#1F655E]"
+                      >
+                        Isi Contoh
+                      </button>
+                    </div>
 
-                  <form onSubmit={handlePasteSubmit} className="space-y-3">
-                    <textarea
-                      rows={8}
-                      value={pasteText}
-                      onChange={(e) => setPasteText(e.target.value)}
-                      placeholder="Tempel teks laporan KP2C dari WhatsApp di sini..."
-                      className="w-full rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] p-3 font-mono text-xs text-[#181D1B] leading-relaxed"
-                    />
+                    <form id="kp2c-paste-form" onSubmit={handlePasteSubmit}>
+                      <textarea
+                        rows={10}
+                        value={pasteText}
+                        onChange={(e) => setPasteText(e.target.value)}
+                        placeholder="Tempel teks laporan KP2C dari WhatsApp di sini..."
+                        className="w-full rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] p-3 font-mono text-xs text-[#181D1B] leading-relaxed focus:outline-none focus:border-[#1F655E] focus:bg-white"
+                      />
+                    </form>
+                  </section>
 
-                    {parsedPreview && (
-                      <div className="rounded-xl border border-[#E5EAE8] bg-[#F4F6F5]/70 p-3 space-y-2.5">
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="font-bold text-[#181D1B]">
-                            Pratinjau Hasil Parse
-                          </span>
-                          <span className="text-[11px] font-semibold text-[#1F655E]">
-                            {parsedPreview.readings.length} titik pembacaan
-                          </span>
-                        </div>
+                  {/* OCR Screenshot Card */}
+                  <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 lg:p-5 shadow-sm space-y-3">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#6B7772]">
+                      Atau Baca Screenshot (Tesseract OCR)
+                    </h3>
+                    <form onSubmit={handleUpload} className="space-y-3">
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={(e) => setUploadFiles(Array.from(e.target.files ?? []))}
+                        className="block w-full text-xs text-[#6B7772] file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#EEF6F4] file:text-[#1F655E]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={uploadBusy || uploadFiles.length === 0}
+                        className="w-full min-h-[44px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] hover:border-[#1F655E] text-xs font-bold text-[#181D1B] disabled:opacity-40"
+                      >
+                        Baca Gambar ke Pratinjau
+                      </button>
+                    </form>
+                  </section>
+                </div>
 
-                        <p className="text-[11px] text-[#6B7772]">
+                {/* Right 6 cols: Live Parsing Preview + Push Checkbox + Save */}
+                <div className="lg:col-span-6 space-y-4">
+                  <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 lg:p-5 shadow-sm space-y-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm lg:text-[15.5px] font-bold text-[#181D1B]">
+                        Pratinjau Hasil Parsing
+                      </h3>
+                      <span className="text-[11px] font-bold text-[#1F655E] bg-[#EEF6F4] px-2.5 py-0.5 rounded-full">
+                        {parsedPreview ? `${parsedPreview.readings.length} pembacaan` : "0 pembacaan"}
+                      </span>
+                    </div>
+
+                    {parsedPreview ? (
+                      <div className="space-y-3">
+                        <p className="text-[11.5px] text-[#6B7772]">
                           Tanggal:{" "}
-                          <strong>{parsedPreview.reportDateDisplay || "Tidak terdeteksi"}</strong>
+                          <strong className="text-[#181D1B]">
+                            {parsedPreview.reportDateDisplay || "Tidak terdeteksi"}
+                          </strong>
                         </p>
 
                         <div className="grid grid-cols-2 gap-1.5">
                           {(["cileungsi", "cikeas", "p2c", "bekasi"] as StationId[]).map((sid) => (
                             <div
                               key={sid}
-                              className="rounded-lg bg-white border border-[#E5EAE8] px-2.5 py-1.5"
+                              className="rounded-lg bg-[#F4F6F5] border border-[#E5EAE8] px-2.5 py-1.5"
                             >
                               <p className="text-[10px] text-[#6B7772] truncate">
                                 {STATION_META[sid].name}
@@ -661,6 +695,40 @@ export default function AdminDashboardClient() {
                             </div>
                           ))}
                         </div>
+
+                        {parsedPreview.readings.length > 0 && (
+                          <div className="rounded-xl border border-[#E5EAE8] overflow-hidden max-h-[260px] overflow-y-auto">
+                            <table className="w-full text-left border-collapse text-[11.5px]">
+                              <thead className="bg-[#F4F6F5] sticky top-0 text-[#5F6B66] border-b border-[#E5EAE8]">
+                                <tr>
+                                  <th className="py-2 px-2.5 font-bold">Pos</th>
+                                  <th className="py-2 px-2 font-bold">Jam</th>
+                                  <th className="py-2 px-2 font-bold">TMA</th>
+                                  <th className="py-2 px-2.5 font-bold">Cuaca</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-[#E5EAE8]">
+                                {parsedPreview.readings.map((rd, idx) => (
+                                  <tr key={`${rd.stationId}-${rd.observedTime}-${idx}`}>
+                                    <td className="py-1.5 px-2.5 font-semibold text-[#181D1B]">
+                                      {STATION_META[rd.stationId]?.shortName ?? rd.stationId}
+                                    </td>
+                                    <td className="py-1.5 px-2 font-mono text-[#5F6B66]">
+                                      {rd.observedTime}
+                                    </td>
+                                    <td className="py-1.5 px-2 font-mono font-bold text-[#181D1B]">
+                                      {rd.tmaCm}
+                                      {rd.isPlus ? "+" : ""} cm
+                                    </td>
+                                    <td className="py-1.5 px-2.5 text-[#5F6B66]">
+                                      {rd.weather || "–"}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
 
                         {parsedPreview.unparsedLines.length > 0 && (
                           <div className="border-t border-[#E5EAE8] pt-2">
@@ -690,9 +758,13 @@ export default function AdminDashboardClient() {
                           </div>
                         )}
                       </div>
+                    ) : (
+                      <p className="text-xs text-[#6B7772] py-6 text-center rounded-xl border border-dashed border-[#E5EAE8] bg-[#FAFBFB]">
+                        Tempel teks laporan WhatsApp di sebelah kiri atau baca screenshot untuk melihat pratinjau hasil parsing.
+                      </p>
                     )}
 
-                    <label className="flex items-center gap-2 text-xs text-[#181D1B] cursor-pointer">
+                    <label className="flex items-center gap-2 text-xs text-[#181D1B] cursor-pointer pt-1">
                       <input
                         type="checkbox"
                         checked={sendPush}
@@ -704,52 +776,30 @@ export default function AdminDashboardClient() {
 
                     <button
                       type="submit"
+                      form="kp2c-paste-form"
                       disabled={uploadBusy || !pasteText.trim()}
                       className="w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#18524C] text-white text-xs font-bold transition-colors disabled:opacity-40"
                     >
                       {uploadBusy ? "Menyimpan..." : "Simpan Laporan KP2C"}
                     </button>
-                  </form>
-                </section>
+                  </section>
 
-                {/* OCR Screenshot Card */}
-                <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 shadow-sm space-y-3">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#6B7772]">
-                    Atau Baca Screenshot (Tesseract OCR)
-                  </h3>
-                  <form onSubmit={handleUpload} className="space-y-3">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={(e) => setUploadFiles(Array.from(e.target.files ?? []))}
-                      className="block w-full text-xs text-[#6B7772] file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#EEF6F4] file:text-[#1F655E]"
-                    />
-                    <button
-                      type="submit"
-                      disabled={uploadBusy || uploadFiles.length === 0}
-                      className="w-full min-h-[44px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] hover:border-[#1F655E] text-xs font-bold text-[#181D1B] disabled:opacity-40"
-                    >
-                      Baca Gambar ke Pratinjau
-                    </button>
-                  </form>
-                </section>
-
-                {uploadStatus && (
-                  <div className="rounded-xl bg-[#EEF6F4] border border-[#CDE3DE] p-3 text-xs font-medium text-[#1F655E] space-y-2.5">
-                    <p>{uploadStatus}</p>
-                    {duplicateFound && (
-                      <button
-                        type="button"
-                        disabled={uploadBusy}
-                        onClick={() => void submitKp2cText(true)}
-                        className="w-full min-h-[40px] rounded-xl bg-[#E66E00] hover:bg-[#C25B00] text-white text-xs font-bold transition-colors disabled:opacity-40"
-                      >
-                        {uploadBusy ? "Memperbarui..." : "Timpa Data Lama dengan Teks Ini"}
-                      </button>
-                    )}
-                  </div>
-                )}
+                  {uploadStatus && (
+                    <div className="rounded-xl bg-[#EEF6F4] border border-[#CDE3DE] p-3 text-xs font-medium text-[#1F655E] space-y-2.5">
+                      <p>{uploadStatus}</p>
+                      {duplicateFound && (
+                        <button
+                          type="button"
+                          disabled={uploadBusy}
+                          onClick={() => void submitKp2cText(true)}
+                          className="w-full min-h-[40px] rounded-xl bg-[#E66E00] hover:bg-[#C25B00] text-white text-xs font-bold transition-colors disabled:opacity-40"
+                        >
+                          {uploadBusy ? "Memperbarui..." : "Timpa Data Lama dengan Teks Ini"}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
@@ -839,49 +889,105 @@ export default function AdminDashboardClient() {
                       Tidak ada laporan warga yang cocok.
                     </p>
                   ) : (
-                    <div className="space-y-2.5">
-                      {paginatedReports.map((r) => {
-                        const depthMeta = FLOOD_DEPTH_META[r.depth];
-                        return (
-                          <div
-                            key={r.id}
-                            className="rounded-xl border border-[#E5EAE8] bg-[#F4F6F5]/60 p-3 space-y-2"
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <span className="text-xs font-bold text-[#181D1B] break-words min-w-0">
-                                {r.areaName}
-                              </span>
-                              <span className="shrink-0 whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full border bg-white border-[#E5EAE8] text-[#181D1B]">
-                                {depthMeta.shortLabel}
-                              </span>
+                    <>
+                      <div className="space-y-2.5 lg:hidden">
+                        {paginatedReports.map((r) => {
+                          const depthMeta = FLOOD_DEPTH_META[r.depth];
+                          return (
+                            <div
+                              key={r.id}
+                              className="rounded-xl border border-[#E5EAE8] bg-[#F4F6F5]/60 p-3 space-y-2"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <span className="text-xs font-bold text-[#181D1B] break-words min-w-0">
+                                  {r.areaName}
+                                </span>
+                                <span className="shrink-0 whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full border bg-white border-[#E5EAE8] text-[#181D1B]">
+                                  {depthMeta.shortLabel}
+                                </span>
+                              </div>
+                              {r.note && (
+                                <p className="text-[11px] text-[#4B5853] break-words">{r.note}</p>
+                              )}
+                              <div className="flex items-center justify-between gap-2 pt-0.5">
+                                <span className="text-[10px] text-[#6B7772]">
+                                  {new Date(r.reportedAt).toLocaleString("id-ID", {
+                                    timeZone: "Asia/Jakarta",
+                                    day: "numeric",
+                                    month: "short",
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  })}{" "}
+                                  WIB
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={deleteBusyId === r.id}
+                                  onClick={() => void handleDeleteReport(r)}
+                                  className="min-h-[36px] px-3 py-1 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[11px] font-bold text-[#B91C1C] disabled:opacity-50"
+                                >
+                                  {deleteBusyId === r.id ? "Menghapus..." : "Hapus"}
+                                </button>
+                              </div>
                             </div>
-                            {r.note && (
-                              <p className="text-[11px] text-[#4B5853] break-words">{r.note}</p>
-                            )}
-                            <div className="flex items-center justify-between gap-2 pt-0.5">
-                              <span className="text-[10px] text-[#6B7772]">
-                                {new Date(r.reportedAt).toLocaleString("id-ID", {
-                                  timeZone: "Asia/Jakarta",
-                                  day: "numeric",
-                                  month: "short",
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                })}{" "}
-                                WIB
-                              </span>
-                              <button
-                                type="button"
-                                disabled={deleteBusyId === r.id}
-                                onClick={() => void handleDeleteReport(r)}
-                                className="min-h-[36px] px-3 py-1 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[11px] font-bold text-[#B91C1C] disabled:opacity-50"
-                              >
-                                {deleteBusyId === r.id ? "Menghapus..." : "Hapus"}
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className="hidden lg:block rounded-xl border border-[#E5E7EB] overflow-x-auto">
+                        <table className="w-full text-left border-collapse">
+                          <thead>
+                            <tr className="bg-[#F8FAF9] border-b border-[#E5E7EB] text-[11px] font-bold text-[#5F6B66] uppercase tracking-wider">
+                              <th className="py-2.5 px-3">Lokasi</th>
+                              <th className="py-2.5 px-3 whitespace-nowrap">Ketinggian</th>
+                              <th className="py-2.5 px-3">Catatan</th>
+                              <th className="py-2.5 px-3 whitespace-nowrap">Waktu</th>
+                              <th className="py-2.5 px-3 text-right whitespace-nowrap">Aksi</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#E5EAE8] text-xs">
+                            {paginatedReports.map((r) => {
+                              const depthMeta = FLOOD_DEPTH_META[r.depth];
+                              return (
+                                <tr key={r.id} className="hover:bg-[#F8FAF9]/80 transition-colors">
+                                  <td className="py-2.5 px-3 font-semibold text-[#181D1B]">
+                                    {r.areaName}
+                                  </td>
+                                  <td className="py-2.5 px-3 whitespace-nowrap">
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-white border-[#E5EAE8] text-[#181D1B]">
+                                      {depthMeta.shortLabel}
+                                    </span>
+                                  </td>
+                                  <td className="py-2.5 px-3 text-[#4B5853] max-w-xs break-words">
+                                    {r.note || "-"}
+                                  </td>
+                                  <td className="py-2.5 px-3 text-[11px] text-[#6B7772] whitespace-nowrap">
+                                    {new Date(r.reportedAt).toLocaleString("id-ID", {
+                                      timeZone: "Asia/Jakarta",
+                                      day: "numeric",
+                                      month: "short",
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                    })}{" "}
+                                    WIB
+                                  </td>
+                                  <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                                    <button
+                                      type="button"
+                                      disabled={deleteBusyId === r.id}
+                                      onClick={() => void handleDeleteReport(r)}
+                                      className="px-3 py-1.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[11px] font-bold text-[#B91C1C] disabled:opacity-50 cursor-pointer"
+                                    >
+                                      {deleteBusyId === r.id ? "Menghapus..." : "Hapus"}
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
                   )}
 
                   {/* 1-Line Pagination without arrows */}
@@ -928,12 +1034,13 @@ export default function AdminDashboardClient() {
                   </div>
                 )}
 
-                {/* Usulan Warga (Pending) */}
-                {(() => {
-                  const pendingShelters = shelters.filter((s) => s.pending);
-                  if (pendingShelters.length === 0) return null;
-                  return (
-                    <section className="bg-[#FFFBEB] rounded-2xl border border-[#FDE68A] p-4 shadow-sm space-y-3">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
+                  {/* Usulan Warga (Pending) */}
+                  {(() => {
+                    const pendingShelters = shelters.filter((s) => s.pending);
+                    if (pendingShelters.length === 0) return null;
+                    return (
+                      <section className="lg:col-span-5 bg-[#FFFBEB] rounded-2xl border border-[#FDE68A] p-4 shadow-sm space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <h2 className="text-xs font-bold uppercase tracking-wider text-[#92400E]">
                           Usulan Warga (Pending · {pendingShelters.length})
@@ -1028,7 +1135,11 @@ export default function AdminDashboardClient() {
                 })()}
 
                 {/* Posko Terdaftar */}
-                <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 shadow-sm space-y-3">
+                <section
+                  className={`${
+                    shelters.some((s) => s.pending) ? "lg:col-span-7" : "lg:col-span-12"
+                  } bg-white rounded-2xl border border-[#E5EAE8] p-4 shadow-sm space-y-3`}
+                >
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <h2 className="text-sm font-bold text-[#181D1B]">Posko Terdaftar</h2>
@@ -1056,7 +1167,11 @@ export default function AdminDashboardClient() {
                       Belum ada posko terdaftar.
                     </p>
                   ) : (
-                    <div className="space-y-3">
+                    <div
+                      className={`grid grid-cols-1 ${
+                        shelters.some((s) => s.pending) ? "xl:grid-cols-2" : "lg:grid-cols-2"
+                      } gap-3`}
+                    >
                       {shelters
                         .filter((s) => !s.pending)
                         .map((s) => (
@@ -1143,6 +1258,7 @@ export default function AdminDashboardClient() {
                     </div>
                   )}
                 </section>
+                </div>
               </div>
             )}
           </main>
