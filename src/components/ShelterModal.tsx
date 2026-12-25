@@ -37,9 +37,10 @@ export default function ShelterModal({
 }: ShelterModalProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [nominatimResults, setNominatimResults] = useState<
-    Array<{ name: string; area: string; lat: number; lng: number }>
+  const [remoteResults, setRemoteResults] = useState<
+    Array<{ name: string; area: string; source?: string; lat: number; lng: number }>
   >([]);
+  const [searchLoading, setSearchLoading] = useState(false);
   const [gpsStatus, setGpsStatus] = useState("");
 
   const [lat, setLat] = useState<number | null>(null);
@@ -53,6 +54,7 @@ export default function ShelterModal({
   const [busy, setBusy] = useState(false);
   const [errMsg, setErrMsg] = useState("");
 
+  const searchBoxRef = useRef<HTMLDivElement | null>(null);
   const miniMapContainerRef = useRef<HTMLDivElement | null>(null);
   const miniMapRef = useRef<L.Map | null>(null);
   const miniMarkerRef = useRef<L.Marker | null>(null);
@@ -62,7 +64,8 @@ export default function ShelterModal({
     setErrMsg("");
     setGpsStatus("");
     setDropdownOpen(false);
-    setNominatimResults([]);
+    setRemoteResults([]);
+    setSearchLoading(false);
     if (mode === "admin_edit" && initialShelter) {
       setName(initialShelter.name);
       setSearchQuery(initialShelter.name);
@@ -84,47 +87,78 @@ export default function ShelterModal({
     }
   }, [open, mode, initialShelter]);
 
-  // Debounced Nominatim fallback when CORRIDOR_POIS has few matches
+  // Close dropdown when clicking outside search box
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [dropdownOpen]);
+
+  // Debounced multi-provider search via /api/geocode (ArcGIS + Photon + OSM)
   useEffect(() => {
     const q = searchQuery.trim();
     if (!open || q.length < 3) {
-      setNominatimResults([]);
+      setRemoteResults([]);
+      setSearchLoading(false);
       return;
     }
+
+    const controller = new AbortController();
     const timer = window.setTimeout(async () => {
+      setSearchLoading(true);
       try {
-        const res = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=id&limit=4&accept-language=id&viewbox=106.75,-6.45,107.15,-6.15&bounded=1&q=${encodeURIComponent(
-            q
-          )}`
-        );
+        const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`, {
+          signal: controller.signal,
+          cache: "no-store",
+        });
         if (!res.ok) return;
-        const rows = (await res.json()) as Array<{
-          display_name: string;
-          lat: string;
-          lon: string;
-        }>;
-        setNominatimResults(
+        const data = (await res.json()) as {
+          results?: Array<{
+            displayName: string;
+            shortName?: string;
+            source?: string;
+            lat: number;
+            lng: number;
+          }>;
+        };
+        const rows = Array.isArray(data.results) ? data.results : [];
+        setRemoteResults(
           rows.map((r) => {
-            const parts = r.display_name.split(",");
+            const parts = r.displayName.split(",");
+            const fallbackName = parts[0]?.trim() || r.displayName;
+            const areaParts = parts.slice(1, 4).join(", ").trim();
             return {
-              name: parts[0]?.trim() || r.display_name,
-              area: parts.slice(1, 4).join(", ").trim() || "Bekasi–Bogor",
-              lat: Number(Number(r.lat).toFixed(6)),
-              lng: Number(Number(r.lon).toFixed(6)),
+              name: r.shortName?.trim() || fallbackName,
+              area: areaParts || r.displayName,
+              source: r.source,
+              lat: r.lat,
+              lng: r.lng,
             };
           })
         );
       } catch {
-        // Ignore transient network errors
+        // Ignore abort / transient network errors
+      } finally {
+        if (!controller.signal.aborted) {
+          setSearchLoading(false);
+        }
       }
-    }, 350);
-    return () => window.clearTimeout(timer);
+    }, 320);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [searchQuery, open]);
 
-  // Sync Mini-Map draggable pin when lat/lng is locked
+  // Always mount & sync Mini-Map (supports direct tap-to-pin even before search/GPS)
   useEffect(() => {
-    if (!open || lat === null || lng === null) {
+    if (!open) {
       if (miniMapRef.current) {
         miniMapRef.current.remove();
         miniMapRef.current = null;
@@ -140,10 +174,41 @@ export default function ShelterModal({
       const leaflet = (await import("leaflet")).default;
       if (cancelled || !miniMapContainerRef.current) return;
 
+      const hasCoords = lat !== null && lng !== null;
+      const center: [number, number] = hasCoords
+        ? [lat!, lng!]
+        : [P2C_CENTER.lat, P2C_CENTER.lng];
+
+      const createShelterIcon = () =>
+        leaflet.divIcon({
+          className: "custom-shelter-pin",
+          html: '<div class="shelter-pin-box" style="background-color:#1F655E;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>',
+          iconSize: [32, 32],
+          iconAnchor: [16, 16],
+        });
+
+      const attachMarker = (map: L.Map, mLat: number, mLng: number) => {
+        if (miniMarkerRef.current) {
+          miniMarkerRef.current.setLatLng([mLat, mLng]);
+          return miniMarkerRef.current;
+        }
+        const marker = leaflet
+          .marker([mLat, mLng], { icon: createShelterIcon(), draggable: true })
+          .addTo(map);
+        marker.on("dragend", () => {
+          const pos = marker.getLatLng();
+          setLat(Number(pos.lat.toFixed(6)));
+          setLng(Number(pos.lng.toFixed(6)));
+          setGpsStatus("Titik disesuaikan dari geser pin di peta.");
+        });
+        miniMarkerRef.current = marker;
+        return marker;
+      };
+
       if (!miniMapRef.current) {
         const map = leaflet.map(miniMapContainerRef.current, {
-          center: [lat!, lng!],
-          zoom: 16,
+          center,
+          zoom: hasCoords ? 16 : 14,
           zoomControl: true,
           attributionControl: false,
         });
@@ -153,53 +218,42 @@ export default function ShelterModal({
           })
           .addTo(map);
 
-        const icon = leaflet.divIcon({
-          className: "custom-shelter-pin",
-          html: '<div class="shelter-pin-box" style="background-color:#1F655E;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>',
-          iconSize: [32, 32],
-          iconAnchor: [16, 16],
-        });
-
-        const marker = leaflet
-          .marker([lat!, lng!], { icon, draggable: true })
-          .addTo(map);
-
-        marker.on("dragend", () => {
-          const pos = marker.getLatLng();
-          setLat(Number(pos.lat.toFixed(6)));
-          setLng(Number(pos.lng.toFixed(6)));
-        });
+        if (hasCoords) {
+          attachMarker(map, lat!, lng!);
+        }
 
         map.on("click", (e: L.LeafletMouseEvent) => {
           const nextLat = Number(e.latlng.lat.toFixed(6));
           const nextLng = Number(e.latlng.lng.toFixed(6));
-          marker.setLatLng([nextLat, nextLng]);
+          attachMarker(map, nextLat, nextLng);
           setLat(nextLat);
           setLng(nextLng);
+          setDropdownOpen(false);
+          setGpsStatus("Titik dipilih dari peta. Geser pin jika perlu.");
         });
 
         miniMapRef.current = map;
-        miniMarkerRef.current = marker;
         window.setTimeout(() => map.invalidateSize(), 120);
       } else {
-        miniMapRef.current.setView([lat!, lng!], Math.max(miniMapRef.current.getZoom(), 15));
-        miniMarkerRef.current?.setLatLng([lat!, lng!]);
+        if (hasCoords) {
+          miniMapRef.current.setView([lat!, lng!], Math.max(miniMapRef.current.getZoom(), 15));
+          attachMarker(miniMapRef.current, lat!, lng!);
+        } else {
+          if (miniMarkerRef.current) {
+            miniMarkerRef.current.remove();
+            miniMarkerRef.current = null;
+          }
+          miniMapRef.current.setView([P2C_CENTER.lat, P2C_CENTER.lng], 14);
+        }
       }
     }
 
     void syncMiniMap();
+
     return () => {
       cancelled = true;
     };
   }, [open, lat, lng]);
-
-  useEffect(() => {
-    if (!open && miniMapRef.current) {
-      miniMapRef.current.remove();
-      miniMapRef.current = null;
-      miniMarkerRef.current = null;
-    }
-  }, [open]);
 
   const suggestions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -208,14 +262,20 @@ export default function ShelterModal({
       return p.name.toLowerCase().includes(q) || p.area.toLowerCase().includes(q);
     }).slice(0, 6);
 
-    const combined = [...localMatches];
-    for (const nom of nominatimResults) {
-      if (!combined.some((c) => c.name.toLowerCase() === nom.name.toLowerCase())) {
-        combined.push(nom);
+    const combined: Array<{
+      name: string;
+      area: string;
+      source?: string;
+      lat: number;
+      lng: number;
+    }> = [...localMatches];
+    for (const remote of remoteResults) {
+      if (!combined.some((c) => c.name.toLowerCase() === remote.name.toLowerCase())) {
+        combined.push(remote);
       }
     }
     return combined.slice(0, 7);
-  }, [searchQuery, nominatimResults]);
+  }, [searchQuery, remoteResults]);
 
   if (!open) return null;
 
@@ -361,7 +421,7 @@ export default function ShelterModal({
           <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-[#F8FAF9]">
             {/* BLOK A: 3-LAPIS PENENTUAN TITIK AKURAT */}
             <div className="rounded-2xl bg-white border border-gray-200 p-3.5 space-y-3">
-              <div className="space-y-1.5 relative">
+              <div ref={searchBoxRef} className="space-y-1.5 relative">
                 <label className="block text-[13px] font-bold text-[#181D1B]">
                   1. Tentukan Titik Lokasi Posko <span className="text-[#C81E1E]">*</span>
                 </label>
@@ -393,23 +453,40 @@ export default function ShelterModal({
                   )}
                 </div>
 
-                {dropdownOpen && suggestions.length > 0 && (
-                  <div className="absolute left-0 right-0 top-[74px] z-40 rounded-xl bg-white border border-gray-200 shadow-xl max-h-52 overflow-y-auto divide-y divide-gray-100">
+                {dropdownOpen && (suggestions.length > 0 || searchLoading || searchQuery.trim().length >= 3) && (
+                  <div className="absolute left-0 right-0 top-[74px] z-[500] rounded-xl bg-white border border-gray-200 shadow-xl max-h-56 overflow-y-auto divide-y divide-gray-100">
+                    {searchLoading && (
+                      <div className="px-3 py-2 text-[11.5px] font-medium text-[#1F655E] bg-[#F8FAF9]">
+                        Mencari lokasi...
+                      </div>
+                    )}
                     {suggestions.map((item, idx) => (
                       <button
-                        key={`${item.name}-${idx}`}
+                        key={`${item.name}-${item.lat}-${idx}`}
                         type="button"
                         onClick={() => pickLocation(item)}
                         className="w-full text-left px-3 py-2.5 hover:bg-[#F4F6F5] transition"
                       >
-                        <p className="text-[12.5px] font-bold text-[#181D1B] leading-tight">
-                          {item.name}
-                        </p>
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-[12.5px] font-bold text-[#181D1B] leading-tight">
+                            {item.name}
+                          </p>
+                          {item.source && (
+                            <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#F1F5F3] text-[#1F655E]">
+                              {item.source}
+                            </span>
+                          )}
+                        </div>
                         <p className="text-[11px] text-[#5F6B66] mt-0.5 truncate">
                           {item.area}
                         </p>
                       </button>
                     ))}
+                    {!searchLoading && suggestions.length === 0 && searchQuery.trim().length >= 3 && (
+                      <div className="px-3 py-3 text-[11.5px] text-[#5F6B66]">
+                        Lokasi tidak ditemukan. Ketuk peta di bawah atau gunakan GPS untuk pasang pin langsung.
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -450,12 +527,17 @@ export default function ShelterModal({
 
               {gpsStatus && <p className="text-[11px] text-[#1F655E]">{gpsStatus}</p>}
 
-              {hasCoords && (
-                <div className="space-y-2 pt-1">
-                  <div className="rounded-xl overflow-hidden border border-gray-300 relative isolate z-0">
-                    <div ref={miniMapContainerRef} className="w-full h-[175px] bg-[#E8ECEA]" />
-                  </div>
+              <div className="space-y-2 pt-1">
+                <div className="rounded-xl overflow-hidden border border-[#CDE3DE] relative isolate z-0 bg-[#E8ECEA]">
+                  <div ref={miniMapContainerRef} className="w-full h-[185px]" />
+                  {!hasCoords && (
+                    <div className="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 z-[400] whitespace-nowrap rounded-full bg-white/95 border border-[#CDE3DE] px-3 py-1 text-[11px] font-semibold text-[#1F655E] shadow-sm">
+                      Ketuk peta untuk pasang pin lokasi
+                    </div>
+                  )}
+                </div>
 
+                {hasCoords ? (
                   <div className="rounded-xl bg-[#F4F6F5] border border-gray-200 px-3 py-2 space-y-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-[#168055]">
@@ -473,8 +555,13 @@ export default function ShelterModal({
                       Geser pin atau ketuk peta untuk menyempurnakan posisi.
                     </p>
                   </div>
+                ) : (
+                  <p className="text-[11px] text-[#5F6B66]">
+                    Belum ada titik dipilih. Ketuk langsung pada peta di atas, cari nama lokasi, atau pakai GPS.
+                  </p>
+                )}
 
-                  {isOutOfCorridor && (
+                {hasCoords && isOutOfCorridor && (
                     <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-3 space-y-2">
                       <p className="text-[11.5px] font-bold text-[#C81E1E] leading-snug">
                         ⚠️ Titik berada di luar koridor P2C (&gt;25 km). Pastikan lokasi tidak
@@ -493,7 +580,6 @@ export default function ShelterModal({
                     </div>
                   )}
                 </div>
-              )}
             </div>
 
             {/* BLOK B: DETAIL POSKO */}

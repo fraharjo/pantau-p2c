@@ -202,29 +202,31 @@ export async function GET(request: Request) {
   // Single fast fallback round if exact query yielded nothing
   if (remoteItems.length === 0) {
     const cleaned = q
-      .split(/\s+/)
+      .split(/[\s,./-]+/)
       .filter((w) => {
         const lw = w.toLowerCase().replace(/[^a-z0-9]/g, "");
-        return lw.length > 0 && !STOP_WORDS.has(lw) && !/^\d+[a-z]?$/.test(lw);
+        return lw.length >= 2 && !STOP_WORDS.has(lw) && !/^\d+[a-z]?$/.test(lw);
       })
       .join(" ");
 
-    const fallbackQuery =
-      cleaned && cleaned.toLowerCase() !== q.toLowerCase()
-        ? cleaned
-        : tokens.length >= 2
-          ? `${tokens[tokens.length - 1]} Bekasi`
-          : "";
+    const fallbackQueries: string[] = [];
+    if (cleaned && cleaned.toLowerCase() !== q.toLowerCase()) {
+      fallbackQueries.push(cleaned);
+    } else if (tokens.length >= 2) {
+      fallbackQueries.push(`${tokens[tokens.length - 1]} Bekasi`);
+    }
 
-    if (fallbackQuery) {
-      remoteItems = await queryProviders(fallbackQuery, 2500);
+    if (fallbackQueries.length > 0) {
+      remoteItems = await queryProviders(fallbackQueries[0], 2800);
+      if (remoteItems.length === 0 && !/bekasi|bogor|cileungsi|cikeas|jatiasih/i.test(cleaned)) {
+        remoteItems = await queryProviders(`${cleaned} Bekasi`, 2500);
+      }
     }
   }
 
   const combined = [...localMatches, ...remoteItems];
   const deduped: GeocodeItem[] = [];
   for (const item of combined) {
-    // Skip far-away false positives (> 60 km from P2C) when we have closer options or local matches
     const dup = deduped.some(
       (d) => Math.abs(d.lat - item.lat) < 0.0005 && Math.abs(d.lng - item.lng) < 0.0005
     );
@@ -237,5 +239,10 @@ export async function GET(request: Request) {
       calcDistanceKm(P2C_CENTER.lat, P2C_CENTER.lng, b.lat, b.lng)
   );
 
-  return NextResponse.json({ results: deduped.slice(0, 6) });
+  const nearby = deduped.filter(
+    (item) => calcDistanceKm(P2C_CENTER.lat, P2C_CENTER.lng, item.lat, item.lng) <= 60
+  );
+  const finalResults = nearby.length > 0 ? nearby : deduped;
+
+  return NextResponse.json({ results: finalResults.slice(0, 6) });
 }
