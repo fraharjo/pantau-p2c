@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import AdminDesktopShell from "@/components/AdminDesktopShell";
 import { validateAdminPasswordFormat } from "@/lib/admin-auth";
 
 export default function AdminLoginPage() {
@@ -70,62 +71,96 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="max-w-md mx-auto min-h-screen bg-[#F4F6F5] shadow-sm flex flex-col justify-center px-4 py-8">
-      <div className="bg-white rounded-3xl border border-[#E5EAE8] p-6 shadow-sm space-y-5">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#1F655E] flex items-center justify-center text-white shrink-0">
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-            </svg>
-          </div>
-          <div>
-            <h1 className="text-base font-bold text-[#181D1B]">Portal Admin · Siaga P2C</h1>
-            <p className="text-xs text-[#6B7772]">
-              Masuk untuk input laporan KP2C &amp; kelola laporan warga.
-            </p>
-          </div>
+    <AdminDesktopShell
+      title="Portal Admin · Siaga P2C"
+      subtitle="Input manual laporan KP2C, moderasi laporan warga, dan manajemen posko"
+    >
+      <div className="max-w-md mx-auto mt-4 lg:mt-10 rounded-2xl bg-white border border-[#E5E7EB] p-6 lg:p-7 shadow-sm space-y-5">
+        <div className="space-y-1.5">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#1F655E]">
+            Portal Pengelola
+          </span>
+          <h2 className="text-[20px] font-extrabold text-[#181D1B] leading-snug">
+            Login Admin Siaga P2C
+          </h2>
+          <p className="text-[12.5px] text-[#5F6B66] leading-relaxed">
+            Masuk untuk input laporan KP2C, moderasi laporan banjir warga, dan manajemen posko.
+          </p>
         </div>
 
-        <form onSubmit={handleLogin} noValidate className="space-y-3">
+        <form onSubmit={handleLogin} noValidate className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-[#181D1B] mb-1.5">
+            <label
+              htmlFor="admin-pw-input"
+              className="block text-[12.5px] font-bold text-[#181D1B] mb-1.5"
+            >
               Kata Sandi Admin
             </label>
-            <div className="relative flex items-center">
+            <div className="relative">
               <input
+                id="admin-pw-input"
                 type={showPassword ? "text" : "password"}
                 value={passwordInput}
                 onChange={(e) => {
                   setPasswordInput(e.target.value);
                   if (authError) setAuthError("");
                 }}
-                placeholder="Masukkan password admin..."
-                className={`w-full min-h-[44px] rounded-xl border bg-[#F4F6F5] pl-3 pr-16 text-xs text-[#181D1B] ${
-                  authError ? "border-[#B91C1C]" : "border-[#E5EAE8]"
+                placeholder="Masukkan password admin"
+                autoComplete="current-password"
+                className={`w-full min-h-[44px] rounded-xl border bg-[#FAFAFA] pl-3.5 pr-11 py-2.5 text-[13.5px] text-[#181D1B] focus:outline-none focus:bg-white transition-colors ${
+                  authError
+                    ? "border-[#C81E1E] focus:border-[#C81E1E]"
+                    : "border-gray-300 focus:border-[#1F655E]"
                 }`}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                className="absolute right-2 px-2 py-1 text-[11px] font-bold text-[#1F655E]"
+                aria-label={showPassword ? "Sembunyikan sandi" : "Tampilkan sandi"}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-[#181D1B] transition-colors"
               >
-                {showPassword ? "Sembunyi" : "Lihat"}
+                {showPassword ? (
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                    <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                    <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                    <line x1="2" x2="22" y1="2" y2="22" />
+                  </svg>
+                ) : (
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                )}
               </button>
             </div>
           </div>
 
           {authError && (
-            <p className="text-xs font-semibold text-[#B91C1C] bg-[#FEF2F2] border border-[#FECACA] rounded-xl p-2.5">
+            <p
+              role="alert"
+              className="text-xs font-semibold text-[#C81E1E] bg-[#FEF2F2] border border-[#FECACA] rounded-xl p-3"
+            >
               {authError}
             </p>
           )}
@@ -133,21 +168,21 @@ export default function AdminLoginPage() {
           <button
             type="submit"
             disabled={authBusy}
-            className="w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#18524C] text-white text-xs font-bold transition-colors disabled:opacity-50"
+            className="w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#174E48] active:scale-[0.99] text-white text-[13.5px] font-bold py-3 shadow-sm transition-all disabled:opacity-50"
           >
-            {authBusy ? "Memverifikasi..." : "Masuk ke Portal Admin"}
+            {authBusy ? "Memverifikasi..." : "Masuk"}
           </button>
         </form>
 
-        <div className="pt-1 text-center">
+        <div className="pt-2 text-center border-t border-gray-100">
           <Link
             href="/?tab=kp2c"
-            className="inline-flex items-center justify-center min-h-[44px] text-xs font-semibold text-[#1F655E] hover:underline"
+            className="inline-flex items-center justify-center min-h-[38px] text-xs font-bold text-[#1F655E] hover:underline"
           >
             ← Kembali ke Dashboard
           </Link>
         </div>
       </div>
-    </div>
+    </AdminDesktopShell>
   );
 }
