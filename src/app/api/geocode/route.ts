@@ -362,9 +362,9 @@ export async function GET(request: Request) {
 
   // Primary remote query (use corrected query if typos/abbreviations were fixed, else original)
   const primaryQuery = correctedQuery !== q.toLowerCase() ? correctedQuery : q;
-  let remoteItems = await queryProviders(primaryQuery, 3200);
+  let remoteItems = await queryProviders(primaryQuery, 2500);
 
-  // Fallback round: strip block/number tokens and try Bekasi & Bogor context in parallel
+  // Single bounded fallback round: strip block/number tokens and try Bekasi & Bogor context in parallel
   if (remoteItems.length === 0) {
     const cleaned = correctedQuery
       .split(/\s+/)
@@ -385,7 +385,7 @@ export async function GET(request: Request) {
       const batches = await Promise.allSettled(
         Array.from(candidates)
           .slice(0, 3)
-          .map((cand) => queryProviders(cand, 2800))
+          .map((cand) => queryProviders(cand, 2200))
       );
       for (const b of batches) {
         if (b.status === "fulfilled") {

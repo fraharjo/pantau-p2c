@@ -21,8 +21,8 @@ interface ShelterModalProps {
 }
 
 interface SearchResultItem {
-  name: string;
-  area: string;
+  displayName: string;
+  shortName: string;
   lat: number;
   lng: number;
 }
@@ -45,6 +45,7 @@ export default function ShelterModal({
   const [searchResults, setSearchResults] = useState<SearchResultItem[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState("");
   const [gpsStatus, setGpsStatus] = useState("");
 
   const [lat, setLat] = useState<number | null>(null);
@@ -64,6 +65,7 @@ export default function ShelterModal({
   const [cooldownUntil, setCooldownUntil] = useState<number>(0);
   const [cooldownSeconds, setCooldownSeconds] = useState<number>(0);
 
+  const searchAbortRef = useRef<AbortController | null>(null);
   const lastAutoNameRef = useRef<string>("");
   const miniMapContainerRef = useRef<HTMLDivElement | null>(null);
   const miniMapRef = useRef<L.Map | null>(null);
@@ -71,10 +73,15 @@ export default function ShelterModal({
 
   useEffect(() => {
     if (!open) {
+      if (searchAbortRef.current) {
+        searchAbortRef.current.abort();
+        searchAbortRef.current = null;
+      }
       setSearchQuery("");
       setSearchResults([]);
       setHasSearched(false);
       setSearchLoading(false);
+      setSearchError("");
       setGpsStatus("");
       setErrMsg("");
       setHoneypot("");
@@ -83,6 +90,7 @@ export default function ShelterModal({
 
     openedAtRef.current = Date.now();
     setErrMsg("");
+    setSearchError("");
     setGpsStatus("");
     setSearchResults([]);
     setHasSearched(false);
@@ -92,7 +100,7 @@ export default function ShelterModal({
     if (mode === "admin_edit" && initialShelter) {
       setName(initialShelter.name);
       lastAutoNameRef.current = "";
-      setSearchQuery(initialShelter.name);
+      setSearchQuery(initialShelter.name.slice(0, 100));
       setCategory(initialShelter.category);
       setStatus(initialShelter.status);
       setFacilities(initialShelter.facilities);
@@ -128,7 +136,7 @@ export default function ShelterModal({
   }, [cooldownUntil]);
 
   const applyAutoName = useCallback((resolvedName: string) => {
-    const clean = resolvedName.trim();
+    const clean = resolvedName.trim().slice(0, 150);
     if (!clean) return;
     setName((prev) => {
       if (!prev.trim() || prev === lastAutoNameRef.current) {
@@ -207,6 +215,7 @@ export default function ShelterModal({
           const nLng = Number(pos.lng.toFixed(6));
           setLat(nLat);
           setLng(nLng);
+          setSearchError("");
           setGpsStatus("Titik disesuaikan dari geser pin di peta.");
           void reverseGeocodeForShelter(nLat, nLng);
         });
@@ -237,6 +246,7 @@ export default function ShelterModal({
           attachMarker(map, nextLat, nextLng);
           setLat(nextLat);
           setLng(nextLng);
+          setSearchError("");
           setGpsStatus("Titik dipilih dari peta. Geser pin jika perlu.");
           void reverseGeocodeForShelter(nextLat, nextLng);
         });
@@ -274,14 +284,28 @@ export default function ShelterModal({
 
   async function handleSearch() {
     const q = searchQuery.trim();
-    if (!q) return;
+    if (!q) {
+      setSearchResults([]);
+      setHasSearched(false);
+      setGpsStatus("");
+      setSearchError(
+        "Isi nama lokasi pada kolom pencarian terlebih dahulu, atau gunakan GPS."
+      );
+      return;
+    }
+
+    if (searchAbortRef.current) {
+      searchAbortRef.current.abort();
+    }
+
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
+    const timer = window.setTimeout(() => controller.abort(), 6000);
 
     setSearchLoading(true);
     setHasSearched(true);
+    setSearchError("");
     setGpsStatus("");
-
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 5000);
 
     try {
       const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`, {
@@ -298,47 +322,52 @@ export default function ShelterModal({
         }>;
       };
       const rows = Array.isArray(data.results) ? data.results : [];
-      const mapped: SearchResultItem[] = rows.map((r) => {
-        const parts = r.displayName.split(",");
-        const fallbackName = parts[0]?.trim() || r.displayName;
-        const areaParts = parts.slice(1, 4).join(", ").trim();
-        return {
-          name: r.shortName?.trim() || fallbackName,
-          area: areaParts || r.displayName,
-          lat: r.lat,
-          lng: r.lng,
-        };
-      });
+      const mapped: SearchResultItem[] = rows.map((r) => ({
+        displayName: r.displayName,
+        shortName: r.shortName?.trim() || r.displayName.split(",")[0]?.trim() || r.displayName,
+        lat: r.lat,
+        lng: r.lng,
+      }));
       setSearchResults(mapped);
       if (mapped.length === 0) {
-        setGpsStatus(
-          "Lokasi tidak ditemukan. Ketuk langsung pada peta di bawah atau pakai GPS."
+        setSearchError(
+          "Lokasi tidak ditemukan. Coba kata kunci lain, gunakan GPS, atau ketuk langsung pada peta."
         );
       } else {
         setGpsStatus(
           `${mapped.length} lokasi ditemukan. Pilih salah satu untuk mengunci titik.`
         );
       }
-    } catch {
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === "AbortError" && searchAbortRef.current !== controller) {
+        return;
+      }
       setSearchResults([]);
-      setGpsStatus("Pencarian gagal/lambat. Ketuk langsung peta di bawah atau pakai GPS.");
+      setSearchError(
+        "Pencarian melebihi batas waktu atau gagal. Silakan coba lagi, gunakan GPS, atau ketuk peta."
+      );
     } finally {
       window.clearTimeout(timer);
-      setSearchLoading(false);
+      if (searchAbortRef.current === controller) {
+        searchAbortRef.current = null;
+        setSearchLoading(false);
+      }
     }
   }
 
   function pickLocation(item: SearchResultItem) {
     setLat(item.lat);
     setLng(item.lng);
-    setSearchQuery(item.name);
-    applyAutoName(item.name);
+    setSearchQuery(item.shortName.slice(0, 100));
+    applyAutoName(item.shortName);
     setSearchResults([]);
     setHasSearched(false);
+    setSearchError("");
     setGpsStatus("Titik dipilih dari hasil pencarian. Geser pin jika perlu.");
   }
 
   function handleUseGps() {
+    setSearchError("");
     if (!("geolocation" in navigator)) {
       setGpsStatus("GPS tidak tersedia di browser ini.");
       return;
@@ -463,23 +492,14 @@ export default function ShelterModal({
               </h2>
               <p className="text-[12px] text-[#5F6B66] mt-0.5">{subtitle}</p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={onClose}
-                className="text-[13px] font-semibold text-[#5F6B66] underline underline-offset-2 hover:text-[#181D1B] px-1"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Tutup modal"
-                className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 text-sm font-bold"
-              >
-                ✕
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup modal"
+              className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 text-sm font-bold shrink-0"
+            >
+              ✕
+            </button>
           </div>
         </div>
 
@@ -505,12 +525,16 @@ export default function ShelterModal({
                 </label>
 
                 <div className="flex gap-2">
-                  <div className="relative flex-1">
+                  <div className="relative flex-1 min-w-0">
                     <input
                       type="text"
                       autoComplete="off"
+                      maxLength={100}
                       value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
+                      onChange={(e) => {
+                        setSearchQuery(e.target.value.slice(0, 100));
+                        if (searchError) setSearchError("");
+                      }}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();
@@ -518,7 +542,7 @@ export default function ShelterModal({
                         }
                       }}
                       placeholder="Ketik masjid, kelurahan, perumahan..."
-                      className="w-full min-h-[44px] rounded-xl border border-gray-300 bg-[#FAFAFA] pl-3.5 pr-9 text-[13px] text-[#181D1B] focus:outline-none focus:border-[#1F655E] focus:bg-white"
+                      className="w-full min-h-[44px] rounded-xl border border-gray-300 bg-[#FAFAFA] pl-3.5 pr-10 text-[13px] text-[#181D1B] focus:outline-none focus:border-[#1F655E] focus:bg-white"
                     />
                     {searchQuery && (
                       <button
@@ -527,10 +551,11 @@ export default function ShelterModal({
                           setSearchQuery("");
                           setSearchResults([]);
                           setHasSearched(false);
+                          setSearchError("");
                           setGpsStatus("");
                         }}
                         aria-label="Hapus pencarian"
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-gray-200 text-gray-600 text-xs font-bold flex items-center justify-center"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-gray-200 hover:bg-gray-300 text-gray-600 text-xs font-bold flex items-center justify-center"
                       >
                         ×
                       </button>
@@ -538,7 +563,7 @@ export default function ShelterModal({
                   </div>
                   <button
                     type="button"
-                    disabled={searchLoading || !searchQuery.trim()}
+                    disabled={searchLoading}
                     onClick={() => void handleSearch()}
                     className="min-h-[44px] px-4 rounded-xl bg-[#1F655E] hover:bg-[#17504A] text-white text-xs font-bold shrink-0 disabled:opacity-50 transition-colors"
                   >
@@ -546,28 +571,46 @@ export default function ShelterModal({
                   </button>
                 </div>
 
+                {searchError && (
+                  <p className="text-[11.5px] font-semibold text-[#C81E1E] bg-[#FEF2F2] border border-[#FECACA] rounded-xl px-3 py-2">
+                    {searchError}
+                  </p>
+                )}
+
                 {hasSearched && searchResults.length > 0 && (
                   <div className="rounded-xl border border-[#CDE3DE] bg-[#F8FAF9] divide-y divide-[#E5EAE8] max-h-52 overflow-y-auto shadow-sm">
-                    {searchResults.map((item, idx) => (
-                      <button
-                        key={`${item.name}-${item.lat}-${item.lng}-${idx}`}
-                        type="button"
-                        onClick={() => pickLocation(item)}
-                        className="w-full text-left px-3 py-2.5 hover:bg-white transition-colors space-y-0.5"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="text-[12.5px] font-bold text-[#181D1B] break-words">
-                            {item.name}
-                          </span>
-                          <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-[#CDE3DE] text-[#1F655E]">
-                            {formatDistanceFromP2c(item.lat, item.lng)}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-[#5F6B66] line-clamp-2 break-words">
-                          {item.area}
-                        </p>
-                      </button>
-                    ))}
+                    {searchResults.map((item, idx) => {
+                      const isPicked =
+                        lat !== null &&
+                        lng !== null &&
+                        Math.abs(lat - item.lat) < 0.0001 &&
+                        Math.abs(lng - item.lng) < 0.0001;
+                      return (
+                        <button
+                          key={`${item.lat}-${item.lng}-${idx}`}
+                          type="button"
+                          onClick={() => pickLocation(item)}
+                          className={`w-full text-left px-3 py-2.5 transition-colors space-y-1 ${
+                            isPicked ? "bg-[#EEF6F4]" : "hover:bg-white"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="text-xs font-bold text-[#181D1B] break-words">
+                              {item.shortName}
+                            </span>
+                            <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-[#CDE3DE] text-[#1F655E]">
+                              {formatDistanceFromP2c(item.lat, item.lng)}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[#5F6B66] line-clamp-2 break-words">
+                            {item.displayName}
+                          </p>
+                          <p className="text-[10px] font-mono text-[#6B7772] tabular-nums">
+                            {item.lat.toFixed(5)}, {item.lng.toFixed(5)}
+                          </p>
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -640,13 +683,19 @@ export default function ShelterModal({
             {/* BLOK B: DETAIL POSKO */}
             <div className="rounded-2xl bg-white border border-gray-200 p-3.5 space-y-3.5">
               <div className="space-y-1.5">
-                <label className="block text-[13px] font-bold text-[#181D1B]">
-                  2. Nama Posko / Tempat (bisa diedit)
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-[13px] font-bold text-[#181D1B]">
+                    2. Nama Posko / Tempat (bisa diedit)
+                  </label>
+                  <span className="text-[11px] text-[#6B7772] tabular-nums shrink-0">
+                    {name.length}/150
+                  </span>
+                </div>
                 <input
                   type="text"
+                  maxLength={150}
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => setName(e.target.value.slice(0, 150))}
                   placeholder="Contoh: Posko Masjid Al-Muhajirin VNI"
                   className="w-full min-h-[44px] rounded-xl border border-gray-300 px-3.5 text-[13px] text-[#181D1B] focus:outline-none focus:border-[#1F655E]"
                 />
@@ -730,14 +779,20 @@ export default function ShelterModal({
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-[13px] font-bold text-[#181D1B]">
-                  Nomor WA Penanggung Jawab (PIC)
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-[13px] font-bold text-[#181D1B]">
+                    Nomor WA Penanggung Jawab (PIC)
+                  </label>
+                  <span className="text-[11px] text-[#6B7772] tabular-nums shrink-0">
+                    {pic.length}/30
+                  </span>
+                </div>
                 <input
                   type="tel"
+                  maxLength={30}
                   value={pic}
-                  onChange={(e) => setPic(e.target.value)}
-                  placeholder="Contoh: 0812-3456-7890 (untuk konfirmasi)"
+                  onChange={(e) => setPic(e.target.value.slice(0, 30))}
+                  placeholder="Contoh: 0812-3456-7890"
                   className="w-full min-h-[44px] rounded-xl border border-gray-300 px-3.5 text-[13px] text-[#181D1B] focus:outline-none focus:border-[#1F655E]"
                 />
               </div>
