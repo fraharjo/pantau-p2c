@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getStore } from "@/lib/store";
+import { checkPublicSubmissionGuard } from "@/lib/submission-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,8 @@ const CreateFloodReportSchema = z.object({
   lng: z.number().finite().min(95).max(141),
   depth: z.enum(["semata_kaki", "selutut", "sepinggang", "lebih"]),
   note: z.string().trim().max(240).optional().default(""),
+  website: z.string().optional(),
+  openedAt: z.number().finite().optional(),
 });
 
 export async function GET() {
@@ -27,6 +30,26 @@ export async function POST(req: NextRequest) {
   try {
     const raw = await req.json();
     const parsed = CreateFloodReportSchema.parse(raw);
+
+    const guard = checkPublicSubmissionGuard({
+      req,
+      scope: "flood_report",
+      honeypot: parsed.website,
+      openedAt: parsed.openedAt,
+      signature: `${parsed.areaName.toLowerCase()}|${parsed.lat.toFixed(3)}|${parsed.lng.toFixed(3)}`,
+    });
+    if (!guard.allowed) {
+      return NextResponse.json(
+        { error: guard.error, retryAfterSeconds: guard.retryAfterSeconds },
+        {
+          status: guard.status ?? 429,
+          headers: guard.retryAfterSeconds
+            ? { "Retry-After": String(guard.retryAfterSeconds) }
+            : undefined,
+        }
+      );
+    }
+
     const store = getStore();
     const saved = await store.saveFloodReport({
       areaName: parsed.areaName,
