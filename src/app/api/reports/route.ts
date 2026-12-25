@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { MOCK_FLOOD_REPORTS } from "@/lib/mock-map-data";
 import { getStore } from "@/lib/store";
 import { checkPublicSubmissionGuard } from "@/lib/submission-guard";
 
@@ -19,8 +18,7 @@ const CreateFloodReportSchema = z.object({
 export async function GET() {
   try {
     const store = getStore();
-    const realReports = await store.getFloodReports(100);
-    const reports = [...realReports, ...MOCK_FLOOD_REPORTS];
+    const reports = await store.getFloodReports(100);
     return NextResponse.json({ reports });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Gagal memuat laporan banjir";
