@@ -66,6 +66,7 @@ const SEVERITY_LABEL: Record<StationBarSeverity, string> = {
 const STATION_ORDER: StationId[] = ["cileungsi", "cikeas", "p2c", "bekasi"];
 const MAP_REPORTS_PER_PAGE = 20;
 const SHELTERS_PER_PAGE = 20;
+const formatCap999 = (n: number) => (n > 999 ? "999+" : String(n));
 
 function prdBannerStyle(level: StationBarSeverity) {
   if (level === "SIAGA_1") {
@@ -2028,34 +2029,34 @@ export default function PantauApp() {
                 <button
                   type="button"
                   onClick={() => setShowFloodLayer((v) => !v)}
-                  className={`flex-1 lg:flex-none min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-colors ${
+                  className={`flex-1 lg:flex-none min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
                     showFloodLayer
                       ? "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]"
                       : "bg-[#F4F6F5] text-[#6B7772] border-[#E5EAE8]"
                   }`}
                 >
                   <span
-                    className={`w-2.5 h-2.5 rounded-full ${
+                    className={`w-2.5 h-2.5 shrink-0 rounded-full ${
                       showFloodLayer ? "bg-[#DC2626]" : "bg-[#9CA3AF]"
                     }`}
                   />
-                  <span>Titik Banjir ({filteredMapReports.length})</span>
+                  <span>Titik Banjir ({formatCap999(filteredMapReports.length)})</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowShelterLayer((v) => !v)}
-                  className={`flex-1 lg:flex-none min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition-colors ${
+                  className={`flex-1 lg:flex-none min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
                     showShelterLayer
                       ? "bg-[#EEF6F4] text-[#1F655E] border-[#CDE3DE]"
                       : "bg-[#F4F6F5] text-[#6B7772] border-[#E5EAE8]"
                   }`}
                 >
                   <span
-                    className={`w-2.5 h-2.5 rounded-sm ${
+                    className={`w-2.5 h-2.5 shrink-0 rounded-sm ${
                       showShelterLayer ? "bg-[#1F655E]" : "bg-[#9CA3AF]"
                     }`}
                   />
-                  <span>Posko Evakuasi ({shelters.length})</span>
+                  <span>Posko Evakuasi ({formatCap999(shelters.length)})</span>
                 </button>
 
                 <span className="hidden lg:inline-block h-5 w-px bg-[#E5EAE8] mx-1" />
@@ -2174,24 +2175,24 @@ export default function PantauApp() {
                   <button
                     type="button"
                     onClick={() => setMapListTab("reports")}
-                    className={`min-h-[38px] rounded-lg text-xs font-bold transition-colors ${
+                    className={`min-h-[38px] px-2 rounded-lg text-[11px] sm:text-xs font-bold whitespace-nowrap transition-colors ${
                       mapListTab === "reports"
                         ? "bg-white text-[#181D1B] shadow-sm"
                         : "text-[#6B7772] hover:text-[#181D1B]"
                     }`}
                   >
-                    Laporan Warga ({filteredMapReports.length})
+                    Laporan Warga ({formatCap999(filteredMapReports.length)})
                   </button>
                   <button
                     type="button"
                     onClick={() => setMapListTab("shelters")}
-                    className={`min-h-[38px] rounded-lg text-xs font-bold transition-colors ${
+                    className={`min-h-[38px] px-2 rounded-lg text-[11px] sm:text-xs font-bold whitespace-nowrap transition-colors ${
                       mapListTab === "shelters"
                         ? "bg-white text-[#1F655E] shadow-sm"
                         : "text-[#6B7772] hover:text-[#181D1B]"
                     }`}
                   >
-                    Posko Evakuasi ({shelters.length})
+                    Posko Evakuasi ({formatCap999(shelters.length)})
                   </button>
                 </div>
 

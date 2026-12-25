@@ -20,7 +20,8 @@ import type {
 } from "@/lib/types";
 
 const DRAFT_KEY = "siaga_p2c_admin_draft";
-const REPORTS_PER_PAGE = 5;
+const REPORTS_PER_PAGE = 20;
+const SHELTERS_PER_PAGE = 20;
 const LOAD_TIMEOUT_MS = 8000;
 
 type AdminTab = "input" | "reports" | "posko";
@@ -96,6 +97,7 @@ export default function AdminDashboardClient() {
   const [shelterBusyId, setShelterBusyId] = useState<string | null>(null);
   const [shelterMsg, setShelterMsg] = useState("");
   const [previewPendingId, setPreviewPendingId] = useState<string | null>(null);
+  const [shelterPage, setShelterPage] = useState(1);
   const [shelterModalState, setShelterModalState] = useState<{
     open: boolean;
     mode: "admin_add" | "admin_edit";
@@ -478,6 +480,18 @@ export default function AdminDashboardClient() {
   const shelterBadgeCountText = shelters.length > 99 ? "99+" : String(shelters.length);
   const pageStart = filteredReports.length === 0 ? 0 : (safePage - 1) * REPORTS_PER_PAGE + 1;
   const pageEnd = Math.min(safePage * REPORTS_PER_PAGE, filteredReports.length);
+  const totalShelterPages = Math.max(
+    1,
+    Math.ceil(registeredShelters.length / SHELTERS_PER_PAGE)
+  );
+  const safeShelterPage = Math.min(shelterPage, totalShelterPages);
+  const paginatedRegisteredShelters = useMemo(() => {
+    const start = (safeShelterPage - 1) * SHELTERS_PER_PAGE;
+    return registeredShelters.slice(start, start + SHELTERS_PER_PAGE);
+  }, [registeredShelters, safeShelterPage]);
+  const shelterPageStart =
+    registeredShelters.length === 0 ? 0 : (safeShelterPage - 1) * SHELTERS_PER_PAGE + 1;
+  const shelterPageEnd = Math.min(safeShelterPage * SHELTERS_PER_PAGE, registeredShelters.length);
 
   return (
     <AdminDesktopShell
@@ -539,28 +553,28 @@ export default function AdminDashboardClient() {
         <div className="space-y-5">
           {/* Top Admin Bar */}
           <div className="rounded-2xl bg-white border border-[#E5E7EB] p-2 sm:p-3 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
-            <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 bg-[#EEF2F0] p-1 rounded-xl w-full sm:w-auto">
+            <div className="flex sm:inline-flex items-center justify-between gap-1 bg-[#EEF2F0] p-1 rounded-xl w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => setActiveTab("input")}
-                className={`px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs transition flex items-center justify-center gap-1 min-w-0 ${
+                className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs transition flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${
                   activeTab === "input"
                     ? "font-bold bg-white text-[#1F655E] shadow-sm"
                     : "font-semibold text-[#5F6B66] hover:text-[#181D1B]"
                 }`}
               >
-                <span className="truncate">Input Data</span>
+                <span>Input Data</span>
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab("reports")}
-                className={`px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs transition flex items-center justify-center gap-1 min-w-0 ${
+                className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs transition flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${
                   activeTab === "reports"
                     ? "font-bold bg-white text-[#1F655E] shadow-sm"
                     : "font-semibold text-[#5F6B66] hover:text-[#181D1B]"
                 }`}
               >
-                <span className="truncate">Laporan</span>
+                <span>Laporan</span>
                 <span
                   className={`shrink-0 px-1.5 py-0.5 rounded-full text-[10px] sm:text-[10.5px] font-bold ${
                     activeTab === "reports"
@@ -574,13 +588,13 @@ export default function AdminDashboardClient() {
               <button
                 type="button"
                 onClick={() => setActiveTab("posko")}
-                className={`px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs transition flex items-center justify-center gap-1 min-w-0 ${
+                className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs transition flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${
                   activeTab === "posko"
                     ? "font-bold bg-white text-[#1F655E] shadow-sm"
                     : "font-semibold text-[#5F6B66] hover:text-[#181D1B]"
                 }`}
               >
-                <span className="truncate">Posko Evakuasi</span>
+                <span>Posko Evakuasi</span>
                 {pendingShelters.length > 0 ? (
                   <span className="shrink-0 px-1.5 py-0.5 rounded-full text-[10px] sm:text-[10.5px] font-bold bg-[#E56B00] text-white">
                     {pendingBadgeCountText}
@@ -841,7 +855,7 @@ export default function AdminDashboardClient() {
                     className="w-full sm:w-56 rounded-xl border border-gray-300 bg-[#FAFAFA] px-3 py-1.5 text-[12.5px] text-[#181D1B] focus:outline-none focus:border-[#1F655E] focus:bg-white"
                   />
 
-                  <div className="flex items-center gap-1 flex-wrap">
+                  <div className="flex items-center gap-1 flex-nowrap w-full sm:w-auto">
                     {(
                       [
                         { id: "all", label: "Semua" },
@@ -858,7 +872,7 @@ export default function AdminDashboardClient() {
                             setDateFilter(item.id);
                             setReportPage(1);
                           }}
-                          className={`rounded-full px-3 py-1 text-[11.5px] transition-colors whitespace-nowrap ${
+                          className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] transition-colors whitespace-nowrap ${
                             active
                               ? "font-bold bg-[#1F655E] text-white"
                               : "font-semibold bg-[#F2F4F2] text-[#5F6B66] hover:bg-[#E6EAE8]"
@@ -878,7 +892,7 @@ export default function AdminDashboardClient() {
                         setReportPage(1);
                       }}
                       aria-label="Filter tanggal laporan"
-                      className="rounded-full border border-gray-300 bg-[#F8F9F8] px-2.5 py-1 text-[11px] font-semibold text-[#181D1B] focus:outline-none focus:border-[#1F655E]"
+                      className="min-w-0 flex-1 sm:flex-none rounded-full border border-gray-300 bg-[#F8F9F8] px-2 py-1 text-[11px] font-semibold text-[#181D1B] focus:outline-none focus:border-[#1F655E]"
                     />
                   </div>
 
@@ -1021,7 +1035,7 @@ export default function AdminDashboardClient() {
                         "id-ID"
                       )} laporan`}
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between gap-2 w-full sm:w-auto">
                   <button
                     type="button"
                     disabled={safePage <= 1}
@@ -1196,7 +1210,7 @@ export default function AdminDashboardClient() {
                     </p>
                   ) : (
                     <div className="space-y-3">
-                      {registeredShelters.map((s) => (
+                      {paginatedRegisteredShelters.map((s) => (
                         <div
                           key={s.id}
                           className="rounded-xl border border-gray-200 bg-[#FAFAFA] p-3.5 space-y-2.5"
@@ -1271,6 +1285,38 @@ export default function AdminDashboardClient() {
                           </div>
                         </div>
                       ))}
+                    </div>
+                  )}
+
+                  {registeredShelters.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                      <span className="text-[12px] text-[#5F6B66]">
+                        Menampilkan {shelterPageStart}–{shelterPageEnd} dari{" "}
+                        {registeredShelters.length.toLocaleString("id-ID")} posko
+                      </span>
+                      <div className="flex items-center justify-between gap-2 w-full sm:w-auto">
+                        <button
+                          type="button"
+                          disabled={safeShelterPage <= 1}
+                          onClick={() => setShelterPage((p) => Math.max(1, p - 1))}
+                          className="rounded-xl border border-gray-200 bg-white hover:bg-gray-50 px-3 py-1.5 text-xs font-semibold text-[#181D1B] disabled:opacity-40 transition-colors"
+                        >
+                          Sebelumnya
+                        </button>
+                        <span className="text-xs font-bold text-[#1F655E]">
+                          Hal. {safeShelterPage} / {totalShelterPages}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={safeShelterPage >= totalShelterPages}
+                          onClick={() =>
+                            setShelterPage((p) => Math.min(totalShelterPages, p + 1))
+                          }
+                          className="rounded-xl border border-gray-200 bg-white hover:bg-gray-50 px-3 py-1.5 text-xs font-semibold text-[#181D1B] disabled:opacity-40 transition-colors"
+                        >
+                          Selanjutnya
+                        </button>
+                      </div>
                     </div>
                   )}
                 </section>
