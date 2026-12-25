@@ -45,8 +45,10 @@ export async function POST(req: NextRequest) {
       };
       if (body.heartbeatOnly) {
         await store.logIngestion({
+          source: "twitter-poll",
           status: "ok",
           message: body.message || "Cek otomatis: belum ada laporan baru.",
+          tweetId: null,
           checkedAt,
         });
         return NextResponse.json({ status: "ok", heartbeat: true, checkedAt });
