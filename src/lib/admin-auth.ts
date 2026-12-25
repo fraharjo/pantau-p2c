@@ -1,4 +1,3 @@
-import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 /**
@@ -25,13 +24,6 @@ interface RateLimitEntry {
 }
 
 const loginAttemptsByIp = new Map<string, RateLimitEntry>();
-
-export function constantTimeEqual(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, "utf8");
-  const bufB = Buffer.from(b, "utf8");
-  if (bufA.length !== bufB.length) return false;
-  return timingSafeEqual(bufA, bufB);
-}
 
 /**
  * Returns the admin secret from ADMIN_PASSWORD, falling back to CRON_SECRET
@@ -155,42 +147,4 @@ export function recordAdminLoginFailure(
 
 export function clearAdminLoginFailures(ip: string): void {
   loginAttemptsByIp.delete(ip);
-}
-
-export function isAdminAuthorized(req: NextRequest): boolean {
-  const secret = getAdminSecret();
-  if (!secret) return false;
-
-  const provided = extractAdminPassword(req);
-  if (!provided) return false;
-
-  return constantTimeEqual(provided, secret);
-}
-
-/**
- * Fail-closed verification for cron/ingest endpoints using CRON_SECRET.
- */
-export function isCronAuthorized(
-  req: NextRequest
-): { ok: true } | { ok: false; status: 401 | 500; error: string } {
-  const secret = (process.env.CRON_SECRET || "").trim();
-  if (!secret) {
-    return {
-      ok: false,
-      status: 500,
-      error: "CRON_SECRET belum dikonfigurasi di server.",
-    };
-  }
-
-  const auth = req.headers.get("authorization") ?? "";
-  if (!auth.startsWith("Bearer ")) {
-    return { ok: false, status: 401, error: "Unauthorized" };
-  }
-
-  const provided = auth.slice("Bearer ".length).trim();
-  if (!provided || !constantTimeEqual(provided, secret)) {
-    return { ok: false, status: 401, error: "Unauthorized" };
-  }
-
-  return { ok: true };
 }

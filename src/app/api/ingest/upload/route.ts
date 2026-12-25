@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isCronAuthorized } from "@/lib/admin-auth";
-import { isAdminRequestAuthorized } from "@/lib/admin-server";
+import { isAdminRequestAuthorized, isCronAuthorized } from "@/lib/admin-server";
 import { evaluateAlertTrigger } from "@/lib/flood";
 import { extractReportFromImage, parseOcrPayload } from "@/lib/ocr";
 import { broadcastAlert } from "@/lib/push";

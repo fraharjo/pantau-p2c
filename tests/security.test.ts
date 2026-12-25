@@ -1,10 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { NextRequest } from "next/server";
-import {
-  constantTimeEqual,
-  getClientIp,
-  isCronAuthorized,
-} from "@/lib/admin-auth";
+import { getClientIp } from "@/lib/admin-auth";
+import { constantTimeEqual, isCronAuthorized } from "@/lib/admin-server";
 import { isReportDataStale } from "@/lib/flood";
 import { parseOcrPayload } from "@/lib/ocr";
 import { isValidWebPushEndpoint } from "@/lib/push";

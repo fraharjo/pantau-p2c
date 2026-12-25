@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isCronAuthorized } from "@/lib/admin-auth";
+import { isCronAuthorized } from "@/lib/admin-server";
 import { evaluateAlertTrigger } from "@/lib/flood";
 import { extractReportFromImage } from "@/lib/ocr";
 import { broadcastAlert } from "@/lib/push";
