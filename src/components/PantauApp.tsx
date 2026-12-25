@@ -319,17 +319,25 @@ export default function PantauApp() {
   const [repCooldownSeconds, setRepCooldownSeconds] = useState<number>(0);
   const [locQuery, setLocQuery] = useState("");
   const [locResults, setLocResults] = useState<
-    Array<{ displayName: string; shortName?: string; source?: string; lat: number; lng: number }>
+    Array<{ displayName: string; shortName?: string; lat: number; lng: number }>
   >([]);
   const [locLoading, setLocLoading] = useState(false);
+  const [locSearchError, setLocSearchError] = useState("");
+  const locSearchAbortRef = useRef<AbortController | null>(null);
   const [gpsStatus, setGpsStatus] = useState("");
 
   useEffect(() => {
     if (reportOpen) {
       repOpenedAtRef.current = Date.now();
     } else {
+      if (locSearchAbortRef.current) {
+        locSearchAbortRef.current.abort();
+        locSearchAbortRef.current = null;
+      }
       setLocResults([]);
       setLocQuery("");
+      setLocLoading(false);
+      setLocSearchError("");
       setGpsStatus("");
       setRepMsg("");
       setRepHoneypot("");
@@ -352,9 +360,15 @@ export default function PantauApp() {
   }, [repCooldownUntil]);
 
   function closeReportModal() {
+    if (locSearchAbortRef.current) {
+      locSearchAbortRef.current.abort();
+      locSearchAbortRef.current = null;
+    }
     setReportOpen(false);
     setLocResults([]);
     setLocQuery("");
+    setLocLoading(false);
+    setLocSearchError("");
     setGpsStatus("");
     setRepMsg("");
     setRepHoneypot("");
@@ -836,52 +850,26 @@ export default function PantauApp() {
   async function handleSearchLocation(e: React.FormEvent) {
     e.preventDefault();
     const q = locQuery.trim();
-    if (!q) return;
+    if (!q) {
+      setLocResults([]);
+      setGpsStatus("");
+      setLocSearchError(
+        "Isi nama lokasi pada kolom pencarian terlebih dahulu, atau gunakan GPS."
+      );
+      return;
+    }
 
-    const stopWords = new Set([
-      "cluster",
-      "perumahan",
-      "perum",
-      "komplek",
-      "kompleks",
-      "blok",
-      "jalan",
-      "jln",
-      "jl",
-      "no",
-      "rt",
-      "rw",
-      "kel",
-      "kec",
-    ]);
-
-    const tokens = q
-      .toLowerCase()
-      .split(/[\s,./-]+/)
-      .filter((t) => t.length >= 3 && !stopWords.has(t));
-
-    // Show local corridor POIs immediately (0 ms) while remote search runs
-    const localMatches = CORRIDOR_POIS.filter((poi) => {
-      const hay = `${poi.name} ${poi.area}`.toLowerCase();
-      return tokens.some((t) => hay.includes(t));
-    }).map((poi) => ({
-      displayName: `${poi.name}, ${poi.area}`,
-      shortName: poi.name,
-      source: "Koridor P2C",
-      lat: poi.lat,
-      lng: poi.lng,
-    }));
-
-    setLocResults(localMatches);
-    setLocLoading(true);
-    setGpsStatus(
-      localMatches.length > 0
-        ? "Menampilkan hasil terdekat, mencari hasil tambahan..."
-        : ""
-    );
+    if (locSearchAbortRef.current) {
+      locSearchAbortRef.current.abort();
+    }
 
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 5500);
+    locSearchAbortRef.current = controller;
+    const timer = window.setTimeout(() => controller.abort(), 6000);
+
+    setLocLoading(true);
+    setLocSearchError("");
+    setGpsStatus("");
 
     try {
       const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`, {
@@ -893,33 +881,45 @@ export default function PantauApp() {
         results?: Array<{
           displayName: string;
           shortName?: string;
-          source?: string;
           lat: number;
           lng: number;
         }>;
       };
-      const results = Array.isArray(data.results) ? data.results : localMatches;
-      setLocResults(results);
-      if (results.length === 0) {
-        setGpsStatus(
-          "Lokasi tidak ditemukan. Coba ketik nama kelurahan/area (mis. Jatiluhur, Bojongkulur) atau gunakan GPS."
+      const rows = Array.isArray(data.results) ? data.results : [];
+      const mapped = rows.map((r) => ({
+        displayName: r.displayName,
+        shortName: r.shortName?.trim() || r.displayName.split(",")[0]?.trim() || r.displayName,
+        lat: r.lat,
+        lng: r.lng,
+      }));
+      setLocResults(mapped);
+      if (mapped.length === 0) {
+        setLocSearchError(
+          "Lokasi tidak ditemukan. Coba kata kunci lain, gunakan GPS, atau ketuk langsung pada peta."
         );
       } else {
         setGpsStatus(
-          `${results.length} lokasi ditemukan. Pilih salah satu untuk melihat preview di peta.`
+          `${mapped.length} lokasi ditemukan. Pilih salah satu untuk melihat preview di peta.`
         );
       }
-    } catch {
-      if (localMatches.length > 0) {
-        setGpsStatus(
-          `${localMatches.length} lokasi terdekat ditemukan. Pilih salah satu atau geser pin di peta.`
-        );
-      } else {
-        setGpsStatus("Pencarian terlalu lama/gagal. Coba pakai GPS atau ketuk peta langsung.");
+    } catch (err: unknown) {
+      if (
+        err instanceof DOMException &&
+        err.name === "AbortError" &&
+        locSearchAbortRef.current !== controller
+      ) {
+        return;
       }
+      setLocResults([]);
+      setLocSearchError(
+        "Pencarian melebihi batas waktu atau gagal. Silakan coba lagi, gunakan GPS, atau ketuk peta."
+      );
     } finally {
       window.clearTimeout(timer);
-      setLocLoading(false);
+      if (locSearchAbortRef.current === controller) {
+        locSearchAbortRef.current = null;
+        setLocLoading(false);
+      }
     }
   }
 
@@ -931,16 +931,21 @@ export default function PantauApp() {
   }) {
     setRepLat(item.lat);
     setRepLng(item.lng);
-    setRepArea(
+    const areaLabel =
       item.shortName && item.shortName.length > 2
-        ? `${item.shortName}, ${item.displayName.split(",").slice(1, 3).join(", ").trim()}`.replace(/,\s*$/, "")
-        : item.displayName.split(",").slice(0, 3).join(", ").trim()
-    );
+        ? `${item.shortName}, ${item.displayName.split(",").slice(1, 3).join(", ").trim()}`.replace(
+            /,\s*$/,
+            ""
+          )
+        : item.displayName.split(",").slice(0, 3).join(", ").trim();
+    setRepArea(areaLabel.slice(0, 80));
     setLocResults([]);
+    setLocSearchError("");
     setGpsStatus("Lokasi dipilih. Cek atau geser pin pada preview peta di bawah.");
   }
 
   function handleUseGps() {
+    setLocSearchError("");
     if (!("geolocation" in navigator)) {
       setGpsStatus("GPS tidak tersedia di browser ini.");
       return;
@@ -2796,43 +2801,64 @@ export default function PantauApp() {
               <h3 className="text-base font-bold text-[#181D1B]">
                 Lapor Lokasi Terkena Banjir
               </h3>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={closeReportModal}
-                  className="text-xs font-semibold text-[#5F6B66] underline underline-offset-2 hover:text-[#181D1B] px-1"
-                >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  onClick={closeReportModal}
-                  aria-label="Tutup modal"
-                  className="w-8 h-8 rounded-full bg-[#F4F6F5] hover:bg-[#E5EAE8] flex items-center justify-center text-sm font-bold text-[#6B7772]"
-                >
-                  ✕
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={closeReportModal}
+                aria-label="Tutup modal"
+                className="w-8 h-8 rounded-full bg-[#F4F6F5] hover:bg-[#E5EAE8] flex items-center justify-center text-sm font-bold text-[#6B7772] shrink-0"
+              >
+                ✕
+              </button>
             </div>
 
             <div className="flex-1 overflow-y-auto p-5 space-y-4">
 
-            <form onSubmit={handleSearchLocation} className="flex gap-2">
-              <input
-                type="text"
-                value={locQuery}
-                onChange={(e) => setLocQuery(e.target.value)}
-                placeholder="Cari lokasi (mis. Vila Nusa Indah)"
-                className="flex-1 min-h-[44px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] px-3 text-xs text-[#181D1B]"
-              />
-              <button
-                type="submit"
-                disabled={locLoading}
-                className="min-h-[44px] px-3.5 rounded-xl bg-[#1F655E] text-white text-xs font-bold shrink-0"
-              >
-                {locLoading ? "..." : "Cari"}
-              </button>
-            </form>
+            <div className="space-y-2">
+              <form onSubmit={handleSearchLocation} className="flex gap-2">
+                <div className="relative flex-1 min-w-0">
+                  <input
+                    type="text"
+                    autoComplete="off"
+                    maxLength={100}
+                    value={locQuery}
+                    onChange={(e) => {
+                      setLocQuery(e.target.value.slice(0, 100));
+                      if (locSearchError) setLocSearchError("");
+                    }}
+                    placeholder="Cari lokasi (mis. Vila Nusa Indah)"
+                    className="w-full min-h-[44px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] pl-3 pr-10 text-xs text-[#181D1B] focus:outline-none focus:border-[#1F655E] focus:bg-white"
+                  />
+                  {locQuery && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLocQuery("");
+                        setLocResults([]);
+                        setLocSearchError("");
+                        setGpsStatus("");
+                      }}
+                      aria-label="Hapus pencarian"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-gray-200 hover:bg-gray-300 text-gray-600 text-xs font-bold flex items-center justify-center"
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="submit"
+                  disabled={locLoading}
+                  className="min-h-[44px] px-4 rounded-xl bg-[#1F655E] hover:bg-[#17504A] text-white text-xs font-bold shrink-0 disabled:opacity-50 transition-colors"
+                >
+                  {locLoading ? "..." : "Cari"}
+                </button>
+              </form>
+
+              {locSearchError && (
+                <p className="text-[11.5px] font-semibold text-[#C81E1E] bg-[#FEF2F2] border border-[#FECACA] rounded-xl px-3 py-2">
+                  {locSearchError}
+                </p>
+              )}
+            </div>
 
             {locResults.length > 0 && (
               <div className="rounded-xl border border-[#CDE3DE] bg-[#F8FAF9] divide-y divide-[#E5EAE8] max-h-52 overflow-y-auto shadow-sm">
@@ -2887,6 +2913,7 @@ export default function PantauApp() {
               onChange={(nextLat, nextLng) => {
                 setRepLat(nextLat);
                 setRepLng(nextLng);
+                setLocSearchError("");
                 void reverseGeocode(nextLat, nextLng);
               }}
             />
@@ -2904,13 +2931,19 @@ export default function PantauApp() {
                 className="hidden"
               />
               <div>
-                <label className="block text-xs font-bold text-[#181D1B] mb-1">
-                  Nama Daerah / Komplek
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="text-xs font-bold text-[#181D1B]">
+                    Nama Daerah / Komplek
+                  </label>
+                  <span className="text-[11px] text-[#6B7772] tabular-nums shrink-0">
+                    {repArea.length}/80
+                  </span>
+                </div>
                 <input
                   type="text"
+                  maxLength={80}
                   value={repArea}
-                  onChange={(e) => setRepArea(e.target.value)}
+                  onChange={(e) => setRepArea(e.target.value.slice(0, 80))}
                   placeholder="Contoh: PGP Blok C, Jatiasih"
                   required
                   className="w-full min-h-[44px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] px-3 text-xs text-[#181D1B]"
