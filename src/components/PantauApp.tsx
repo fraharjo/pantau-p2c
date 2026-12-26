@@ -1686,19 +1686,6 @@ export default function PantauApp() {
                   {activeMonthLabel || "Riwayat Harian"}
                 </h2>
                 <div className="flex items-center gap-1.5">
-                  {!isViewingLatestDay && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedDateKey(null);
-                        setStripStartDateKey(null);
-                        setSimMode(false);
-                      }}
-                      className="h-8 px-2.5 rounded-full bg-[#EEF6F4] border border-[#CDE3DE] text-[11px] font-semibold text-[#1F655E] hover:bg-[#E1EFEA] active:scale-95 transition whitespace-nowrap"
-                    >
-                      Terbaru
-                    </button>
-                  )}
                   <button
                     type="button"
                     aria-label="5 hari sebelumnya"
