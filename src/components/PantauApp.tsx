@@ -649,7 +649,7 @@ export default function PantauApp() {
   const allDailyChartGroups = useMemo(() => {
     const existingKeys = new Set(dailyChartGroups.map((g) => g.dateKey));
     const extras = Object.values(fetchedDayGroups).filter(
-      (g): g is DailyChartGroup => Boolean(g) && !existingKeys.has(g.dateKey)
+      (g): g is DailyChartGroup => g !== null && !existingKeys.has(g.dateKey)
     );
     return [...dailyChartGroups, ...extras];
   }, [dailyChartGroups, fetchedDayGroups]);
