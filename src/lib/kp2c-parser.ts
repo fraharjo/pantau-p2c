@@ -262,7 +262,7 @@ export function parseKp2cWhatsAppReport(rawText: string): ParsedKp2cReport {
         continue;
       }
 
-      const tmaMatch = rest.match(/^([<>≤≥])?\s*(\d{2,4})\s*(\+{1,2})?\s*(?:cm)?\s*(.*)$/i);
+      const tmaMatch = rest.match(/^([<>≤≥«»‹›])?\s*(\d{2,4})\s*(\+{1,2})?\s*(?:cm)?\s*(.*)$/i);
       if (!tmaMatch) {
         unparsedLines.push({
           lineNumber,
