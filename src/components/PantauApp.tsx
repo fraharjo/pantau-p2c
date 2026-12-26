@@ -2721,6 +2721,7 @@ export default function PantauApp() {
                 cardDismissed={false}
                 installing={pwaInstall.installing}
                 hideInstalledBadge={false}
+                showDismiss={false}
                 onInstallClick={() => void pwaInstall.promptInstall()}
                 onDismiss={pwaInstall.dismissCard}
                 onShowIosGuide={() => setIosGuideOpen(true)}
