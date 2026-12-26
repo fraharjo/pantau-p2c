@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Siaga P2C — Prototipe Install PWA &amp; Web Push Notification</title>
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @keyframes sheetSlideUp {
+      from { transform: translateY(28px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .sheet-animate {
+      animation: sheetSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes dialogPop {
+      from { transform: scale(0.94); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .dialog-animate {
+      animation: dialogPop 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+  </style>
+</head>
+<body class="bg-[#E6EAE8] text-[#181D1B] antialiased font-sans min-h-screen flex flex-col">
+
+  <!-- ===================================================== -->
+  <!-- 1. SIMULATOR CONTROL BAR (DI LUAR FRAME HP)           -->
+  <!-- ===================================================== -->
+  <div class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#DCE2DF] px-3 py-3 shadow-sm">
+    <div class="max-w-4xl mx-auto space-y-2.5">
+      <!-- Baris 1: Mode Perangkat/Browser + Kondisi TMA + Reset -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-[#5F6B66] mr-1 hidden sm:inline">Mode:</span>
+          <div class="inline-flex flex-wrap bg-[#EEF2F0] p-1 rounded-xl gap-1">
+            <button type="button" id="sim-mode-android" onclick="setDeviceMode('android')"
+              class="px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold transition bg-[#1F655E] text-white shadow-sm whitespace-nowrap">
+              Android (Chrome)
+            </button>
+            <button type="button" id="sim-mode-ios-safari" onclick="setDeviceMode('ios-safari')"
+              class="px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold transition text-[#5F6B66] hover:text-[#181D1B] whitespace-nowrap">
+              iOS (Safari)
+            </button>
+            <button type="button" id="sim-mode-in-app" onclick="setDeviceMode('in-app')"
+              class="px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold transition text-[#5F6B66] hover:text-[#181D1B] whitespace-nowrap">
+              Browser WA / IG
+            </button>
+            <button type="button" id="sim-mode-standalone" onclick="setDeviceMode('standalone')"
+              class="px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold transition text-[#5F6B66] hover:text-[#181D1B] whitespace-nowrap">
+              PWA Terpasang (Standalone)
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <div class="inline-flex bg-[#EEF2F0] p-1 rounded-xl gap-0.5">
+            <button type="button" id="sim-tma-normal" onclick="setTmaCondition('normal')"
+              class="px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold transition text-[#5F6B66] hover:text-[#181D1B] whitespace-nowrap">
+              Normal
+            </button>
+            <button type="button" id="sim-tma-siaga2" onclick="setTmaCondition('siaga2')"
+              class="px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold transition bg-[#E56B00] text-white shadow-sm whitespace-nowrap">
+              Siaga 2 (High-Intent)
+            </button>
+          </div>
+
+          <button type="button" onclick="resetSimulation()"
+            class="px-3 py-1.5 rounded-xl border border-[#D4DCD8] bg-white hover:bg-[#F4F6F5] active:scale-95 transition text-[11.5px] font-bold text-[#181D1B] whitespace-nowrap">
+            Reset Simulasi
+          </button>
+        </div>
+      </div>
+
+      <!-- Baris 2: Sub-State Notifikasi (aktif untuk mode Standalone & Android) -->
+      <div id="sim-notif-subbar" class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-gray-100">
+        <span class="text-[11px] font-bold text-[#5F6B66] mr-1">Simulasi State Notifikasi:</span>
+        <button type="button" id="sim-ns-idle" onclick="setNotifState('idle')"
+          class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition bg-[#1F655E] text-white">Idle</button>
+        <button type="button" id="sim-ns-active" onclick="setNotifState('active')"
+          class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition bg-[#F2F4F2] text-[#5F6B66] hover:bg-[#E6EAE8]">Aktif</button>
+        <button type="button" id="sim-ns-resub" onclick="setNotifState('needs-resubscribe')"
+          class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition bg-[#F2F4F2] text-[#5F6B66] hover:bg-[#E6EAE8]">Habis Clear Data (1-Tap Re-subscribe)</button>
+        <button type="button" id="sim-ns-denied" onclick="setNotifState('denied')"
+          class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition bg-[#F2F4F2] text-[#5F6B66] hover:bg-[#E6EAE8]">Diblokir di Site Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- 2. MOBILE PREVIEW FRAME (~390px, RESPONSIF)           -->
+  <!-- ===================================================== -->
+  <div class="flex-1 flex items-start justify-center px-3 py-5 sm:py-7">
+    <div id="phone-frame" class="w-full max-w-[390px] min-h-[780px] rounded-[28px] shadow-xl border border-gray-200 overflow-hidden relative bg-[#F4F6F5] flex flex-col">
+
+      <!-- SIMULATED OS PUSH NOTIFICATION BANNER (SLIDE DOWN) -->
+      <div id="os-push-banner" class="pointer-events-none absolute top-3 left-3 right-3 z-50 -translate-y-[150%] opacity-0 transition-all duration-300 ease-out">
+        <div class="pointer-events-auto rounded-2xl bg-white/95 backdrop-blur-md border border-gray-200 shadow-[0_12px_32px_rgba(15,23,42,0.24)] p-3.5 flex items-start gap-3">
+          <div class="w-10 h-10 rounded-xl bg-[#1F655E] flex items-center justify-center shrink-0 shadow-sm">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 7c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+              <path d="M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+              <path d="M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+            </svg>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-2">
+              <p id="os-push-title" class="text-[13px] font-extrabold text-[#181D1B] leading-tight">Alarm Siaga P2C Aktif</p>
+              <span class="text-[10.5px] font-medium text-[#5F6B66] shrink-0">baru saja</span>
+            </div>
+            <p id="os-push-body" class="text-[12px] text-[#4A5651] leading-snug mt-0.5">
+              Seperti ini peringatan yang akan masuk saat TMA naik.
+            </p>
+          </div>
+          <button type="button" onclick="hideOsPush()" aria-label="Tutup notifikasi"
+            class="w-6 h-6 rounded-full hover:bg-gray-100 text-gray-400 hover:text-gray-700 flex items-center justify-center text-sm font-bold shrink-0">×</button>
+        </div>
+      </div>
+
+      <!-- IN-APP TOAST -->
+      <div id="mini-toast" class="pointer-events-none absolute bottom-20 left-1/2 -translate-x-1/2 z-40 opacity-0 translate-y-2 transition-all duration-200">
+        <div class="rounded-full bg-[#181D1B] text-white text-[11.5px] font-semibold px-4 py-2 shadow-lg flex items-center gap-2 whitespace-nowrap">
+          <span class="w-2 h-2 rounded-full bg-[#168055] shrink-0"></span>
+          <span id="mini-toast-text">Info</span>
+        </div>
+      </div>
+
+      <!-- HEADER SIAGA P2C -->
+      <header class="sticky top-0 z-20 bg-[#F4F6F5]/95 backdrop-blur-md px-4 pt-4 pb-3 border-b border-gray-200 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-[#1F655E] flex items-center justify-center shadow-sm shrink-0">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 7c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+                <path d="M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+                <path d="M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <h1 class="text-[17.5px] font-extrabold tracking-tight text-[#181D1B] leading-tight">Siaga P2C</h1>
+              <p class="text-[11px] font-medium text-[#5F6B66] truncate">Pertemuan Cileungsi–Cikeas</p>
+            </div>
+          </div>
+
+          <!-- Tombol Pill Kecil "Pasang App" (Muncul di Android/iOS saat belum terpasang) -->
+          <button type="button" id="header-install-pill" onclick="handleHeaderInstallClick()"
+            class="rounded-full bg-[#1F655E] hover:bg-[#174F49] active:scale-95 transition text-white px-3 py-1.5 text-[11.5px] font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-sm">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span>Pasang App</span>
+          </button>
+        </div>
+
+        <p class="text-[11px] font-medium text-[#5F6B66] font-mono">Data KP2C · 26 Des 2026 · 10.40 WIB</p>
+      </header>
+
+      <!-- MAIN BERANDA CONTENT -->
+      <main class="flex-1 px-4 pt-3.5 pb-24 space-y-3.5 overflow-y-auto">
+
+        <!-- A. BANNER STATUS TMA -->
+        <section id="tma-status-banner" class="rounded-2xl p-4 transition-colors"></section>
+
+        <!-- B. KARTU AJAKAN INSTALL PWA (UTAMA & JELAS DI BERANDA) -->
+        <section id="pwa-install-card-container"></section>
+
+        <!-- C. KARTU ALARM BANJIR (WEB PUSH NOTIFICATION) -->
+        <section id="push-alarm-card-container"></section>
+
+        <!-- D. RINGKASAN 4 POS PANTAU (GRID 2x2) -->
+        <section class="space-y-2">
+          <div class="flex items-center justify-between px-0.5">
+            <h2 class="text-[13px] font-extrabold text-[#181D1B]">Ringkasan 4 Pos Pantau</h2>
+            <span class="text-[11px] font-medium text-[#5F6B66]">Update berkala</span>
+          </div>
+          <div id="kpi-grid" class="grid grid-cols-2 gap-2.5"></div>
+        </section>
+
+      </main>
+
+      <!-- BOTTOM NAVIGATION BAR (5 TAB) -->
+      <nav class="absolute bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-2 py-2 z-20">
+        <div class="grid grid-cols-5 items-center">
+          <button type="button" class="flex flex-col items-center justify-center py-1 text-[#1F655E] relative">
+            <span class="absolute -top-2 w-8 h-[3px] rounded-full bg-[#1F655E]"></span>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            <span class="text-[10px] font-bold mt-1">Beranda</span>
+          </button>
+
+          <button type="button" onclick="showMiniToast('Tab Grafik (fokus prototipe: Install PWA & Notif)')" class="flex flex-col items-center justify-center py-1 text-[#5F6B66]">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+            <span class="text-[10px] font-medium mt-1">Grafik</span>
+          </button>
+
+          <button type="button" onclick="showMiniToast('Tab Peta (fokus prototipe: Install PWA & Notif)')" class="flex flex-col items-center justify-center py-1 text-[#5F6B66]">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+            <span class="text-[10px] font-medium mt-1">Peta</span>
+          </button>
+
+          <button type="button" onclick="showMiniToast('Tab KP2C (fokus prototipe: Install PWA & Notif)')" class="flex flex-col items-center justify-center py-1 text-[#5F6B66]">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            <span class="text-[10px] font-medium mt-1">KP2C</span>
+          </button>
+
+          <button type="button" onclick="handleAlarmCtaClick()" class="flex flex-col items-center justify-center py-1 text-[#5F6B66] relative">
+            <span id="nav-notif-dot" class="w-2 h-2 rounded-full bg-[#E56B00] absolute top-0.5 right-4"></span>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="text-[10px] font-medium mt-1">Notif</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- ===================================================== -->
+      <!-- OVERLAY 1: DIALOG NATIVE CHROME INSTALL PWA           -->
+      <!-- ===================================================== -->
+      <div id="modal-chrome-install" class="hidden absolute inset-0 z-40 items-center justify-center bg-black/50 p-5">
+        <div class="dialog-animate w-full max-w-[320px] rounded-2xl bg-white p-5 shadow-2xl border border-gray-200 space-y-4">
+          <p class="text-[15px] font-extrabold text-[#181D1B]">Instal aplikasi?</p>
+
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-[#1F655E] flex items-center justify-center shrink-0 shadow-sm">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 7c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+                <path d="M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+                <path d="M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <p class="text-[14px] font-bold text-[#181D1B] leading-tight">Siaga P2C</p>
+              <p class="text-[11.5px] font-mono text-[#5F6B66] truncate mt-0.5">siaga-p2c.vercel.app</p>
+            </div>
+          </div>
+
+          <div id="chrome-install-progress" class="hidden rounded-xl bg-[#EEF6F4] px-3 py-2 text-[12px] font-semibold text-[#1F655E] flex items-center gap-2">
+            <svg class="animate-spin w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+            <span>Memasang Siaga P2C ke Layar Utama...</span>
+          </div>
+
+          <div id="chrome-install-actions" class="flex items-center justify-end gap-2 pt-1">
+            <button type="button" onclick="closeAllOverlays()"
+              class="rounded-xl px-4 py-2 text-[12.5px] font-bold text-[#5F6B66] hover:bg-gray-100 transition">
+              Batal
+            </button>
+            <button type="button" onclick="confirmChromeInstall()"
+              class="rounded-xl bg-[#1F655E] hover:bg-[#174F49] px-5 py-2 text-[12.5px] font-bold text-white shadow-sm transition">
+              Instal
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================== -->
+      <!-- OVERLAY 2: SOFT PROMPT BOTTOM SHEET (WEB PUSH)        -->
+      <!-- ===================================================== -->
+      <div id="sheet-soft-prompt" class="hidden absolute inset-0 z-30 items-end justify-center bg-black/45 backdrop-blur-[1.5px]">
+        <div class="sheet-animate w-full rounded-t-3xl bg-white p-5 pb-6 shadow-2xl space-y-4 max-h-[90%] overflow-y-auto">
+          <div class="w-10 h-1 rounded-full bg-gray-300 mx-auto"></div>
+
+          <div class="flex items-start gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-[#EEF6F4] border border-[#CBE0DC] text-[#1F655E] flex items-center justify-center shrink-0">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+              </svg>
+            </div>
+            <div class="space-y-1">
+              <h3 class="text-[16px] font-extrabold text-[#181D1B] leading-snug">Aktifkan Alarm Banjir Otomatis</h3>
+              <p class="text-[12px] text-[#5F6B66] leading-relaxed">
+                Bukan spam. Kamu bebas pilih batas Siaga dan pos pantau yang ingin dipantau.
+              </p>
+            </div>
+          </div>
+
+          <!-- Pilih Level Minimum -->
+          <div class="space-y-1.5">
+            <p class="text-[11.5px] font-bold text-[#181D1B]">1. Level minimum peringatan:</p>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" onclick="selectThreshold('Siaga 3+')" data-th="Siaga 3+"
+                class="th-btn rounded-xl border py-2 px-2 text-[11.5px] font-bold text-center transition bg-[#1F655E] border-[#1F655E] text-white">
+                Siaga 3+
+              </button>
+              <button type="button" onclick="selectThreshold('Siaga 2+')" data-th="Siaga 2+"
+                class="th-btn rounded-xl border py-2 px-2 text-[11.5px] font-semibold text-center transition bg-[#F8FAF9] border-gray-200 text-[#4A5651]">
+                Siaga 2+
+              </button>
+              <button type="button" onclick="selectThreshold('Siaga 1 saja')" data-th="Siaga 1 saja"
+                class="th-btn rounded-xl border py-2 px-2 text-[11.5px] font-semibold text-center transition bg-[#F8FAF9] border-gray-200 text-[#4A5651]">
+                Siaga 1 saja
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 Checkbox Pos Pantau -->
+          <div class="space-y-1.5">
+            <p class="text-[11.5px] font-bold text-[#181D1B]">2. Pos pantau yang dipantau:</p>
+            <div class="grid grid-cols-2 gap-2" id="station-checkbox-grid">
+              <label class="flex items-center gap-2 rounded-xl border border-gray-200 bg-[#F8FAF9] px-3 py-2 text-[12px] font-semibold text-[#181D1B] cursor-pointer">
+                <input type="checkbox" value="Hulu Cileungsi" checked onchange="syncSelectedStations()" class="station-cb w-4 h-4 accent-[#1F655E] rounded" />
+                <span class="truncate">Hulu Cileungsi</span>
+              </label>
+              <label class="flex items-center gap-2 rounded-xl border border-gray-200 bg-[#F8FAF9] px-3 py-2 text-[12px] font-semibold text-[#181D1B] cursor-pointer">
+                <input type="checkbox" value="Hulu Cikeas" checked onchange="syncSelectedStations()" class="station-cb w-4 h-4 accent-[#1F655E] rounded" />
+                <span class="truncate">Hulu Cikeas</span>
+              </label>
+              <label class="flex items-center gap-2 rounded-xl border border-gray-200 bg-[#F8FAF9] px-3 py-2 text-[12px] font-semibold text-[#181D1B] cursor-pointer">
+                <input type="checkbox" value="P2C" checked onchange="syncSelectedStations()" class="station-cb w-4 h-4 accent-[#1F655E] rounded" />
+                <span class="truncate">P2C</span>
+              </label>
+              <label class="flex items-center gap-2 rounded-xl border border-gray-200 bg-[#F8FAF9] px-3 py-2 text-[12px] font-semibold text-[#181D1B] cursor-pointer">
+                <input type="checkbox" value="Bendung Bekasi" checked onchange="syncSelectedStations()" class="station-cb w-4 h-4 accent-[#1F655E] rounded" />
+                <span class="truncate">Bendung Bekasi</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="space-y-1.5 pt-1">
+            <button type="button" onclick="openNativePermissionDialog()"
+              class="w-full rounded-xl bg-[#1F655E] hover:bg-[#174F49] active:scale-[0.99] transition py-3 px-4 text-[13px] font-bold text-white shadow-sm">
+              Lanjutkan &amp; Izinkan
+            </button>
+            <button type="button" onclick="closeAllOverlays()"
+              class="w-full rounded-xl py-2 text-[12px] font-semibold text-[#5F6B66] hover:text-[#181D1B] transition">
+              Nanti saja
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================== -->
+      <!-- OVERLAY 3: SIMULATED BROWSER PERMISSION DIALOG        -->
+      <!-- ===================================================== -->
+      <div id="modal-native-permission" class="hidden absolute inset-0 z-40 items-center justify-center bg-black/50 p-5">
+        <div class="dialog-animate w-full max-w-[310px] rounded-2xl bg-white p-5 shadow-2xl border border-gray-200 space-y-4">
+          <div class="flex items-start gap-3">
+            <div class="w-9 h-9 rounded-full bg-[#F1F5F9] text-[#475569] flex items-center justify-center shrink-0 mt-0.5">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+              </svg>
+            </div>
+            <div class="space-y-1">
+              <p class="text-[13.5px] font-bold text-[#181D1B] leading-snug">
+                <span class="font-mono text-[12px]">siaga-p2c.vercel.app</span> ingin mengirimkan notifikasi
+              </p>
+              <p class="text-[11px] text-[#5F6B66]">Dialog izin browser bawaan</p>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-1">
+            <button type="button" onclick="handlePermissionDecision('denied')"
+              class="rounded-xl border border-gray-300 bg-white hover:bg-gray-50 px-4 py-2 text-[12.5px] font-bold text-[#4A5651] transition">
+              Blokir
+            </button>
+            <button type="button" onclick="handlePermissionDecision('active')"
+              class="rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] px-4 py-2 text-[12.5px] font-bold text-white shadow-sm transition">
+              Izinkan
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================== -->
+      <!-- OVERLAY 4: POST-NOTIF ANDROID INSTALL OFFER SHEET     -->
+      <!-- ===================================================== -->
+      <div id="sheet-android-install-offer" class="hidden absolute inset-0 z-30 items-end justify-center bg-black/45 backdrop-blur-[1.5px]">
+        <div class="sheet-animate w-full rounded-t-3xl bg-white p-5 pb-6 shadow-2xl space-y-4">
+          <div class="w-10 h-1 rounded-full bg-gray-300 mx-auto"></div>
+
+          <div class="flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-[#1F655E] flex items-center justify-center shadow-sm shrink-0">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 7c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+                <path d="M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+                <path d="M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <span class="inline-block rounded-full bg-[#ECFDF5] text-[#168055] px-2 py-0.5 text-[10px] font-bold mb-1">Alarm Sudah Aktif ✓</span>
+              <h3 class="text-[16px] font-extrabold text-[#181D1B] leading-tight">Pasang di Layar Utama</h3>
+              <p class="text-[11.5px] text-[#5F6B66] mt-0.5">Biar langsung siap 1-tap saat darurat banjir.</p>
+            </div>
+          </div>
+
+          <div class="rounded-2xl bg-[#F8FAF9] border border-[#E5E7EB] p-3.5 space-y-2 text-[12px] font-semibold text-[#181D1B]">
+            <div class="flex items-center gap-2.5"><span class="w-5 h-5 rounded-full bg-[#ECFDF5] text-[#168055] flex items-center justify-center text-[11px] font-extrabold shrink-0">✓</span><span>Tanpa Play Store</span></div>
+            <div class="flex items-center gap-2.5"><span class="w-5 h-5 rounded-full bg-[#ECFDF5] text-[#168055] flex items-center justify-center text-[11px] font-extrabold shrink-0">✓</span><span>Ukuran super ringan (&lt; 2 MB)</span></div>
+            <div class="flex items-center gap-2.5"><span class="w-5 h-5 rounded-full bg-[#ECFDF5] text-[#168055] flex items-center justify-center text-[11px] font-extrabold shrink-0">✓</span><span>Akses 1-tap saat darurat</span></div>
+          </div>
+
+          <div class="space-y-1.5">
+            <button type="button" onclick="openChromeInstallDialog()"
+              class="w-full rounded-xl bg-[#1F655E] hover:bg-[#174F49] active:scale-[0.99] transition py-3 px-4 text-[13px] font-bold text-white shadow-sm">
+              Pasang Sekarang
+            </button>
+            <button type="button" onclick="closeAllOverlays()"
+              class="w-full rounded-xl py-2 text-[12px] font-semibold text-[#5F6B66] hover:text-[#181D1B] transition">
+              Nanti saja
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================== -->
+      <!-- OVERLAY 5: iOS SAFARI 3-STEP VISUAL GUIDE SHEET       -->
+      <!-- ===================================================== -->
+      <div id="sheet-ios-guide" class="hidden absolute inset-0 z-30 items-end justify-center bg-black/45 backdrop-blur-[1.5px]">
+        <div class="sheet-animate w-full rounded-t-3xl bg-white p-5 pb-6 shadow-2xl space-y-4 max-h-[90%] overflow-y-auto">
+          <div class="w-10 h-1 rounded-full bg-gray-300 mx-auto"></div>
+
+          <div class="flex items-start justify-between gap-2">
+            <div class="space-y-1">
+              <h3 class="text-[16px] font-extrabold text-[#181D1B] leading-snug">Cara Pasang di Layar Utama iPhone</h3>
+              <p class="text-[12px] text-[#5F6B66] leading-relaxed">
+                Ikuti 3 langkah singkat ini di Safari agar ikon Siaga P2C terpasang dan alarm banjir bisa aktif.
+              </p>
+            </div>
+            <button type="button" onclick="closeAllOverlays()" aria-label="Tutup"
+              class="w-7 h-7 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center font-bold shrink-0">×</button>
+          </div>
+
+          <div class="space-y-2.5">
+            <div class="rounded-2xl bg-[#F8FAF9] border border-[#E5E7EB] p-3 flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-white border border-gray-200 text-[#2563EB] flex items-center justify-center shrink-0">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
+                  <polyline points="16 6 12 2 8 6"/>
+                  <line x1="12" y1="2" x2="12" y2="15"/>
+                </svg>
+              </div>
+              <p class="text-[12px] text-[#181D1B] leading-snug">
+                <strong class="text-[#1F655E]">1.</strong> Ketuk ikon <strong>Share</strong> (kotak panah ke atas) di bilah bawah Safari.
+              </p>
+            </div>
+
+            <div class="rounded-2xl bg-[#F8FAF9] border border-[#E5E7EB] p-3 flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-white border border-gray-200 text-[#181D1B] flex items-center justify-center shrink-0">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="4"/>
+                  <line x1="12" y1="8" x2="12" y2="16"/>
+                  <line x1="8" y1="12" x2="16" y2="12"/>
+                </svg>
+              </div>
+              <p class="text-[12px] text-[#181D1B] leading-snug">
+                <strong class="text-[#1F655E]">2.</strong> Gulir ke bawah, pilih <strong>Add to Home Screen</strong> (Tambahkan ke Layar Utama).
+              </p>
+            </div>
+
+            <div class="rounded-2xl bg-[#F8FAF9] border border-[#E5E7EB] p-3 flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-[#1F655E] text-white flex items-center justify-center shrink-0">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2 7c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+                  <path d="M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+                  <path d="M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+                </svg>
+              </div>
+              <p class="text-[12px] text-[#181D1B] leading-snug">
+                <strong class="text-[#1F655E]">3.</strong> Buka <strong>Siaga P2C</strong> dari ikon Layar Utama, lalu aktifkan alarm banjir.
+              </p>
+            </div>
+          </div>
+
+          <button type="button" onclick="simulateIosInstalled()"
+            class="w-full rounded-xl bg-[#1F655E] hover:bg-[#174F49] active:scale-[0.99] transition py-3 px-4 text-[12.5px] font-bold text-white shadow-sm">
+            Simulasikan Sudah Dipasang (Mode Standalone) →
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // STATE APLIKASI SIMULATOR
+    // =========================================================
+    let deviceMode = 'android';       // 'android' | 'ios-safari' | 'in-app' | 'standalone'
+    let tmaCondition = 'siaga2';      // 'normal' | 'siaga2'
+    let notifState = 'idle';          // 'idle' | 'active' | 'needs-resubscribe' | 'denied'
+    let installCardDismissed = false;
+    let selectedThreshold = 'Siaga 3+';
+    let selectedStations = ['Hulu Cileungsi', 'Hulu Cikeas', 'P2C', 'Bendung Bekasi'];
+
+    let osPushTimer = null;
+    let miniToastTimer = null;
+    let postNotifInstallTimer = null;
+
+    const KPI_DATA = {
+      normal: [
+        { name: 'Hulu Cileungsi', val: '60', limit: '100', status: 'Normal', color: '#168055', bg: 'bg-white', border: 'border-[#E5E7EB]' },
+        { name: 'Hulu Cikeas', val: '120', limit: '200', status: 'Normal', color: '#168055', bg: 'bg-white', border: 'border-[#E5E7EB]' },
+        { name: 'P2C', val: '150', limit: '350', status: 'Normal', color: '#168055', bg: 'bg-white', border: 'border-[#E5E7EB]' },
+        { name: 'Bawah Bendung Bekasi', val: '130', limit: '250', status: 'Normal', color: '#168055', bg: 'bg-white', border: 'border-[#E5E7EB]' }
+      ],
+      siaga2: [
+        { name: 'Hulu Cileungsi', val: '85', limit: '100', status: 'Normal', color: '#168055', bg: 'bg-white', border: 'border-[#E5E7EB]' },
+        { name: 'Hulu Cikeas', val: '290', limit: '200', status: 'Siaga 2', color: '#E56B00', bg: 'bg-[#FFF7ED]', border: 'border-[#FDBA74]' },
+        { name: 'P2C', val: '260', limit: '350', status: 'Normal', color: '#168055', bg: 'bg-white', border: 'border-[#E5E7EB]' },
+        { name: 'Bawah Bendung Bekasi', val: '210', limit: '250', status: 'Normal', color: '#168055', bg: 'bg-white', border: 'border-[#E5E7EB]' }
+      ]
+    };
+
+    // =========================================================
+    // SIMULATOR CONTROLS
+    // =========================================================
+    window.setDeviceMode = function(mode) {
+      deviceMode = mode;
+      installCardDismissed = false;
+      clearTimeout(postNotifInstallTimer);
+      closeAllOverlays();
+      updateSimulatorControls();
+      renderApp();
+    };
+
+    window.setTmaCondition = function(cond) {
+      tmaCondition = cond;
+      updateSimulatorControls();
+      renderApp();
+    };
+
+    window.setNotifState = function(st) {
+      notifState = st;
+      if (deviceMode === 'ios-safari' || deviceMode === 'in-app') {
+        deviceMode = 'standalone';
+      }
+      closeAllOverlays();
+      updateSimulatorControls();
+      renderApp();
+    };
+
+    window.resetSimulation = function() {
+      clearTimeout(postNotifInstallTimer);
+      deviceMode = 'android';
+      tmaCondition = 'siaga2';
+      notifState = 'idle';
+      installCardDismissed = false;
+      selectedThreshold = 'Siaga 3+';
+      selectedStations = ['Hulu Cileungsi', 'Hulu Cikeas', 'P2C', 'Bendung Bekasi'];
+      document.querySelectorAll('.station-cb').forEach(function(cb) { cb.checked = true; });
+      closeAllOverlays();
+      hideOsPush();
+      updateSimulatorControls();
+      renderApp();
+      showMiniToast('Simulasi direset ke awal');
+    };
+
+    function updateSimulatorControls() {
+      const modes = ['android', 'ios-safari', 'in-app', 'standalone'];
+      modes.forEach(function(m) {
+        const el = document.getElementById('sim-mode-' + m);
+        el.className = m === deviceMode
+          ? 'px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold transition bg-[#1F655E] text-white shadow-sm whitespace-nowrap'
+          : 'px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold transition text-[#5F6B66] hover:text-[#181D1B] whitespace-nowrap';
+      });
+
+      document.getElementById('sim-tma-normal').className = tmaCondition === 'normal'
+        ? 'px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold transition bg-[#168055] text-white shadow-sm whitespace-nowrap'
+        : 'px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold transition text-[#5F6B66] hover:text-[#181D1B] whitespace-nowrap';
+
+      document.getElementById('sim-tma-siaga2').className = tmaCondition === 'siaga2'
+        ? 'px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold transition bg-[#E56B00] text-white shadow-sm whitespace-nowrap'
+        : 'px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold transition text-[#5F6B66] hover:text-[#181D1B] whitespace-nowrap';
+
+      const nsMap = {
+        'idle': 'sim-ns-idle',
+        'active': 'sim-ns-active',
+        'needs-resubscribe': 'sim-ns-resub',
+        'denied': 'sim-ns-denied'
+      };
+      Object.keys(nsMap).forEach(function(k) {
+        const el = document.getElementById(nsMap[k]);
+        el.className = k === notifState
+          ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold transition bg-[#1F655E] text-white'
+          : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold transition bg-[#F2F4F2] text-[#5F6B66] hover:bg-[#E6EAE8]';
+      });
+    }
+
+    // =========================================================
+    // RENDER APP
+    // =========================================================
+    function renderApp() {
+      // Header "Pasang App" pill: tampil di Android & iOS Safari, hilang di Standalone & In-App
+      const showHeaderPill = (deviceMode === 'android' || deviceMode === 'ios-safari');
+      document.getElementById('header-install-pill').classList.toggle('hidden', !showHeaderPill);
+      document.getElementById('nav-notif-dot').classList.toggle('hidden', notifState === 'active');
+
+      // 1. Banner Status TMA
+      const tmaBanner = document.getElementById('tma-status-banner');
+      if (tmaCondition === 'siaga2') {
+        tmaBanner.className = 'rounded-2xl bg-[#E56B00] p-4 text-white shadow-sm';
+        tmaBanner.innerHTML =
+          '<div class="flex items-start gap-3">' +
+            '<div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0 mt-0.5">' +
+              '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' +
+            '</div>' +
+            '<div class="space-y-1">' +
+              '<h2 class="text-[14.5px] font-extrabold leading-snug">Hulu Cikeas Siaga 2 • Estimasi tiba di P2C 3–4 jam</h2>' +
+              '<p class="text-[11.5px] text-white/95 leading-relaxed">TMA Hulu Cikeas mencapai 290 cm. Warga bantaran sungai harap bersiap.</p>' +
+            '</div>' +
+          '</div>';
+      } else {
+        tmaBanner.className = 'rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0] p-4';
+        tmaBanner.innerHTML =
+          '<div class="flex items-start gap-3">' +
+            '<div class="w-9 h-9 rounded-xl bg-[#168055] text-white flex items-center justify-center shrink-0 mt-0.5">' +
+              '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' +
+            '</div>' +
+            '<div class="space-y-0.5">' +
+              '<h2 class="text-[14.5px] font-extrabold text-[#168055] leading-snug">Semua Pos Pantau Normal</h2>' +
+              '<p class="text-[11.5px] text-[#3A5248] leading-relaxed">TMA Cileungsi, Cikeas, P2C, dan Bendung Bekasi dalam batas aman.</p>' +
+            '</div>' +
+          '</div>';
+      }
+
+      // 2. Kartu Ajakan Install PWA
+      renderInstallCard();
+
+      // 3. Kartu Alarm Banjir (Web Push)
+      renderAlarmCard();
+
+      // 4. Grid 2x2 Pos Pantau
+      const kpis = KPI_DATA[tmaCondition];
+      document.getElementById('kpi-grid').innerHTML = kpis.map(function(k) {
+        return '<div class="rounded-2xl ' + k.bg + ' border ' + k.border + ' p-3.5 space-y-1.5">' +
+          '<div class="flex items-center justify-between gap-1">' +
+            '<span class="text-[11.5px] font-bold text-[#181D1B] truncate">' + k.name + '</span>' +
+            '<span class="text-[10px] font-extrabold shrink-0" style="color:' + k.color + ';">' + k.status + '</span>' +
+          '</div>' +
+          '<div class="flex items-baseline gap-1">' +
+            '<span class="text-[24px] font-extrabold font-mono text-[#181D1B] leading-none">' + k.val + '</span>' +
+            '<span class="text-[11px] font-medium text-[#5F6B66]">cm</span>' +
+          '</div>' +
+          '<p class="text-[10.5px] text-[#5F6B66]">Batas normal ' + k.limit + ' cm</p>' +
+        '</div>';
+      }).join('');
+    }
+
+    function renderInstallCard() {
+      const el = document.getElementById('pwa-install-card-container');
+
+      if (deviceMode === 'standalone') {
+        el.innerHTML =
+          '<div class="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] px-3.5 py-2.5 flex items-center justify-between gap-2">' +
+            '<div class="flex items-center gap-2">' +
+              '<span class="w-5 h-5 rounded-full bg-[#168055] text-white flex items-center justify-center text-[11px] font-extrabold shrink-0">✓</span>' +
+              '<span class="text-[12px] font-bold text-[#168055]">Aplikasi Terpasang (Mode Standalone)</span>' +
+            '</div>' +
+            '<span class="text-[10.5px] font-mono text-[#168055]/80">PWA</span>' +
+          '</div>';
+        return;
+      }
+
+      if (deviceMode === 'in-app') {
+        el.innerHTML =
+          '<div class="rounded-2xl bg-[#FFFBEB] border border-[#FDE68A] p-4 space-y-3">' +
+            '<div class="flex items-start gap-3">' +
+              '<div class="w-9 h-9 rounded-xl bg-white border border-[#FDE68A] text-[#B45309] flex items-center justify-center shrink-0 font-extrabold text-lg leading-none" title="Menu titik tiga">⋮</div>' +
+              '<div class="space-y-1">' +
+                '<h3 class="text-[13.5px] font-extrabold text-[#92400E] leading-snug">Buka di Chrome / Safari</h3>' +
+                '<p class="text-[11.5px] text-[#78350F] leading-relaxed">Kamu membuka dari browser WhatsApp/IG. Ketuk menu <strong>(⋮)</strong> di kanan atas lalu pilih <strong>Buka di Chrome / Safari</strong> untuk memasang aplikasi &amp; menyalakan alarm banjir.</p>' +
+              '</div>' +
+            '</div>' +
+            '<button type="button" id="btn-copy-link" onclick="copyAppLink()" class="w-full rounded-xl bg-white hover:bg-[#FEF3C7] border border-[#FCD34D] active:scale-[0.99] transition py-2.5 px-4 text-[12.5px] font-bold text-[#92400E]">Salin Link</button>' +
+          '</div>';
+        return;
+      }
+
+      if (deviceMode === 'ios-safari') {
+        el.innerHTML =
+          '<div class="rounded-2xl bg-white border border-[#E5E7EB] p-4 shadow-xs space-y-3">' +
+            '<div class="flex items-start gap-3">' +
+              '<div class="w-11 h-11 rounded-xl bg-[#1F655E] flex items-center justify-center shrink-0 shadow-xs">' +
+                '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/></svg>' +
+              '</div>' +
+              '<div class="space-y-1">' +
+                '<h3 class="text-[14px] font-extrabold text-[#181D1B] leading-snug">Pasang di Layar Utama iPhone</h3>' +
+                '<p class="text-[11.5px] text-[#5F6B66] leading-relaxed">Khusus iPhone, aplikasi perlu dipasang ke Layar Utama dulu agar alarm banjir bisa bunyi.</p>' +
+              '</div>' +
+            '</div>' +
+            '<button type="button" onclick="openOverlay(\'sheet-ios-guide\')" class="w-full rounded-xl bg-[#1F655E] hover:bg-[#174F49] active:scale-[0.99] transition py-2.5 px-4 text-[12.5px] font-bold text-white shadow-sm">Lihat Cara Pasang (3 Langkah)</button>' +
+          '</div>';
+        return;
+      }
+
+      // Mode Android (Chrome)
+      if (installCardDismissed) {
+        el.innerHTML = '';
+        return;
+      }
+
+      el.innerHTML =
+        '<div class="rounded-2xl bg-white border border-[#CBE0DC] p-4 shadow-xs space-y-3">' +
+          '<div class="flex items-start gap-3">' +
+            '<div class="w-11 h-11 rounded-xl bg-[#1F655E] flex items-center justify-center shrink-0 shadow-xs">' +
+              '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/></svg>' +
+            '</div>' +
+            '<div class="space-y-1">' +
+              '<h3 class="text-[14px] font-extrabold text-[#181D1B] leading-snug">Pasang Siaga P2C di Layar Utama</h3>' +
+              '<p class="text-[11.5px] text-[#5F6B66] leading-relaxed">Tanpa Play Store • Ukuran super ringan • Akses 1-tap saat darurat</p>' +
+            '</div>' +
+          '</div>' +
+          '<div class="flex items-center gap-2">' +
+            '<button type="button" onclick="openChromeInstallDialog()" class="flex-1 rounded-xl bg-[#1F655E] hover:bg-[#174F49] active:scale-[0.99] transition py-2.5 px-4 text-[12.5px] font-bold text-white shadow-sm">Pasang Sekarang</button>' +
+            '<button type="button" onclick="dismissInstallCard()" class="rounded-xl border border-gray-200 bg-[#F8FAF9] hover:bg-gray-100 px-3.5 py-2.5 text-[12.5px] font-semibold text-[#5F6B66] transition">Nanti</button>' +
+          '</div>' +
+        '</div>';
+    }
+
+    function renderAlarmCard() {
+      const el = document.getElementById('push-alarm-card-container');
+
+      // Di iOS Safari & In-App Browser, alarm tidak bisa langsung dinyalakan sebelum pasang / pindah browser
+      if (deviceMode === 'ios-safari') {
+        el.innerHTML =
+          '<div class="rounded-2xl bg-[#F8FAF9] border border-[#E5E7EB] p-3.5 flex items-center justify-between gap-3">' +
+            '<div class="space-y-0.5">' +
+              '<p class="text-[13px] font-extrabold text-[#181D1B]">Alarm Banjir Otomatis</p>' +
+              '<p class="text-[11px] text-[#5F6B66]">Tersedia setelah dipasang ke Layar Utama iPhone.</p>' +
+            '</div>' +
+            '<button type="button" onclick="openOverlay(\'sheet-ios-guide\')" class="shrink-0 rounded-xl bg-white border border-gray-200 px-3 py-1.5 text-[11.5px] font-bold text-[#1F655E]">Cara Pasang</button>' +
+          '</div>';
+        return;
+      }
+
+      if (deviceMode === 'in-app') {
+        el.innerHTML =
+          '<div class="rounded-2xl bg-[#F8FAF9] border border-[#E5E7EB] p-3.5 space-y-1">' +
+            '<p class="text-[13px] font-extrabold text-[#5F6B66]">Alarm Banjir (Menunggu Browser Penuh)</p>' +
+            '<p class="text-[11px] text-[#5F6B66]">Notifikasi otomatis hanya bisa diaktifkan lewat Chrome atau Safari.</p>' +
+          '</div>';
+        return;
+      }
+
+      // Mode Android & Standalone -> 4 State Notifikasi Lengkap
+      if (notifState === 'active') {
+        el.innerHTML =
+          '<div class="rounded-2xl bg-white border border-[#A7F3D0] p-4 space-y-3">' +
+            '<div class="flex items-start justify-between gap-2">' +
+              '<div class="space-y-0.5">' +
+                '<div class="flex items-center gap-2">' +
+                  '<span class="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-0.5 text-[11px] font-extrabold text-[#168055]">● Alarm Aktif</span>' +
+                  '<span class="text-[11px] font-bold text-[#181D1B]">' + selectedThreshold + '</span>' +
+                '</div>' +
+                '<p class="text-[11px] text-[#5F6B66] pt-0.5">Pos: ' + (selectedStations.length ? selectedStations.join(', ') : 'Semua pos') + '</p>' +
+              '</div>' +
+            '</div>' +
+            '<div class="grid grid-cols-2 gap-2">' +
+              '<button type="button" onclick="triggerTestPush()" class="rounded-xl bg-[#EEF6F4] hover:bg-[#DFECE9] border border-[#CBE0DC] active:scale-[0.98] transition py-2 px-3 text-[12px] font-bold text-[#1F655E]">Kirim Notif Tes</button>' +
+              '<button type="button" onclick="unsubscribeNotifications()" class="rounded-xl bg-white hover:bg-[#FEF2F2] border border-gray-200 hover:border-[#FECACA] active:scale-[0.98] transition py-2 px-3 text-[12px] font-bold text-[#5F6B66] hover:text-[#C81E1E]">Matikan Notifikasi</button>' +
+            '</div>' +
+            '<p class="text-[10.5px] text-[#5F6B66] leading-snug bg-[#F8FAF9] rounded-xl p-2.5 border border-gray-100">' +
+              'Notif tes tidak muncul? Pastikan notifikasi Chrome tidak dimatikan di <strong>Pengaturan HP Android</strong>.' +
+            '</p>' +
+          '</div>';
+        return;
+      }
+
+      if (notifState === 'needs-resubscribe') {
+        el.innerHTML =
+          '<div class="rounded-2xl bg-[#EEF6F4] border border-[#CBE0DC] p-4 space-y-3">' +
+            '<div class="space-y-1">' +
+              '<p class="text-[13.5px] font-extrabold text-[#181D1B]">Alarm Banjir Sedang Nonaktif</p>' +
+              '<p class="text-[11.5px] text-[#4A5651] leading-relaxed">Izin browser masih tersimpan (habis clear data / dimatikan manual). Aktifkan kembali dalam 1 ketukan tanpa popup izin.</p>' +
+            '</div>' +
+            '<button type="button" onclick="quickResubscribe()" class="w-full rounded-xl bg-[#1F655E] hover:bg-[#174F49] active:scale-[0.99] transition py-2.5 px-4 text-[12.5px] font-bold text-white shadow-sm">Aktifkan Ulang (1-Tap)</button>' +
+          '</div>';
+        return;
+      }
+
+      if (notifState === 'denied') {
+        el.innerHTML =
+          '<div class="rounded-2xl bg-[#FEF2F2] border border-[#FECACA] p-4 space-y-2.5">' +
+            '<div class="flex items-start gap-2.5">' +
+              '<span class="w-6 h-6 rounded-full bg-[#C81E1E] text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">!</span>' +
+              '<div class="space-y-1">' +
+                '<h3 class="text-[13.5px] font-extrabold text-[#991B1B]">Notifikasi Diblokir di Browser</h3>' +
+                '<p class="text-[11.5px] text-[#7F1D1D] leading-relaxed">Ketuk ikon <strong>setelan / gembok</strong> di sebelah kiri URL Chrome → pilih <strong>Izin</strong> → <strong>Aktifkan Notifikasi</strong>.</p>' +
+              '</div>' +
+            '</div>' +
+            '<button type="button" onclick="setNotifState(\'idle\')" class="w-full rounded-xl bg-white border border-[#FCA5A5] hover:bg-[#FEE2E2] py-2 text-[12px] font-bold text-[#C81E1E] transition">Reset Simulasi Izin</button>' +
+          '</div>';
+        return;
+      }
+
+      // State Idle
+      const highIntentBg = tmaCondition === 'siaga2' ? 'bg-[#FFF7ED] border-[#FDBA74]' : 'bg-white border-[#E5E7EB]';
+      const titleText = tmaCondition === 'siaga2'
+        ? 'Air sedang naik. Aktifkan Alarm Banjir?'
+        : 'Aktifkan Alarm Banjir';
+      el.innerHTML =
+        '<div class="rounded-2xl ' + highIntentBg + ' border p-4 space-y-3">' +
+          '<div class="space-y-1">' +
+            '<h3 class="text-[14px] font-extrabold text-[#181D1B] leading-snug">' + titleText + '</h3>' +
+            '<p class="text-[11.5px] text-[#5F6B66]">Bukan spam • Bebas pilih batas Siaga 3/2/1</p>' +
+          '</div>' +
+          '<button type="button" onclick="openOverlay(\'sheet-soft-prompt\')" class="w-full rounded-xl bg-[#1F655E] hover:bg-[#174F49] active:scale-[0.99] transition py-2.5 px-4 text-[12.5px] font-bold text-white shadow-sm">Aktifkan Alarm Banjir</button>' +
+        '</div>';
+    }
+
+    // =========================================================
+    // INTERAKSI INSTALL PWA & WEB PUSH
+    // =========================================================
+    window.handleHeaderInstallClick = function() {
+      if (deviceMode === 'ios-safari') {
+        openOverlay('sheet-ios-guide');
+      } else if (deviceMode === 'android') {
+        openChromeInstallDialog();
+      }
+    };
+
+    window.dismissInstallCard = function() {
+      installCardDismissed = true;
+      renderInstallCard();
+      showMiniToast('Kamu tetap bisa pasang lewat tombol "Pasang App" di atas');
+    };
+
+    window.openChromeInstallDialog = function() {
+      closeAllOverlays();
+      document.getElementById('chrome-install-progress').classList.add('hidden');
+      document.getElementById('chrome-install-actions').classList.remove('hidden');
+      openOverlay('modal-chrome-install');
+    };
+
+    window.confirmChromeInstall = function() {
+      document.getElementById('chrome-install-actions').classList.add('hidden');
+      document.getElementById('chrome-install-progress').classList.remove('hidden');
+
+      setTimeout(function() {
+        closeAllOverlays();
+        deviceMode = 'standalone';
+        updateSimulatorControls();
+        renderApp();
+        showMiniToast('Siaga P2C terpasang di Layar Utama ✓');
+      }, 850);
+    };
+
+    window.simulateIosInstalled = function() {
+      closeAllOverlays();
+      deviceMode = 'standalone';
+      updateSimulatorControls();
+      renderApp();
+      showMiniToast('Dibuka dari Layar Utama (Mode Standalone) ✓');
+    };
+
+    window.copyAppLink = function() {
+      const ta = document.createElement('textarea');
+      ta.value = 'https://siaga-p2c.vercel.app/';
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+
+      const btn = document.getElementById('btn-copy-link');
+      if (btn) {
+        btn.textContent = 'Tersalin ✓';
+        setTimeout(function() { if (btn) btn.textContent = 'Salin Link'; }, 2000);
+      }
+      showMiniToast('Link siaga-p2c.vercel.app disalin');
+    };
+
+    window.handleAlarmCtaClick = function() {
+      if (deviceMode === 'ios-safari') {
+        openOverlay('sheet-ios-guide');
+      } else if (deviceMode === 'in-app') {
+        showMiniToast('Buka di Chrome / Safari terlebih dahulu');
+      } else if (notifState === 'active') {
+        triggerTestPush();
+      } else if (notifState === 'needs-resubscribe') {
+        quickResubscribe();
+      } else if (notifState === 'denied') {
+        showMiniToast('Ubah izin di Site Settings browser');
+      } else {
+        openOverlay('sheet-soft-prompt');
+      }
+    };
+
+    window.selectThreshold = function(th) {
+      selectedThreshold = th;
+      document.querySelectorAll('.th-btn').forEach(function(btn) {
+        const active = btn.dataset.th === th;
+        btn.className = active
+          ? 'th-btn rounded-xl border py-2 px-2 text-[11.5px] font-bold text-center transition bg-[#1F655E] border-[#1F655E] text-white'
+          : 'th-btn rounded-xl border py-2 px-2 text-[11.5px] font-semibold text-center transition bg-[#F8FAF9] border-gray-200 text-[#4A5651]';
+      });
+    };
+
+    window.syncSelectedStations = function() {
+      selectedStations = Array.from(document.querySelectorAll('.station-cb:checked')).map(function(cb) {
+        return cb.value;
+      });
+    };
+
+    window.openNativePermissionDialog = function() {
+      syncSelectedStations();
+      closeAllOverlays();
+      openOverlay('modal-native-permission');
+    };
+
+    window.handlePermissionDecision = function(decision) {
+      closeAllOverlays();
+      notifState = decision;
+      updateSimulatorControls();
+      renderApp();
+
+      if (decision === 'active') {
+        triggerTestPush();
+        // Jika di Android belum terpasang, tawarkan Install PWA setelah 1.3 detik
+        if (deviceMode === 'android') {
+          clearTimeout(postNotifInstallTimer);
+          postNotifInstallTimer = setTimeout(function() {
+            openOverlay('sheet-android-install-offer');
+          }, 1300);
+        }
+      }
+    };
+
+    window.unsubscribeNotifications = function() {
+      notifState = 'needs-resubscribe';
+      updateSimulatorControls();
+      renderApp();
+      showMiniToast('Notifikasi dimatikan (izin browser tetap tersimpan)');
+    };
+
+    window.quickResubscribe = function() {
+      notifState = 'active';
+      updateSimulatorControls();
+      renderApp();
+      triggerTestPush();
+      showMiniToast('Alarm diaktifkan ulang dalam 1-tap ✓');
+    };
+
+    // =========================================================
+    // OVERLAYS, OS PUSH & TOAST
+    // =========================================================
+    window.openOverlay = function(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    };
+
+    window.closeAllOverlays = function() {
+      [
+        'modal-chrome-install',
+        'sheet-soft-prompt',
+        'modal-native-permission',
+        'sheet-android-install-offer',
+        'sheet-ios-guide'
+      ].forEach(function(id) {
+        const el = document.getElementById(id);
+        if (el) {
+          el.classList.add('hidden');
+          el.classList.remove('flex');
+        }
+      });
+    };
+
+    window.triggerTestPush = function() {
+      const el = document.getElementById('os-push-banner');
+      document.getElementById('os-push-title').textContent = 'Alarm Siaga P2C Aktif';
+      document.getElementById('os-push-body').textContent = 'Peringatan (' + selectedThreshold + ') siap masuk otomatis saat TMA naik.';
+      el.classList.remove('-translate-y-[150%]', 'opacity-0');
+      el.classList.add('translate-y-0', 'opacity-100');
+
+      clearTimeout(osPushTimer);
+      osPushTimer = setTimeout(hideOsPush, 4500);
+    };
+
+    window.hideOsPush = function() {
+      const el = document.getElementById('os-push-banner');
+      el.classList.add('-translate-y-[150%]', 'opacity-0');
+      el.classList.remove('translate-y-0', 'opacity-100');
+    };
+
+    window.showMiniToast = function(msg) {
+      const el = document.getElementById('mini-toast');
+      document.getElementById('mini-toast-text').textContent = msg;
+      el.classList.remove('opacity-0', 'translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(miniToastTimer);
+      miniToastTimer = setTimeout(function() {
+        el.classList.add('opacity-0', 'translate-y-2');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    };
+
+    // Backdrop click to dismiss bottom sheets
+    ['sheet-soft-prompt', 'sheet-android-install-offer', 'sheet-ios-guide'].forEach(function(id) {
+      document.getElementById(id).addEventListener('click', function(e) {
+        if (e.target.id === id) closeAllOverlays();
+      });
+    });
+
+    window.onload = function() {
+      updateSimulatorControls();
+      renderApp();
+    };
+  </script>
+</body>
+</html>

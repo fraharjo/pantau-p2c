@@ -1,58 +1,12 @@
-import webpush from "web-push";
-import { ALERT_LABEL, ALERT_RANK } from "@/lib/flood";
-import type { AlertLevel, Kp2cReport, PushSubscriptionRecord } from "@/lib/types";
+import {
+  broadcastFloodAlert,
+  isValidWebPushEndpoint,
+  shouldSendToSubscription,
+} from "@/lib/pushBroadcast";
 import type { Store } from "@/lib/store";
+import type { AlertLevel, Kp2cReport } from "@/lib/types";
 
-const ALLOWED_PUSH_HOST_SUFFIXES = [
-  ".googleapis.com",
-  ".push.services.mozilla.com",
-  ".push.apple.com",
-  ".notify.windows.com",
-  ".opera.com",
-];
-
-const ALLOWED_PUSH_EXACT_HOSTS = new Set([
-  "fcm.googleapis.com",
-  "android.googleapis.com",
-  "updates.push.services.mozilla.com",
-  "push.services.mozilla.com",
-  "web.push.apple.com",
-  "notify.windows.com",
-]);
-
-/**
- * Validates that a Web Push subscription endpoint is HTTPS and points to a known
- * public Web Push service (blocks SSRF against localhost, metadata, and internal IPs).
- */
-export function isValidWebPushEndpoint(rawUrl: string): boolean {
-  try {
-    const u = new URL(rawUrl.trim());
-    if (u.protocol !== "https:") return false;
-    if (u.username || u.password) return false;
-    if (u.port && u.port !== "443") return false;
-
-    const host = u.hostname.toLowerCase();
-    if (!host || host === "localhost" || host.endsWith(".local") || host.endsWith(".internal")) {
-      return false;
-    }
-    // Reject IPv4 / IPv6 literals
-    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(":")) {
-      return false;
-    }
-
-    if (ALLOWED_PUSH_EXACT_HOSTS.has(host)) return true;
-    return ALLOWED_PUSH_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix));
-  } catch {
-    return false;
-  }
-}
-
-export function shouldSendToSubscription(
-  sub: PushSubscriptionRecord,
-  severity: AlertLevel
-): boolean {
-  return ALERT_RANK[severity] >= ALERT_RANK[sub.minLevel];
-}
+export { isValidWebPushEndpoint, shouldSendToSubscription };
 
 export async function broadcastAlert(
   store: Store,
@@ -60,61 +14,6 @@ export async function broadcastAlert(
   severity: AlertLevel,
   reasons: string[]
 ): Promise<{ sent: number; failed: number }> {
-  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-  const privateKey = process.env.VAPID_PRIVATE_KEY;
-  const subject = process.env.VAPID_SUBJECT ?? "mailto:admin@pantau-p2c.local";
-
-  if (!publicKey || !privateKey) {
-    return { sent: 0, failed: 0 };
-  }
-
-  webpush.setVapidDetails(subject, publicKey, privateKey);
-
-  const subscriptions = await store.getSubscriptions();
-  const payload = JSON.stringify({
-    title: `⚠️ Pantau P2C — ${ALERT_LABEL[severity]}`,
-    body: reasons.join(" • ") || `Update terbaru KP2C: ${ALERT_LABEL[report.summaryLevel]}`,
-    url: "/",
-  });
-
-  const targets = subscriptions.filter(
-    (sub) => shouldSendToSubscription(sub, severity) && isValidWebPushEndpoint(sub.endpoint)
-  );
-
-  let sent = 0;
-  let failed = 0;
-  const BATCH_SIZE = 20;
-
-  for (let i = 0; i < targets.length; i += BATCH_SIZE) {
-    const batch = targets.slice(i, i + BATCH_SIZE);
-    const results = await Promise.allSettled(
-      batch.map((sub) =>
-        webpush.sendNotification(
-          {
-            endpoint: sub.endpoint,
-            keys: {
-              p256dh: sub.p256dhKey,
-              auth: sub.authKey,
-            },
-          },
-          payload
-        )
-      )
-    );
-
-    for (let j = 0; j < results.length; j++) {
-      const r = results[j];
-      if (r.status === "fulfilled") {
-        sent += 1;
-      } else {
-        failed += 1;
-        const statusCode = (r.reason as { statusCode?: number })?.statusCode;
-        if (statusCode === 404 || statusCode === 410) {
-          await store.removeSubscription(batch[j].endpoint);
-        }
-      }
-    }
-  }
-
+  const { sent, failed } = await broadcastFloodAlert(store, report, severity, reasons);
   return { sent, failed };
 }

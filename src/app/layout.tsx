@@ -49,7 +49,7 @@ export default function RootLayout({
   return (
     <html lang="id" className={`${inter.variable} ${jetbrainsMono.variable}`}>
       <body className="antialiased min-h-screen bg-[#E6EAE8] text-[#181D1B] font-sans">
-        <SwRegister />
+        <ServiceWorkerRegister />
         {children}
       </body>
     </html>
