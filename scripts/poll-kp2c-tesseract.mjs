@@ -146,7 +146,7 @@ export function parseReadingsFromText(rawText) {
 
     if (!currentStation) continue;
     const match = line.match(
-      /^jam\s+(\d{1,2})[.:,\s]+(\d{2})\s+tma\s+(\d+)(\+*)\s*(?:\(([^)]*)\)?)?/i
+      /^jam\s+(\d{1,2})[.:,\s]+(\d{2})\s+tma\s+(?:[<>≤≥«»‹›]\s*)?(\d+)(\+*)\s*(?:\(([^)]*)\)?)?/i
     );
     if (!match) continue;
 

@@ -668,7 +668,7 @@ export function parseReadingsFromRawText(rawText: string) {
 
     if (!currentStation) continue;
     const match = line.match(
-      /^(?:jam\s+|pukul\s+)?(\d{1,2})\s*[.:,\s]\s*(\d{2})\s*(?:wib\s*)?(?:tma\s*[:=]?\s*)(?:[<>≤≥]\s*)?(\d+)(\+*)\s*(?:\(([^)]*)\)?)?/i
+      /^(?:jam\s+|pukul\s+)?(\d{1,2})\s*[.:,\s]\s*(\d{2})\s*(?:wib\s*)?(?:tma\s*[:=]?\s*)(?:[<>≤≥«»‹›]\s*)?(\d+)(\+*)\s*(?:\(([^)]*)\)?)?/i
     );
     if (!match) continue;
 
