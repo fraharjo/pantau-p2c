@@ -70,6 +70,7 @@ export function PwaInstallCard({
   cardDismissed,
   installing,
   hideInstalledBadge = false,
+  showDismiss = true,
   onInstallClick,
   onDismiss,
   onShowIosGuide,
@@ -78,6 +79,7 @@ export function PwaInstallCard({
   cardDismissed: boolean;
   installing: boolean;
   hideInstalledBadge?: boolean;
+  showDismiss?: boolean;
   onInstallClick: () => void;
   onDismiss: () => void;
   onShowIosGuide: () => void;
@@ -225,13 +227,15 @@ export function PwaInstallCard({
           >
             {installing ? "Memasang..." : "Pasang Sekarang"}
           </button>
-          <button
-            type="button"
-            onClick={onDismiss}
-            className="rounded-xl border border-gray-200 bg-[#F8FAF9] hover:bg-gray-100 px-3.5 py-2.5 text-[12.5px] font-semibold text-[#5F6B66] transition"
-          >
-            Nanti
-          </button>
+          {showDismiss && (
+            <button
+              type="button"
+              onClick={onDismiss}
+              className="rounded-xl border border-gray-200 bg-[#F8FAF9] hover:bg-gray-100 px-3.5 py-2.5 text-[12.5px] font-semibold text-[#5F6B66] transition"
+            >
+              Nanti
+            </button>
+          )}
         </div>
       </div>
     );
