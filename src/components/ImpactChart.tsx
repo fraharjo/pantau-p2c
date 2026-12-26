@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { ALERT_LABEL, STATION_META, type DailyChartPoint } from "@/lib/flood";
+import {
+  ALERT_LABEL,
+  STATION_META,
+  type DailyChartPoint,
+  type ProjectedP2CPoint,
+} from "@/lib/flood";
 import type { AlertLevel, StationId } from "@/lib/types";
 
 export type ChartPoint = DailyChartPoint;
@@ -9,6 +14,7 @@ export type ChartPoint = DailyChartPoint;
 interface ImpactChartProps {
   points: DailyChartPoint[];
   projectedP2CPeakCm: number;
+  projectedPoints?: ProjectedP2CPoint[];
   showProjection?: boolean;
   headerAction?: ReactNode;
 }
@@ -121,6 +127,7 @@ function buildSegmentedPath(
 export default function ImpactChart({
   points,
   projectedP2CPeakCm,
+  projectedPoints,
   showProjection = true,
   headerAction,
 }: ImpactChartProps) {
@@ -147,26 +154,28 @@ export default function ImpactChart({
 
   const futurePoints: Array<{ label: string; p2c: number }> =
     showProjection && safePoints.length > 0
-      ? [
-          {
-            label: "+1j",
-            p2c: Math.round(lastP2c + (projectedP2CPeakCm - lastP2c) * 0.35),
-          },
-          {
-            label: "+2j",
-            p2c: Math.round(lastP2c + (projectedP2CPeakCm - lastP2c) * 0.72),
-          },
-          {
-            label: "+3j",
-            p2c: projectedP2CPeakCm,
-          },
-          {
-            label: "+4j",
-            p2c: Math.round(
-              projectedP2CPeakCm - Math.max(0, projectedP2CPeakCm - lastP2c) * 0.12
-            ),
-          },
-        ]
+      ? projectedPoints && projectedPoints.length > 0
+        ? projectedPoints
+        : [
+            {
+              label: "+1j",
+              p2c: Math.round(lastP2c + (projectedP2CPeakCm - lastP2c) * 0.35),
+            },
+            {
+              label: "+2j",
+              p2c: Math.round(lastP2c + (projectedP2CPeakCm - lastP2c) * 0.72),
+            },
+            {
+              label: "+3j",
+              p2c: projectedP2CPeakCm,
+            },
+            {
+              label: "+4j",
+              p2c: Math.round(
+                projectedP2CPeakCm - Math.max(0, projectedP2CPeakCm - lastP2c) * 0.12
+              ),
+            },
+          ]
       : [];
 
   const allSlots: SlotItem[] = [

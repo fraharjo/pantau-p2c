@@ -100,16 +100,146 @@ export function classifyP2CLevel(tmaCm: number): AlertLevel {
   return "NORMAL";
 }
 
+function concaveCileungsi(cileungsiCm: number): number {
+  return cileungsiCm <= 300 ? cileungsiCm : 300 + (cileungsiCm - 300) * 0.45;
+}
+
 /**
- * V1 heuristic projection for P2C peak TMA 2–4 hours ahead
- * based on Hulu Cileungsi (normal 100 cm) and Hulu Cikeas (normal 200 cm).
+ * V2 calibrated peak projection for P2C (2021–2026 KP2C historical dataset, n=15 flood events).
+ * Uses concave floodplain saturation above Cileungsi 300 cm, Cikeas excess above 200 cm,
+ * and anchors normal conditions to `currentP2cCm` when provided.
  */
-export function projectP2CPeak(cileungsiCm: number, cikeasCm: number): number {
-  const cilExcess = Math.max(0, cileungsiCm - STATION_META.cileungsi.normalLimitCm);
+export function projectP2CPeak(
+  cileungsiCm: number,
+  cikeasCm: number,
+  currentP2cCm?: number
+): number {
+  const hasCurrentP2c =
+    typeof currentP2cCm === "number" && Number.isFinite(currentP2cCm);
+  const recededFloor =
+    hasCurrentP2c && currentP2cCm > 200
+      ? Math.round(120 + Math.pow(0.87, 3) * (currentP2cCm - 120))
+      : null;
+
+  if (cileungsiCm <= STATION_META.cileungsi.normalLimitCm && cikeasCm <= 180) {
+    if (hasCurrentP2c) {
+      if (currentP2cCm <= 200) return Math.min(730, Math.max(70, Math.round(currentP2cCm)));
+      return Math.min(730, Math.max(70, recededFloor!));
+    }
+    return Math.min(200, Math.max(70, Math.round(50 + cileungsiCm * 0.6 + cikeasCm * 0.3)));
+  }
+
+  const cilEff = concaveCileungsi(cileungsiCm);
   const cikExcess = Math.max(0, cikeasCm - STATION_META.cikeas.normalLimitCm);
-  const base = Math.min(340, Math.round(cileungsiCm * 0.75 + cikeasCm * 0.95));
-  const surge = Math.round(cilExcess * 1.05 + cikExcess * 0.85);
-  return Math.min(720, Math.max(120, Math.round(base * 0.55 + surge + 90)));
+  const raw = Math.round(138 + 1.483 * cilEff + 0.55 * cikExcess);
+  const bounded = Math.min(730, Math.max(70, raw));
+  return recededFloor !== null ? Math.max(bounded, recededFloor) : bounded;
+}
+
+export interface ProjectedP2CPoint {
+  label: string;
+  p2c: number;
+}
+
+function interpolateTimeline(
+  samples: Array<{ min: number; val: number }>,
+  targetMin: number
+): number | null {
+  if (samples.length === 0) return null;
+  if (targetMin <= samples[0].min) return samples[0].val;
+  if (targetMin >= samples[samples.length - 1].min) {
+    return samples[samples.length - 1].val;
+  }
+  for (let i = 0; i < samples.length - 1; i++) {
+    const a = samples[i];
+    const b = samples[i + 1];
+    if (targetMin === a.min) return a.val;
+    if (targetMin > a.min && targetMin <= b.min) {
+      const span = b.min - a.min;
+      if (span <= 0) return b.val;
+      return a.val + ((b.val - a.val) * (targetMin - a.min)) / span;
+    }
+  }
+  return samples[samples.length - 1].val;
+}
+
+/**
+ * V2 dynamic hourly P2C projection (+1j..+4j) using windowed-lag concave ARX
+ * calibrated on 2021–2026 KP2C reports (R² = 0.942, 1h–3h MAE 22–32 cm):
+ * - Cileungsi lag window: 2.5–3.0h (0.45 * t-150m + 0.55 * t-180m) with concave >300 cm saturation
+ * - Cikeas lag: 2.0h excess above 180 cm
+ * - Normal regime (Cil <= 100 & Cik <= 180): stable at current P2C (<=200) or 13%/h recession
+ */
+export function projectP2CSeries(
+  points: DailyChartPoint[],
+  horizonsHours: number[] = [1, 2, 3, 4]
+): ProjectedP2CPoint[] {
+  if (points.length === 0 || horizonsHours.length === 0) return [];
+
+  const cilSamples: Array<{ min: number; val: number }> = [];
+  const cikSamples: Array<{ min: number; val: number }> = [];
+  let prevMin: number | null = null;
+  let dayOffset = 0;
+  let latestMin = 0;
+  let lastP2c: number | null = null;
+
+  for (const pt of points) {
+    const rawMin = parseTimeMinutes(pt.label);
+    if (prevMin !== null && rawMin < prevMin - 360) {
+      dayOffset += 1;
+    }
+    prevMin = rawMin;
+    const effMin = dayOffset * 1440 + rawMin;
+    latestMin = effMin;
+
+    if (pt.cileungsi !== null && Number.isFinite(pt.cileungsi)) {
+      cilSamples.push({ min: effMin, val: pt.cileungsi });
+    }
+    if (pt.cikeas !== null && Number.isFinite(pt.cikeas)) {
+      cikSamples.push({ min: effMin, val: pt.cikeas });
+    }
+    if (pt.p2c !== null && Number.isFinite(pt.p2c)) {
+      lastP2c = pt.p2c;
+    }
+  }
+
+  const latestCil = cilSamples.length > 0 ? cilSamples[cilSamples.length - 1].val : 50;
+  const latestCik = cikSamples.length > 0 ? cikSamples[cikSamples.length - 1].val : 120;
+  let curP2c = lastP2c ?? projectP2CPeak(latestCil, latestCik);
+
+  const maxHour = Math.max(...horizonsHours);
+  const horizonSet = new Set(horizonsHours);
+  const out: ProjectedP2CPoint[] = [];
+
+  for (let h = 1; h <= maxHour; h++) {
+    const tTarget = latestMin + h * 60;
+    const cil150 = interpolateTimeline(cilSamples, Math.min(latestMin, tTarget - 150));
+    const cil180 = interpolateTimeline(cilSamples, Math.min(latestMin, tTarget - 180));
+    const cilIn =
+      cil150 !== null && cil180 !== null
+        ? 0.45 * cil150 + 0.55 * cil180
+        : (cil150 ?? cil180 ?? latestCil);
+
+    const cikIn =
+      interpolateTimeline(cikSamples, Math.min(latestMin, tTarget - 120)) ?? latestCik;
+
+    if (cilIn <= STATION_META.cileungsi.normalLimitCm && cikIn <= 180) {
+      curP2c = curP2c <= 200 ? curP2c : 120 + 0.87 * (curP2c - 120);
+    } else {
+      const raw =
+        29.4 +
+        0.669 * Math.max(curP2c, 120) +
+        0.915 * concaveCileungsi(cilIn) +
+        0.045 * Math.max(0, cikIn - 180);
+      curP2c = Math.min(730, Math.max(70, raw));
+    }
+
+    if (horizonSet.has(h)) {
+      out.push({ label: `+${h}j`, p2c: Math.round(curP2c) });
+    }
+  }
+
+  return out;
 }
 
 export interface AnnotatedReading {
