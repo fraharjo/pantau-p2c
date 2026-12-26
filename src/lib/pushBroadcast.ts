@@ -1,4 +1,10 @@
-import { ALERT_LABEL, ALERT_RANK, computeLevelFromTma } from "@/lib/flood";
+import {
+  ALERT_LABEL,
+  ALERT_RANK,
+  STATION_META,
+  classifyP2CLevel,
+  parseStationLevelsFromRawText,
+} from "@/lib/flood";
 import { getConfiguredWebPush } from "@/lib/webpush";
 import type { Store } from "@/lib/store";
 import type { AlertLevel, Kp2cReport, PushSubscriptionRecord, StationId } from "@/lib/types";
@@ -56,10 +62,13 @@ export function getElevatedStations(
   for (const reading of report.readings) {
     latestByStation.set(reading.stationId, reading.tmaCm);
   }
+  const explicitLevels = parseStationLevelsFromRawText(report.rawText);
   const elevated: StationId[] = [];
   for (const [stationId, tmaCm] of latestByStation.entries()) {
-    const level = computeLevelFromTma(stationId, tmaCm);
-    if (ALERT_RANK[level] >= ALERT_RANK[minSeverity]) {
+    const level =
+      stationId === "p2c" ? classifyP2CLevel(tmaCm) : explicitLevels[stationId];
+    const overNormal = tmaCm > STATION_META[stationId].normalLimitCm;
+    if (ALERT_RANK[level] >= ALERT_RANK[minSeverity] || overNormal) {
       elevated.push(stationId);
     }
   }
