@@ -69,6 +69,7 @@ export function PwaInstallCard({
   mode,
   cardDismissed,
   installing,
+  hideInstalledBadge = false,
   onInstallClick,
   onDismiss,
   onShowIosGuide,
@@ -76,6 +77,7 @@ export function PwaInstallCard({
   mode: PWAInstallMode;
   cardDismissed: boolean;
   installing: boolean;
+  hideInstalledBadge?: boolean;
   onInstallClick: () => void;
   onDismiss: () => void;
   onShowIosGuide: () => void;
@@ -83,6 +85,7 @@ export function PwaInstallCard({
   const [copied, setCopied] = useState(false);
 
   if (mode === "installed") {
+    if (hideInstalledBadge) return null;
     return (
       <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] px-3.5 py-2.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -246,6 +249,7 @@ export function PushAlarmCard({
   busy,
   testBusy,
   statusMessage,
+  hideWhenActive = false,
   onOpenSoftPrompt,
   onQuickResubscribe,
   onUnsubscribe,
@@ -260,13 +264,19 @@ export function PushAlarmCard({
   busy: boolean;
   testBusy: boolean;
   statusMessage: string | null;
+  hideWhenActive?: boolean;
   onOpenSoftPrompt: () => void;
   onQuickResubscribe: () => void;
   onUnsubscribe: () => void;
   onSendTestPush: () => void;
   onShowIosGuide: () => void;
 }) {
+  if (hideWhenActive && (pushState === "active" || pushState === "loading")) {
+    return null;
+  }
+
   if (installMode === "in-app-browser") {
+    if (hideWhenActive) return null;
     return (
       <div className="rounded-2xl bg-[#F8FAF9] border border-[#E5E7EB] p-3.5 space-y-1">
         <p className="text-[13px] font-extrabold text-[#5F6B66]">
@@ -280,6 +290,7 @@ export function PushAlarmCard({
   }
 
   if (pushState === "ios-needs-install" || installMode === "ios-safari") {
+    if (hideWhenActive) return null;
     return (
       <div className="rounded-2xl bg-[#F8FAF9] border border-[#E5E7EB] p-3.5 flex items-center justify-between gap-3">
         <div className="space-y-0.5 min-w-0">
@@ -302,6 +313,7 @@ export function PushAlarmCard({
   }
 
   if (pushState === "unsupported") {
+    if (hideWhenActive) return null;
     return (
       <div className="rounded-2xl bg-[#F8FAF9] border border-[#E5E7EB] p-3.5 space-y-1">
         <p className="text-[13px] font-extrabold text-[#5F6B66]">
