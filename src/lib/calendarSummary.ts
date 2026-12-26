@@ -2,8 +2,6 @@ import {
   ALERT_RANK,
   STATION_META,
   buildDailyChartGroups,
-  classifyP2CLevel,
-  parseExplicitSiagaLabels,
 } from "@/lib/flood";
 import type { AlertLevel, Kp2cReport, StationId } from "@/lib/types";
 
@@ -20,22 +18,7 @@ const STATION_SHORT_NAME: Record<StationId, string> = {
   bekasi: "Bendung Bekasi",
 };
 
-function normalizeToAlertLevel(
-  stationId: StationId,
-  tmaCm: number,
-  explicitLevel: ReturnType<typeof parseExplicitSiagaLabels>[StationId]
-): AlertLevel {
-  if (stationId === "p2c") {
-    return classifyP2CLevel(tmaCm);
-  }
-  if (explicitLevel === "SIAGA_1" || explicitLevel === "SIAGA_2" || explicitLevel === "SIAGA_3") {
-    return explicitLevel;
-  }
-  if (tmaCm > STATION_META[stationId].normalLimitCm) {
-    return "SIAGA_3";
-  }
-  return "NORMAL";
-}
+const STATION_IDS: StationId[] = ["cileungsi", "cikeas", "p2c", "bekasi"];
 
 export function buildCalendarSummaryMap(
   reports: Kp2cReport[],
@@ -48,24 +31,31 @@ export function buildCalendarSummaryMap(
     if (!/^\d{4}-\d{2}-\d{2}$/.test(group.dateKey)) continue;
     if (monthPrefix && !group.dateKey.startsWith(`${monthPrefix}-`)) continue;
 
-    const explicit = parseExplicitSiagaLabels(group.rawText);
-    let maxLevel: AlertLevel = group.level;
+    let maxLevel: AlertLevel = group.maxLevel;
     let peakTma = 0;
     let peakStation: StationId = "p2c";
     let bestRank = -1;
+    let hasReading = false;
 
-    for (const r of group.readings) {
-      const lvl = normalizeToAlertLevel(r.stationId, r.tmaCm, explicit[r.stationId]);
-      const rank = ALERT_RANK[lvl];
-      if (rank > bestRank || (rank === bestRank && r.tmaCm > peakTma)) {
-        bestRank = rank;
-        maxLevel = ALERT_RANK[lvl] > ALERT_RANK[maxLevel] ? lvl : maxLevel;
-        peakTma = r.tmaCm;
-        peakStation = r.stationId;
+    for (const point of group.points) {
+      for (const st of STATION_IDS) {
+        const val = point[st];
+        if (typeof val !== "number") continue;
+        hasReading = true;
+        const lvl = point.levels[st] ?? "NORMAL";
+        const rank = ALERT_RANK[lvl];
+        if (rank > bestRank || (rank === bestRank && val > peakTma)) {
+          bestRank = rank;
+          if (ALERT_RANK[lvl] > ALERT_RANK[maxLevel]) {
+            maxLevel = lvl;
+          }
+          peakTma = val;
+          peakStation = st;
+        }
       }
     }
 
-    if (group.readings.length > 0) {
+    if (hasReading) {
       summary[group.dateKey] = {
         maxLevel,
         peakTma,
