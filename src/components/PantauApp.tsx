@@ -1413,32 +1413,54 @@ export default function PantauApp() {
                   </div>
                 </section>
 
-                {/* Kartu Ajakan Install PWA & Alarm Banjir (Web Push) */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-                  <PwaInstallCard
-                    mode={pwaInstall.mode}
-                    cardDismissed={pwaInstall.cardDismissed}
-                    installing={pwaInstall.installing}
-                    onInstallClick={() => void pwaInstall.promptInstall()}
-                    onDismiss={pwaInstall.dismissCard}
-                    onShowIosGuide={() => setIosGuideOpen(true)}
-                  />
-                  <PushAlarmCard
-                    installMode={pwaInstall.mode}
-                    pushState={push.state}
-                    minLevel={minLevel}
-                    stations={stations}
-                    isElevated={highestStatus.info.severity !== "NORMAL"}
-                    busy={push.busy}
-                    testBusy={push.testBusy}
-                    statusMessage={push.statusMessage}
-                    onOpenSoftPrompt={() => setSoftPromptOpen(true)}
-                    onQuickResubscribe={() => void push.quickResubscribe()}
-                    onUnsubscribe={() => void push.unsubscribe()}
-                    onSendTestPush={() => void handleTestPush()}
-                    onShowIosGuide={() => setIosGuideOpen(true)}
-                  />
-                </div>
+                {/* Kartu Ajakan Install PWA & Alarm Banjir (otomatis hilang setelah terpasang & aktif) */}
+                {(() => {
+                  const showHomeInstallCard =
+                    pwaInstall.mode === "in-app-browser" ||
+                    pwaInstall.mode === "ios-safari" ||
+                    (pwaInstall.mode === "prompt-ready" && !pwaInstall.cardDismissed);
+                  const showHomeAlarmCard =
+                    pwaInstall.mode !== "in-app-browser" &&
+                    pwaInstall.mode !== "ios-safari" &&
+                    push.state !== "active" &&
+                    push.state !== "loading" &&
+                    push.state !== "unsupported" &&
+                    push.state !== "ios-needs-install";
+                  if (!showHomeInstallCard && !showHomeAlarmCard) return null;
+                  return (
+                    <div
+                      className={`grid grid-cols-1 ${
+                        showHomeInstallCard && showHomeAlarmCard ? "lg:grid-cols-2" : ""
+                      } gap-3.5`}
+                    >
+                      <PwaInstallCard
+                        mode={pwaInstall.mode}
+                        cardDismissed={pwaInstall.cardDismissed}
+                        installing={pwaInstall.installing}
+                        hideInstalledBadge={true}
+                        onInstallClick={() => void pwaInstall.promptInstall()}
+                        onDismiss={pwaInstall.dismissCard}
+                        onShowIosGuide={() => setIosGuideOpen(true)}
+                      />
+                      <PushAlarmCard
+                        installMode={pwaInstall.mode}
+                        pushState={push.state}
+                        minLevel={minLevel}
+                        stations={stations}
+                        isElevated={highestStatus.info.severity !== "NORMAL"}
+                        busy={push.busy}
+                        testBusy={push.testBusy}
+                        statusMessage={push.statusMessage}
+                        hideWhenActive={true}
+                        onOpenSoftPrompt={() => setSoftPromptOpen(true)}
+                        onQuickResubscribe={() => void push.quickResubscribe()}
+                        onUnsubscribe={() => void push.unsubscribe()}
+                        onSendTestPush={() => void handleTestPush()}
+                        onShowIosGuide={() => setIosGuideOpen(true)}
+                      />
+                    </div>
+                  );
+                })()}
 
                 {/* 4 Kartu Status Pos Pantau (Progress Bar Cards) */}
                 <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
@@ -2666,6 +2688,25 @@ export default function PantauApp() {
                 )}
               </div>
 
+              {push.state === "denied" && (
+                <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-3 space-y-1">
+                  <p className="text-xs font-extrabold text-[#991B1B]">
+                    Notifikasi Diblokir di Browser
+                  </p>
+                  <p className="text-[11px] text-[#7F1D1D] leading-relaxed">
+                    Ketuk ikon <strong>setelan / gembok</strong> di sebelah kiri URL Chrome
+                    → pilih <strong>Izin</strong> → <strong>Aktifkan Notifikasi</strong>.
+                  </p>
+                </div>
+              )}
+
+              {push.state === "active" && (
+                <p className="text-[11px] text-[#5F6B66] leading-snug bg-[#F8FAF9] rounded-xl p-2.5 border border-gray-100">
+                  Notif tes tidak muncul? Pastikan notifikasi Chrome tidak dimatikan di{" "}
+                  <strong>Pengaturan HP Android</strong>.
+                </p>
+              )}
+
               {push.statusMessage && (
                 <p className="text-xs font-medium text-[#1F655E] bg-[#EEF6F4] border border-[#CDE3DE] rounded-xl p-3">
                   {push.statusMessage}
@@ -2673,8 +2714,18 @@ export default function PantauApp() {
               )}
             </section>
 
-            {/* Right 6 cols: Desktop Browser & iOS 16.4+ Guide */}
+            {/* Right 6 cols: Status PWA, Desktop Browser & iOS 16.4+ Guide */}
             <div className="lg:col-span-6 space-y-4">
+              <PwaInstallCard
+                mode={pwaInstall.mode}
+                cardDismissed={false}
+                installing={pwaInstall.installing}
+                hideInstalledBadge={false}
+                onInstallClick={() => void pwaInstall.promptInstall()}
+                onDismiss={pwaInstall.dismissCard}
+                onShowIosGuide={() => setIosGuideOpen(true)}
+              />
+
               <section className="hidden lg:block rounded-2xl bg-[#EEF6F4] border border-[#BFDCD6] p-5 space-y-2">
                 <h3 className="text-[14.5px] font-extrabold text-[#181D1B]">
                   Notifikasi Browser Desktop (Chrome / Edge / Firefox)
