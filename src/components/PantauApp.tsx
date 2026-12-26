@@ -706,8 +706,13 @@ export default function PantauApp() {
     return allDailyChartGroups.find((g) => g.dateKey === effectiveDateKey) ?? null;
   }, [allDailyChartGroups, effectiveDateKey]);
 
+  const todayWibKey = getTodayWibDateKey();
+  const yesterdayWibKey = addDaysToDateKey(todayWibKey, -1);
+
   const isViewingLatestDay =
-    Boolean(activeDayGroup) && activeDayGroup?.dateKey === dailyChartGroups[0]?.dateKey;
+    Boolean(activeDayGroup) &&
+    activeDayGroup?.dateKey === todayWibKey &&
+    activeDayGroup?.dateKey === dailyChartGroups[0]?.dateKey;
 
   const displayHeaderTime = useMemo(() => {
     if (tab === "chart" && effectiveDateKey) {
@@ -734,8 +739,6 @@ export default function PantauApp() {
   }, [activeDayGroup, simMode, isViewingLatestDay, simCileungsi, simCikeas, displayP2c]);
 
   // Map filtering & pagination
-  const todayWibKey = getTodayWibDateKey();
-  const yesterdayWibKey = addDaysToDateKey(todayWibKey, -1);
 
   const filteredMapReports = useMemo(() => {
     const q = mapSearchQuery.trim().toLowerCase();
@@ -1871,8 +1874,9 @@ export default function PantauApp() {
                 />
               </div>
 
-              {/* Right 4 cols: Inline Simulasi TMA P2C (Desktop) + 2x2 Batas Status */}
+              {/* Right 4 cols: Inline Simulasi TMA P2C (Desktop, hanya hari ini) + 2x2 Batas Status */}
               <div className="lg:col-span-4 space-y-4 lg:space-y-5">
+                {isViewingLatestDay && (
                 <section className="hidden lg:block bg-white rounded-2xl border border-[#E5EAE8] p-5 shadow-sm space-y-5">
                   <div>
                     <h3 className="text-[16px] font-extrabold text-[#181D1B]">
@@ -1996,6 +2000,7 @@ export default function PantauApp() {
                     </button>
                   )}
                 </section>
+                )}
 
                 {/* 2x2 Batas Status Siaga P2C Grid */}
                 <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 lg:p-5 shadow-sm">
