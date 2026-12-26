@@ -611,6 +611,7 @@ export default function PantauApp() {
   const projectedPeak = simMode
     ? projectP2CPeak(displayCil, displayCik)
     : projectP2CPeak(displayCil, displayCik, actualP2c);
+  const simPreviewPeak = projectP2CPeak(simCileungsi, simCikeas);
   const displayP2c = simMode ? Math.round(projectedPeak * 0.82) : actualP2c;
   const isSyncError = status?.latestLogStatus === "error";
   const showWarningBanner = !loading && (isSyncError || prdStale || !latest);
@@ -1084,7 +1085,7 @@ export default function PantauApp() {
     }
   }
 
-  const p2cSimLevel = classifyP2CLevel(projectedPeak);
+  const p2cSimLevel = classifyP2CLevel(simPreviewPeak);
 
   const desktopPageMeta: Record<TabId, { title: string; subtitle: string }> = {
     home: {
@@ -1976,7 +1977,7 @@ export default function PantauApp() {
                           Estimasi Puncak P2C
                         </p>
                         <p className="text-[30px] font-extrabold font-mono text-[#181D1B] leading-tight tabular-nums">
-                          {projectedPeak}{" "}
+                          {simPreviewPeak}{" "}
                           <span className="text-[14px] font-sans font-semibold">cm</span>
                         </p>
                       </div>
@@ -2909,7 +2910,7 @@ export default function PantauApp() {
                   Estimasi Puncak P2C
                 </p>
                 <p className="text-lg font-extrabold tabular-nums text-[#181D1B]">
-                  {projectedPeak} cm
+                  {simPreviewPeak} cm
                 </p>
               </div>
               <span
