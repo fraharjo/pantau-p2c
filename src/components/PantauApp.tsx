@@ -46,6 +46,7 @@ import {
   parseStationLevelsFromRawText,
   projectP2CPeak,
   shiftStripStart,
+  type DailyChartGroup,
   type StationBarSeverity,
 } from "@/lib/flood";
 import {
@@ -640,18 +641,60 @@ export default function PantauApp() {
     return newestReportDate > todayWib ? todayWib : newestReportDate;
   }, [dailyChartGroups]);
 
+  const [fetchedDayGroups, setFetchedDayGroups] = useState<
+    Record<string, DailyChartGroup | null>
+  >({});
+  const fetchedDayKeysRef = useRef<Set<string>>(new Set());
+
+  const allDailyChartGroups = useMemo(() => {
+    const existingKeys = new Set(dailyChartGroups.map((g) => g.dateKey));
+    const extras = Object.values(fetchedDayGroups).filter(
+      (g): g is DailyChartGroup => Boolean(g) && !existingKeys.has(g.dateKey)
+    );
+    return [...dailyChartGroups, ...extras];
+  }, [dailyChartGroups, fetchedDayGroups]);
+
   const effectiveStripStart = useMemo(
     () => stripStartDateKey ?? getDefaultStripStart(dailyChartGroups, 5),
     [stripStartDateKey, dailyChartGroups]
   );
 
   const dateStripSlots = useMemo(
-    () => buildDateStripSlots(dailyChartGroups, 5, effectiveStripStart),
-    [dailyChartGroups, effectiveStripStart]
+    () => buildDateStripSlots(allDailyChartGroups, 5, effectiveStripStart),
+    [allDailyChartGroups, effectiveStripStart]
   );
 
   const canShiftNext = addDaysToDateKey(effectiveStripStart, 4) < maxDateKey;
   const effectiveDateKey = selectedDateKey ?? dailyChartGroups[0]?.dateKey ?? null;
+
+  useEffect(() => {
+    if (tab !== "chart" || !effectiveDateKey) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDateKey)) return;
+    if (dailyChartGroups.some((g) => g.dateKey === effectiveDateKey)) return;
+    if (fetchedDayKeysRef.current.has(effectiveDateKey)) return;
+
+    fetchedDayKeysRef.current.add(effectiveDateKey);
+    let cancelled = false;
+    fetch(`/api/tma/day?date=${encodeURIComponent(effectiveDateKey)}`, {
+      cache: "no-store",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { group?: DailyChartGroup | null } | null) => {
+        if (cancelled || !data) return;
+        setFetchedDayGroups((prev) => ({
+          ...prev,
+          [effectiveDateKey]: data.group ?? null,
+        }));
+      })
+      .catch(() => {
+        // Allow retry if network failed
+        fetchedDayKeysRef.current.delete(effectiveDateKey);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, effectiveDateKey, dailyChartGroups]);
 
   const activeMonthLabel = useMemo(() => {
     const key = dateStripSlots[dateStripSlots.length - 1]?.dateKey ?? effectiveDateKey ?? "";
@@ -660,8 +703,8 @@ export default function PantauApp() {
 
   const activeDayGroup = useMemo(() => {
     if (!effectiveDateKey) return null;
-    return dailyChartGroups.find((g) => g.dateKey === effectiveDateKey) ?? null;
-  }, [dailyChartGroups, effectiveDateKey]);
+    return allDailyChartGroups.find((g) => g.dateKey === effectiveDateKey) ?? null;
+  }, [allDailyChartGroups, effectiveDateKey]);
 
   const isViewingLatestDay =
     Boolean(activeDayGroup) && activeDayGroup?.dateKey === dailyChartGroups[0]?.dateKey;
