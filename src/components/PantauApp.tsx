@@ -8,6 +8,7 @@ import StationBarChart from "@/components/StationBarChart";
 import EmergencySheet from "@/components/EmergencySheet";
 import ShelterModal from "@/components/ShelterModal";
 import LocationPreviewMap from "@/components/LocationPreviewMap";
+import DatePickerModal from "@/components/DatePickerModal";
 import { usePWAInstall } from "@/hooks/usePWAInstall";
 import { usePushNotification } from "@/hooks/usePushNotification";
 import {
@@ -273,7 +274,7 @@ export default function PantauApp() {
   // Grafik date strip & simulation state
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [stripStartDateKey, setStripStartDateKey] = useState<string | null>(null);
-  const datePickerRef = useRef<HTMLInputElement | null>(null);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [simOpen, setSimOpen] = useState(false);
   const [simMode, setSimMode] = useState(false);
   const [simCileungsi, setSimCileungsi] = useState(120);
@@ -510,13 +511,35 @@ export default function PantauApp() {
   }, [minLevel, stations]);
 
   useEffect(() => {
-    if (!reportOpen && !simOpen && !shareOpen && !emergencyOpen && !shelterModalOpen) return;
+    if (
+      !reportOpen &&
+      !simOpen &&
+      !shareOpen &&
+      !emergencyOpen &&
+      !shelterModalOpen &&
+      !calendarOpen &&
+      !softPromptOpen &&
+      !iosGuideOpen &&
+      !androidInstallOfferOpen
+    ) {
+      return;
+    }
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = prevOverflow;
     };
-  }, [reportOpen, simOpen, shareOpen, emergencyOpen, shelterModalOpen]);
+  }, [
+    reportOpen,
+    simOpen,
+    shareOpen,
+    emergencyOpen,
+    shelterModalOpen,
+    calendarOpen,
+    softPromptOpen,
+    iosGuideOpen,
+    androidInstallOfferOpen,
+  ]);
 
   const latest = status?.latestReport ?? null;
   const historyList = useMemo(() => status?.history ?? [], [status?.history]);
@@ -1709,37 +1732,13 @@ export default function PantauApp() {
                       <path d="m9 18 6-6-6-6" />
                     </svg>
                   </button>
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const el = datePickerRef.current;
-                        if (!el) return;
-                        if (typeof el.showPicker === "function") {
-                          try {
-                            el.showPicker();
-                          } catch {
-                            el.click();
-                          }
-                        } else {
-                          el.click();
-                        }
-                      }}
-                      className="h-8 px-3 rounded-full bg-white border border-[#E5E9E7] text-[12px] font-semibold text-[#1F655E] hover:bg-[#EEF2F0] active:scale-95 transition"
-                    >
-                      Kalender
-                    </button>
-                    <input
-                      ref={datePickerRef}
-                      type="date"
-                      aria-label="Pilih tanggal lain"
-                      value={effectiveDateKey ?? ""}
-                      max={maxDateKey}
-                      onChange={(e) => handleSelectDateFromCalendar(e.target.value)}
-                      className="absolute right-[240px] top-full mt-1 w-px h-px opacity-0 pointer-events-none"
-                      tabIndex={-1}
-                    />
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCalendarOpen(true)}
+                    className="h-8 px-3 rounded-full bg-white border border-[#E5E9E7] text-[12px] font-semibold text-[#1F655E] hover:bg-[#EEF2F0] active:scale-95 transition"
+                  >
+                    Kalender
+                  </button>
                 </div>
               </div>
 
@@ -3189,6 +3188,15 @@ export default function PantauApp() {
           void pwaInstall.promptInstall();
         }}
         onClose={() => setAndroidInstallOfferOpen(false)}
+      />
+
+      <DatePickerModal
+        open={calendarOpen}
+        value={effectiveDateKey ?? ""}
+        maxDateKey={maxDateKey}
+        availableDateKeys={new Set(dailyChartGroups.map((g) => g.dateKey))}
+        onSelect={handleSelectDateFromCalendar}
+        onClose={() => setCalendarOpen(false)}
       />
       </div>
     </div>

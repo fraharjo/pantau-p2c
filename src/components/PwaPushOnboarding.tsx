@@ -131,7 +131,7 @@ export function PwaInstallCard({
               Kamu membuka dari browser WhatsApp/IG. Ketuk menu{" "}
               <strong>(⋮)</strong> di kanan atas lalu pilih{" "}
               <strong>Buka di Chrome / Safari</strong> untuk memasang aplikasi &amp;
-              menyalakan alarm banjir.
+              menyalakan notifikasi peringatan dini.
             </p>
           </div>
         </div>
@@ -172,8 +172,8 @@ export function PwaInstallCard({
               Pasang di Layar Utama iPhone
             </h3>
             <p className="text-[11.5px] text-[#5F6B66] leading-relaxed">
-              Khusus iPhone, aplikasi perlu dipasang ke Layar Utama dulu agar alarm
-              banjir bisa bunyi.
+              Khusus iPhone, aplikasi perlu dipasang ke Layar Utama dulu agar notifikasi
+              peringatan dini bisa aktif.
             </p>
           </div>
         </div>
@@ -284,7 +284,7 @@ export function PushAlarmCard({
     return (
       <div className="rounded-2xl bg-[#F8FAF9] border border-[#E5E7EB] p-3.5 space-y-1">
         <p className="text-[13px] font-extrabold text-[#5F6B66]">
-          Alarm Banjir (Menunggu Browser Penuh)
+          Notifikasi Peringatan Dini (Menunggu Browser Penuh)
         </p>
         <p className="text-[11px] text-[#5F6B66]">
           Notifikasi otomatis hanya bisa diaktifkan lewat Chrome atau Safari.
@@ -299,7 +299,7 @@ export function PushAlarmCard({
       <div className="rounded-2xl bg-[#F8FAF9] border border-[#E5E7EB] p-3.5 flex items-center justify-between gap-3">
         <div className="space-y-0.5 min-w-0">
           <p className="text-[13px] font-extrabold text-[#181D1B]">
-            Alarm Banjir Otomatis
+            Notifikasi Peringatan Dini
           </p>
           <p className="text-[11px] text-[#5F6B66]">
             Tersedia setelah dipasang ke Layar Utama iPhone.
@@ -321,7 +321,7 @@ export function PushAlarmCard({
     return (
       <div className="rounded-2xl bg-[#F8FAF9] border border-[#E5E7EB] p-3.5 space-y-1">
         <p className="text-[13px] font-extrabold text-[#5F6B66]">
-          Alarm Banjir Otomatis
+          Notifikasi Peringatan Dini
         </p>
         <p className="text-[11px] text-[#5F6B66]">
           Browser ini belum mendukung Web Push Notification.
@@ -337,7 +337,7 @@ export function PushAlarmCard({
           <div className="space-y-0.5 min-w-0">
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-0.5 text-[11px] font-extrabold text-[#168055]">
-                ● Alarm Aktif
+                ● Notifikasi Aktif
               </span>
               <span className="text-[11px] font-bold text-[#181D1B]">
                 {formatThresholdLabel(minLevel)}
@@ -384,7 +384,7 @@ export function PushAlarmCard({
       <div className="rounded-2xl bg-[#EEF6F4] border border-[#CBE0DC] p-4 space-y-3">
         <div className="space-y-1">
           <p className="text-[13.5px] font-extrabold text-[#181D1B]">
-            Alarm Banjir Sedang Nonaktif
+            Notifikasi Peringatan Dini Nonaktif
           </p>
           <p className="text-[11.5px] text-[#4A5651] leading-relaxed">
             Izin browser masih tersimpan (habis clear data / dimatikan manual).
@@ -429,8 +429,8 @@ export function PushAlarmCard({
     ? "bg-[#FFF7ED] border-[#FDBA74]"
     : "bg-white border-[#E5E7EB]";
   const titleText = isElevated
-    ? "Air sedang naik. Aktifkan Alarm Banjir?"
-    : "Aktifkan Alarm Banjir";
+    ? "TMA sedang naik. Aktifkan Notifikasi Peringatan Dini?"
+    : "Aktifkan Notifikasi Peringatan Dini";
 
   return (
     <div className={`rounded-2xl ${highIntentBg} border p-4 space-y-3`}>
@@ -448,7 +448,7 @@ export function PushAlarmCard({
         onClick={onOpenSoftPrompt}
         className="w-full rounded-xl bg-[#1F655E] hover:bg-[#174F49] active:scale-[0.99] transition py-2.5 px-4 text-[12.5px] font-bold text-white shadow-sm disabled:opacity-60"
       >
-        Aktifkan Alarm Banjir
+        Aktifkan Notifikasi
       </button>
     </div>
   );
@@ -487,7 +487,7 @@ export function SoftPromptSheet({
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1">
             <h3 className="text-[16px] font-extrabold text-[#181D1B]">
-              Aktifkan Alarm Banjir
+              Aktifkan Notifikasi Peringatan Dini
             </h3>
             <p className="text-[12px] text-[#5F6B66] leading-snug">
               Dapatkan peringatan otomatis saat TMA sungai naik melewati batas.
@@ -603,7 +603,7 @@ export function IosInstallGuideSheet({
               Pasang di Layar Utama iPhone
             </h3>
             <p className="text-[12px] text-[#5F6B66]">
-              3 langkah mudah agar Siaga P2C bisa mengirim alarm banjir di iOS.
+              3 langkah mudah agar Siaga P2C bisa mengirim notifikasi peringatan dini di iOS.
             </p>
           </div>
           <button
@@ -683,7 +683,7 @@ export function IosInstallGuideSheet({
             <p className="text-[12px] text-[#181D1B] leading-snug">
               <strong className="text-[#1F655E]">3.</strong> Buka{" "}
               <strong>Siaga P2C</strong> dari ikon Layar Utama, lalu aktifkan
-              alarm banjir.
+              notifikasi peringatan dini.
             </p>
           </div>
         </div>
@@ -741,7 +741,7 @@ export function AndroidPostNotifInstallSheet({
           </div>
           <div className="space-y-1 min-w-0">
             <span className="inline-block rounded-full bg-[#ECFDF5] border border-[#A7F3D0] px-2 py-0.5 text-[10.5px] font-bold text-[#168055]">
-              Alarm Aktif ✓
+              Notifikasi Aktif ✓
             </span>
             <h3 className="text-[15.5px] font-extrabold text-[#181D1B] leading-snug">
               Pasang Siaga P2C di Layar Utama?
