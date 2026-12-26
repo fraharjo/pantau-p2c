@@ -1736,7 +1736,7 @@ export default function PantauApp() {
                       value={effectiveDateKey ?? ""}
                       max={maxDateKey}
                       onChange={(e) => handleSelectDateFromCalendar(e.target.value)}
-                      className="sr-only"
+                      className="absolute right-[240px] top-full mt-1 w-px h-px opacity-0 pointer-events-none"
                       tabIndex={-1}
                     />
                   </div>
