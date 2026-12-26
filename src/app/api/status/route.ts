@@ -23,7 +23,7 @@ export async function GET() {
     const cikeasCm = getLatestStationTmaAcrossHistory(latestReport, history, "cikeas") ?? 140;
     const p2cCm = getLatestStationTmaAcrossHistory(latestReport, history, "p2c") ?? 170;
 
-    const projectedP2CPeakCm = projectP2CPeak(cileungsiCm, cikeasCm);
+    const projectedP2CPeakCm = projectP2CPeak(cileungsiCm, cikeasCm, p2cCm);
     const effectiveP2CLevel = classifyP2CLevel(Math.max(p2cCm, projectedP2CPeakCm));
 
     const lastCheckedAt = latestLog?.checkedAt ?? latestReport?.postedAt ?? null;

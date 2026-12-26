@@ -45,6 +45,7 @@ import {
   parseExplicitSiagaLabels,
   parseStationLevelsFromRawText,
   projectP2CPeak,
+  projectP2CSeries,
   shiftStripStart,
   type DailyChartGroup,
   type StationBarSeverity,
@@ -607,7 +608,9 @@ export default function PantauApp() {
 
   const displayCil = simMode ? simCileungsi : actualCil;
   const displayCik = simMode ? simCikeas : actualCik;
-  const projectedPeak = projectP2CPeak(displayCil, displayCik);
+  const projectedPeak = simMode
+    ? projectP2CPeak(displayCil, displayCik)
+    : projectP2CPeak(displayCil, displayCik, actualP2c);
   const displayP2c = simMode ? Math.round(projectedPeak * 0.82) : actualP2c;
   const isSyncError = status?.latestLogStatus === "error";
   const showWarningBanner = !loading && (isSyncError || prdStale || !latest);
@@ -737,6 +740,16 @@ export default function PantauApp() {
     }
     return base;
   }, [activeDayGroup, simMode, isViewingLatestDay, simCileungsi, simCikeas, displayP2c]);
+
+  const projectedSeries = useMemo(() => {
+    if (simMode || !isViewingLatestDay || chartPoints.length === 0) return [];
+    return projectP2CSeries(chartPoints);
+  }, [chartPoints, simMode, isViewingLatestDay]);
+
+  const effectiveProjectedPeak =
+    !simMode && projectedSeries.length > 0
+      ? Math.max(...projectedSeries.map((p) => p.p2c))
+      : projectedPeak;
 
   // Map filtering & pagination
 
@@ -1858,7 +1871,8 @@ export default function PantauApp() {
               <div className="lg:col-span-8">
                 <ImpactChart
                   points={chartPoints}
-                  projectedP2CPeakCm={projectedPeak}
+                  projectedP2CPeakCm={effectiveProjectedPeak}
+                  projectedPoints={simMode ? undefined : projectedSeries}
                   showProjection={isViewingLatestDay}
                   headerAction={
                     isViewingLatestDay ? (

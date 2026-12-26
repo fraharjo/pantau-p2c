@@ -10,6 +10,7 @@ import {
   getLatestStationReadingAcrossHistory,
   getPrimaryStation,
   projectP2CPeak,
+  projectP2CSeries,
   evaluateAlertTrigger,
   isDataStale,
   isReportDataStale,
@@ -92,12 +93,78 @@ describe("projectP2CPeak", () => {
     const low = projectP2CPeak(50, 140);
     const high = projectP2CPeak(320, 350);
     expect(high).toBeGreaterThan(low);
-    expect(high).toBeGreaterThan(450);
+    expect(high).toBeGreaterThan(550);
   });
 
-  it("stays bounded inside [120, 720]", () => {
-    expect(projectP2CPeak(0, 0)).toBeGreaterThanOrEqual(120);
-    expect(projectP2CPeak(900, 900)).toBeLessThanOrEqual(720);
+  it("stays bounded inside [70, 730]", () => {
+    expect(projectP2CPeak(0, 0)).toBeGreaterThanOrEqual(70);
+    expect(projectP2CPeak(900, 900)).toBeLessThanOrEqual(730);
+  });
+
+  it("anchors normal conditions to currentP2cCm instead of jumping to 155 cm", () => {
+    // 23/12/2026 16.30: Cil=30, Cik=100, P2C=80 -> stays stable at 80 cm
+    expect(projectP2CPeak(30, 100, 80)).toBe(80);
+  });
+
+  it("saturates concavely on extreme flood (Cil 500++) near 690-725 cm instead of linear overshoot", () => {
+    // 18/12/2026: Cil=500, Cik=120 -> actual P2C peak 690 cm
+    const peak = projectP2CPeak(500, 120);
+    expect(peak).toBeGreaterThanOrEqual(660);
+    expect(peak).toBeLessThanOrEqual(730);
+  });
+
+  it("reflects Cikeas-dominant surge when Cikeas exceeds 200 cm", () => {
+    // 20/12/2026: Cil=130, Cik=250 -> actual P2C 340-350 cm vs 23/12 Cil=130, Cik=110 -> 210 cm
+    const withCikeas = projectP2CPeak(130, 250);
+    const withoutCikeas = projectP2CPeak(130, 110);
+    expect(withCikeas).toBeGreaterThan(withoutCikeas);
+    expect(withCikeas).toBeGreaterThanOrEqual(330);
+  });
+});
+
+describe("projectP2CSeries (V2 windowed concave ARX)", () => {
+  it("keeps P2C stable at current normal level when both upstream rivers are normal", () => {
+    const pts = [
+      { label: "07.00", cileungsi: 40, cikeas: 110, p2c: 80, levels: {} },
+      { label: "16.30", cileungsi: 30, cikeas: 100, p2c: 80, levels: {} },
+    ];
+    const future = projectP2CSeries(pts);
+    expect(future.map((p) => p.label)).toEqual(["+1j", "+2j", "+3j", "+4j"]);
+    expect(future.every((p) => p.p2c === 80)).toBe(true);
+  });
+
+  it("captures flash surge on 18/12/2026 19.00 (Cil 500++, P2C still 70 cm)", () => {
+    const pts = [
+      { label: "16.30", cileungsi: 35, cikeas: 120, p2c: 70, levels: {} },
+      { label: "17.00", cileungsi: 35, cikeas: 120, p2c: 70, levels: {} },
+      { label: "17.20", cileungsi: 180, cikeas: 120, p2c: 70, levels: {} },
+      { label: "17.45", cileungsi: 350, cikeas: 120, p2c: 70, levels: {} },
+      { label: "18.00", cileungsi: 400, cikeas: 120, p2c: 70, levels: {} },
+      { label: "18.15", cileungsi: 480, cikeas: 120, p2c: 70, levels: {} },
+      { label: "18.30", cileungsi: 500, cikeas: 120, p2c: 70, levels: {} },
+      { label: "19.00", cileungsi: 500, cikeas: 120, p2c: 70, levels: {} },
+    ];
+    const future = projectP2CSeries(pts);
+    // Actual on 18/12: 20.00 ~230, 21.00 = 580, 22.00 ~660, 23.00 = 690
+    expect(future[0].p2c).toBeGreaterThanOrEqual(180);
+    expect(future[0].p2c).toBeLessThanOrEqual(300);
+    expect(future[1].p2c).toBeGreaterThanOrEqual(450);
+    expect(future[2].p2c).toBeGreaterThanOrEqual(620);
+    expect(future[2].p2c).toBeLessThanOrEqual(730);
+  });
+
+  it("recedes smoothly (~13%/hour) when upstream returns to normal after a flood", () => {
+    const pts = [
+      { label: "01.00", cileungsi: 100, cikeas: 160, p2c: 450, levels: {} },
+      { label: "02.00", cileungsi: 90, cikeas: 150, p2c: 410, levels: {} },
+      { label: "03.00", cileungsi: 80, cikeas: 140, p2c: 370, levels: {} },
+      { label: "04.00", cileungsi: 80, cikeas: 140, p2c: 340, levels: {} },
+    ];
+    const future = projectP2CSeries(pts);
+    expect(future[0].p2c).toBeLessThan(340);
+    expect(future[1].p2c).toBeLessThan(future[0].p2c);
+    expect(future[2].p2c).toBeLessThan(future[1].p2c);
+    expect(future[3].p2c).toBeGreaterThanOrEqual(120);
   });
 });
 
