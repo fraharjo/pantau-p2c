@@ -14,7 +14,7 @@ export async function GET() {
   try {
     const store = getStore();
     const [history, latestLog] = await Promise.all([
-      store.getReports(30),
+      store.getReports(200),
       store.getLatestIngestionLog(),
     ]);
 

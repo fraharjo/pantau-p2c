@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const store = getStore();
-    const reports = await store.getReports(200);
+    const reports = await store.getReports(500);
     const summary = buildCalendarSummaryMap(reports, monthParam || undefined);
 
     return NextResponse.json(
