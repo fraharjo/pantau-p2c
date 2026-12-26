@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import AdminDesktopShell from "@/components/AdminDesktopShell";
@@ -173,15 +172,6 @@ export default function AdminLoginPage() {
             {authBusy ? "Memverifikasi..." : "Masuk"}
           </button>
         </form>
-
-        <div className="pt-2 text-center border-t border-gray-100">
-          <Link
-            href="/?tab=kp2c"
-            className="inline-flex items-center justify-center min-h-[38px] text-xs font-bold text-[#1F655E] hover:underline"
-          >
-            ← Kembali ke Dashboard
-          </Link>
-        </div>
       </div>
     </AdminDesktopShell>
   );
