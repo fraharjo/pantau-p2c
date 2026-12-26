@@ -12,7 +12,6 @@ import { usePWAInstall } from "@/hooks/usePWAInstall";
 import { usePushNotification } from "@/hooks/usePushNotification";
 import {
   AndroidPostNotifInstallSheet,
-  HeaderInstallPill,
   IosInstallGuideSheet,
   PushAlarmCard,
   PwaInstallCard,
@@ -755,14 +754,6 @@ export default function PantauApp() {
     }
   }
 
-  function handleHeaderInstallClick() {
-    if (pwaInstall.mode === "ios-safari") {
-      setIosGuideOpen(true);
-    } else if (pwaInstall.mode === "prompt-ready") {
-      void pwaInstall.promptInstall();
-    }
-  }
-
   function handleToggleStation(id: StationId) {
     setStations((prev) =>
       prev.includes(id)
@@ -1171,10 +1162,6 @@ export default function PantauApp() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <HeaderInstallPill
-              visible={pwaInstall.showHeaderPill}
-              onClick={handleHeaderInstallClick}
-            />
             <button
               type="button"
               onClick={() => setShareOpen(true)}
@@ -1259,17 +1246,12 @@ export default function PantauApp() {
                 Pertemuan Sungai Cileungsi–Cikeas
               </p>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <HeaderInstallPill
-                visible={pwaInstall.showHeaderPill}
-                onClick={handleHeaderInstallClick}
-              />
-              <button
-                type="button"
-                onClick={() => setEmergencyOpen(true)}
-                aria-label="Buka Nomor Darurat Evakuasi"
-                className="shrink-0 min-h-[38px] px-3 py-1.5 rounded-full bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] text-[#B91C1C] text-[12px] font-extrabold flex items-center gap-1.5 shadow-sm active:scale-95 transition"
-              >
+            <button
+              type="button"
+              onClick={() => setEmergencyOpen(true)}
+              aria-label="Buka Nomor Darurat Evakuasi"
+              className="shrink-0 min-h-[38px] px-3 py-1.5 rounded-full bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] text-[#B91C1C] text-[12px] font-extrabold flex items-center gap-1.5 shadow-sm active:scale-95 transition"
+            >
               <span className="relative flex h-2 w-2 shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#DC2626] opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-[#DC2626]" />
@@ -1287,9 +1269,8 @@ export default function PantauApp() {
               >
                 <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
               </svg>
-                <span>Darurat</span>
-              </button>
-            </div>
+              <span>Darurat</span>
+            </button>
           </div>
 
           <div className="border-t border-[#E5E9E7] pt-2.5">
