@@ -6,17 +6,32 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
-self.addEventListener("push", (event) => {
-  if (!event.data) return;
-  let payload = {
-    title: "Siaga P2C — Peringatan Banjir",
-    body: "Ada update status TMA terbaru dari KP2C.",
-    url: "/",
-  };
+self.addEventListener("fetch", (event) => {
   try {
-    payload = { ...payload, ...event.data.json() };
+    const url = new URL(event.request.url);
+    // Bypass /api/* so real-time TMA, flood reports, and push APIs are never served stale from SW
+    if (url.pathname.startsWith("/api/")) {
+      return;
+    }
   } catch {
-    payload.body = event.data.text();
+    // Ignore malformed URLs
+  }
+});
+
+self.addEventListener("push", (event) => {
+  let payload = {
+    title: "Peringatan Siaga P2C",
+    body: "Ada pembaruan tinggi muka air sungai.",
+    url: "/",
+    tag: "siaga-p2c",
+  };
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      payload = { ...payload, ...parsed };
+    } catch {
+      payload.body = event.data.text() || payload.body;
+    }
   }
 
   event.waitUntil(
@@ -24,9 +39,9 @@ self.addEventListener("push", (event) => {
       body: payload.body,
       icon: "/icon-192.png",
       badge: "/icon-192.png",
+      tag: payload.tag || "siaga-p2c",
+      renotify: true,
       data: { url: payload.url || "/" },
-      vibrate: [200, 100, 200, 100, 300],
-      requireInteraction: true,
     })
   );
 });
@@ -34,16 +49,16 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const targetUrl = (event.notification.data && event.notification.data.url) || "/";
+
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {
-        if (client.url.includes(self.location.origin) && "focus" in client) {
+        if ("focus" in client) {
+          client.navigate(targetUrl);
           return client.focus();
         }
       }
-      if (self.clients.openWindow) {
-        return self.clients.openWindow(targetUrl);
-      }
+      return self.clients.openWindow(targetUrl);
     })
   );
 });

@@ -63,13 +63,15 @@ export async function POST(req: NextRequest) {
   webpush.setVapidDetails(subject, publicKey, privateKey);
 
   const payload = JSON.stringify({
-    title: "Tes Notifikasi — Pantau P2C",
+    title: "Tes Notifikasi — Siaga P2C",
     body: "Berhasil! HP kamu sudah siap menerima peringatan Siaga banjir dari KP2C.",
     url: "/",
+    tag: "siaga-p2c-test",
   });
 
   let sent = 0;
   let failed = 0;
+  let expired = false;
   const errors: string[] = [];
 
   for (const sub of subs) {
@@ -91,9 +93,24 @@ export async function POST(req: NextRequest) {
       const msg = err instanceof Error ? err.message : String(err);
       errors.push(`${statusCode ?? "ERR"}: ${msg}`);
       if (statusCode === 404 || statusCode === 410) {
+        expired = true;
         await store.removeSubscription(sub.endpoint);
       }
     }
+  }
+
+  if (expired && sent === 0) {
+    return NextResponse.json(
+      {
+        status: "expired",
+        error: "Langganan push perangkat ini sudah kedaluwarsa (410/404) dan telah dihapus.",
+        message: "Langganan push perangkat ini sudah kedaluwarsa. Silakan aktifkan ulang.",
+        sent,
+        failed,
+        errors,
+      },
+      { status: 410 }
+    );
   }
 
   return NextResponse.json({

@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
-import SwRegister from "@/components/SwRegister";
+import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import "./globals.css";
 
 const inter = Inter({
@@ -49,7 +49,7 @@ export default function RootLayout({
   return (
     <html lang="id" className={`${inter.variable} ${jetbrainsMono.variable}`}>
       <body className="antialiased min-h-screen bg-[#E6EAE8] text-[#181D1B] font-sans">
-        <SwRegister />
+        <ServiceWorkerRegister />
         {children}
       </body>
     </html>

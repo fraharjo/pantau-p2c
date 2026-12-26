@@ -8,6 +8,16 @@ import StationBarChart from "@/components/StationBarChart";
 import EmergencySheet from "@/components/EmergencySheet";
 import ShelterModal from "@/components/ShelterModal";
 import LocationPreviewMap from "@/components/LocationPreviewMap";
+import { usePWAInstall } from "@/hooks/usePWAInstall";
+import { usePushNotification } from "@/hooks/usePushNotification";
+import {
+  AndroidPostNotifInstallSheet,
+  HeaderInstallPill,
+  IosInstallGuideSheet,
+  PushAlarmCard,
+  PwaInstallCard,
+  SoftPromptSheet,
+} from "@/components/PwaPushOnboarding";
 import {
   ALERT_LABEL,
   FLOOD_DEPTH_META,
@@ -198,18 +208,6 @@ function toWibDateKeyFromIso(iso: string): string {
   return `${y}-${m}-${d}`;
 }
 
-function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
-  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const rawData = window.atob(base64);
-  const buffer = new ArrayBuffer(rawData.length);
-  const outputArray = new Uint8Array(buffer);
-  for (let i = 0; i < rawData.length; i += 1) {
-    outputArray[i] = rawData.charCodeAt(i);
-  }
-  return outputArray;
-}
-
 function NavIcon({ id, active }: { id: TabId; active: boolean }) {
   const stroke = active ? "#1F655E" : "#6B7772";
   const props = {
@@ -282,14 +280,20 @@ export default function PantauApp() {
   const [simCileungsi, setSimCileungsi] = useState(120);
   const [simCikeas, setSimCikeas] = useState(160);
 
-  // Push notification state
-  const [pushState, setPushState] = useState<"idle" | "subscribed" | "unsupported" | "error">(
-    "idle"
-  );
-  const [pushMsg, setPushMsg] = useState("");
+  // Push notification & PWA install state
   const [minLevel, setMinLevel] = useState<AlertLevel>("SIAGA_3");
   const [stations, setStations] = useState<StationId[]>(["cileungsi", "cikeas", "p2c", "bekasi"]);
-  const [testPushBusy, setTestPushBusy] = useState(false);
+  const pwaInstall = usePWAInstall();
+  const push = usePushNotification({
+    isIos: pwaInstall.isIos,
+    isStandalone: pwaInstall.isStandalone,
+    minLevel,
+    stations,
+  });
+  const [softPromptOpen, setSoftPromptOpen] = useState(false);
+  const [iosGuideOpen, setIosGuideOpen] = useState(false);
+  const [androidInstallOfferOpen, setAndroidInstallOfferOpen] = useState(false);
+  const postNotifTimerRef = useRef<number | null>(null);
 
   // KP2C copy feedback & Share Status Modal
   const [copiedRaw, setCopiedRaw] = useState(false);
@@ -479,22 +483,6 @@ export default function PantauApp() {
     loadStatus();
     loadFloodReports();
     loadShelters();
-
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker
-        .register("/sw.js")
-        .then(async (reg) => {
-          const existing = await reg.pushManager.getSubscription();
-          if (existing) setPushState("subscribed");
-        })
-        .catch(() => {});
-    }
-    if (
-      typeof window !== "undefined" &&
-      (!("Notification" in window) || !("serviceWorker" in navigator))
-    ) {
-      setPushState("unsupported");
-    }
   }, []);
 
   useEffect(() => {
@@ -767,83 +755,39 @@ export default function PantauApp() {
     }
   }
 
+  function handleHeaderInstallClick() {
+    if (pwaInstall.mode === "ios-safari") {
+      setIosGuideOpen(true);
+    } else if (pwaInstall.mode === "prompt-ready") {
+      void pwaInstall.promptInstall();
+    }
+  }
+
+  function handleToggleStation(id: StationId) {
+    setStations((prev) =>
+      prev.includes(id)
+        ? prev.length > 1
+          ? prev.filter((s) => s !== id)
+          : prev
+        : [...prev, id]
+    );
+  }
+
   async function handleEnablePush() {
-    try {
-      const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-      if (!vapidKey) {
-        setPushState("error");
-        setPushMsg("VAPID public key belum diset di environment server.");
-        return;
+    const result = await push.subscribe();
+    setSoftPromptOpen(false);
+    if (result.ok && pwaInstall.mode === "prompt-ready") {
+      if (postNotifTimerRef.current !== null) {
+        window.clearTimeout(postNotifTimerRef.current);
       }
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") {
-        setPushState("error");
-        setPushMsg("Izin notifikasi ditolak di browser.");
-        return;
-      }
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(vapidKey),
-      });
-      const json = sub.toJSON();
-      const res = await fetch("/api/push/subscribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          endpoint: json.endpoint,
-          keys: json.keys,
-          minLevel,
-          stations,
-        }),
-      });
-      if (!res.ok) throw new Error("Gagal menyimpan langganan notifikasi");
-      setPushState("subscribed");
-      setPushMsg("Notifikasi aktif untuk perangkat ini.");
-    } catch (err: unknown) {
-      setPushState("error");
-      setPushMsg(err instanceof Error ? err.message : "Gagal mengaktifkan notifikasi");
+      postNotifTimerRef.current = window.setTimeout(() => {
+        setAndroidInstallOfferOpen(true);
+      }, 1300);
     }
   }
 
   async function handleTestPush() {
-    setTestPushBusy(true);
-    setPushMsg("Mengirim notifikasi tes ke perangkat ini...");
-    try {
-      if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-        throw new Error("Browser ini belum mendukung Web Push Notification.");
-      }
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.getSubscription();
-      if (!sub?.endpoint) {
-        throw new Error(
-          "Perangkat ini belum mengaktifkan notifikasi. Klik 'Aktifkan Notifikasi' dulu."
-        );
-      }
-
-      const res = await fetch("/api/push/test", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ endpoint: sub.endpoint }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Gagal mengirim notif tes");
-      }
-      if (data.sent > 0) {
-        setPushMsg("Notif tes terkirim ke perangkat ini. Cek panel notifikasi kamu!");
-      } else {
-        setPushMsg(
-          `Gagal mengirim ke perangkat ini. ${
-            data.errors?.[0] ?? "Coba klik Aktifkan Notifikasi ulang."
-          }`
-        );
-      }
-    } catch (err: unknown) {
-      setPushMsg(err instanceof Error ? err.message : "Gagal mengirim notif tes");
-    } finally {
-      setTestPushBusy(false);
-    }
+    await push.sendTestPush();
   }
 
   async function reverseGeocode(lat: number, lng: number) {
@@ -1162,7 +1106,7 @@ export default function PantauApp() {
                       {mapBadgeText}
                     </span>
                   )}
-                  {item.id === "notify" && pushState !== "subscribed" && (
+                  {item.id === "notify" && push.state !== "active" && (
                     <span className="shrink-0 w-2 h-2 rounded-full bg-[#E56B00]" />
                   )}
                 </button>
@@ -1227,6 +1171,10 @@ export default function PantauApp() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <HeaderInstallPill
+              visible={pwaInstall.showHeaderPill}
+              onClick={handleHeaderInstallClick}
+            />
             <button
               type="button"
               onClick={() => setShareOpen(true)}
@@ -1311,12 +1259,17 @@ export default function PantauApp() {
                 Pertemuan Sungai Cileungsi–Cikeas
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setEmergencyOpen(true)}
-              aria-label="Buka Nomor Darurat Evakuasi"
-              className="shrink-0 min-h-[38px] px-3 py-1.5 rounded-full bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] text-[#B91C1C] text-[12px] font-extrabold flex items-center gap-1.5 shadow-sm active:scale-95 transition"
-            >
+            <div className="flex items-center gap-1.5 shrink-0">
+              <HeaderInstallPill
+                visible={pwaInstall.showHeaderPill}
+                onClick={handleHeaderInstallClick}
+              />
+              <button
+                type="button"
+                onClick={() => setEmergencyOpen(true)}
+                aria-label="Buka Nomor Darurat Evakuasi"
+                className="shrink-0 min-h-[38px] px-3 py-1.5 rounded-full bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] text-[#B91C1C] text-[12px] font-extrabold flex items-center gap-1.5 shadow-sm active:scale-95 transition"
+              >
               <span className="relative flex h-2 w-2 shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#DC2626] opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-[#DC2626]" />
@@ -1334,8 +1287,9 @@ export default function PantauApp() {
               >
                 <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
               </svg>
-              <span>Darurat</span>
-            </button>
+                <span>Darurat</span>
+              </button>
+            </div>
           </div>
 
           <div className="border-t border-[#E5E9E7] pt-2.5">
@@ -1477,6 +1431,33 @@ export default function PantauApp() {
                     </button>
                   </div>
                 </section>
+
+                {/* Kartu Ajakan Install PWA & Alarm Banjir (Web Push) */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                  <PwaInstallCard
+                    mode={pwaInstall.mode}
+                    cardDismissed={pwaInstall.cardDismissed}
+                    installing={pwaInstall.installing}
+                    onInstallClick={() => void pwaInstall.promptInstall()}
+                    onDismiss={pwaInstall.dismissCard}
+                    onShowIosGuide={() => setIosGuideOpen(true)}
+                  />
+                  <PushAlarmCard
+                    installMode={pwaInstall.mode}
+                    pushState={push.state}
+                    minLevel={minLevel}
+                    stations={stations}
+                    isElevated={highestStatus.info.severity !== "NORMAL"}
+                    busy={push.busy}
+                    testBusy={push.testBusy}
+                    statusMessage={push.statusMessage}
+                    onOpenSoftPrompt={() => setSoftPromptOpen(true)}
+                    onQuickResubscribe={() => void push.quickResubscribe()}
+                    onUnsubscribe={() => void push.unsubscribe()}
+                    onSendTestPush={() => void handleTestPush()}
+                    onShowIosGuide={() => setIosGuideOpen(true)}
+                  />
+                </div>
 
                 {/* 4 Kartu Status Pos Pantau (Progress Bar Cards) */}
                 <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
@@ -2574,12 +2555,20 @@ export default function PantauApp() {
                 </div>
                 <span
                   className={`shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full border ${
-                    pushState === "subscribed"
+                    push.state === "active"
                       ? "bg-[#ECFDF3] text-[#168055] border-[#BBF7D0]"
-                      : "bg-[#F4F6F5] text-[#6B7772] border-[#E5EAE8]"
+                      : push.state === "denied"
+                        ? "bg-[#FEF2F2] text-[#C81E1E] border-[#FECACA]"
+                        : "bg-[#F4F6F5] text-[#6B7772] border-[#E5EAE8]"
                   }`}
                 >
-                  {pushState === "subscribed" ? "Aktif" : "Belum Aktif"}
+                  {push.state === "active"
+                    ? "Aktif"
+                    : push.state === "denied"
+                      ? "Diblokir"
+                      : push.state === "needs-resubscribe"
+                        ? "Nonaktif"
+                        : "Belum Aktif"}
                 </span>
               </div>
 
@@ -2625,15 +2614,7 @@ export default function PantauApp() {
                       <button
                         key={id}
                         type="button"
-                        onClick={() =>
-                          setStations((prev) =>
-                            prev.includes(id)
-                              ? prev.length > 1
-                                ? prev.filter((s) => s !== id)
-                                : prev
-                              : [...prev, id]
-                          )
-                        }
+                        onClick={() => handleToggleStation(id)}
                         className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
                           active
                             ? "bg-[#1F655E] text-white border-[#1F655E]"
@@ -2648,27 +2629,65 @@ export default function PantauApp() {
               </div>
 
               <div className="grid grid-cols-1 gap-2.5 pt-1">
-                <button
-                  type="button"
-                  disabled={pushState === "unsupported"}
-                  onClick={handleEnablePush}
-                  className="w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#18524C] text-white text-xs font-bold transition-colors disabled:opacity-40"
-                >
-                  Aktifkan Notifikasi
-                </button>
-                <button
-                  type="button"
-                  disabled={testPushBusy || pushState === "unsupported"}
-                  onClick={handleTestPush}
-                  className="w-full min-h-[44px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] hover:border-[#1F655E] text-xs font-bold text-[#181D1B] transition-colors disabled:opacity-40"
-                >
-                  {testPushBusy ? "Mengirim..." : "Kirim Notif Tes"}
-                </button>
+                {push.state === "active" ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={push.busy}
+                      onClick={handleEnablePush}
+                      className="w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#18524C] text-white text-xs font-bold transition-colors disabled:opacity-40"
+                    >
+                      {push.busy ? "Menyimpan..." : "Simpan Preferensi Notifikasi"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={push.testBusy || push.busy}
+                      onClick={handleTestPush}
+                      className="w-full min-h-[44px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] hover:border-[#1F655E] text-xs font-bold text-[#181D1B] transition-colors disabled:opacity-40"
+                    >
+                      {push.testBusy ? "Mengirim..." : "Kirim Notif Tes"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={push.busy}
+                      onClick={() => void push.unsubscribe()}
+                      className="w-full min-h-[44px] rounded-xl border border-[#FECACA] bg-white hover:bg-[#FEF2F2] text-xs font-bold text-[#C81E1E] transition-colors disabled:opacity-40"
+                    >
+                      Matikan Notifikasi
+                    </button>
+                  </>
+                ) : push.state === "needs-resubscribe" ? (
+                  <button
+                    type="button"
+                    disabled={push.busy}
+                    onClick={() => void push.quickResubscribe()}
+                    className="w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#18524C] text-white text-xs font-bold transition-colors disabled:opacity-40"
+                  >
+                    {push.busy ? "Mengaktifkan..." : "Aktifkan Ulang (1-Tap)"}
+                  </button>
+                ) : push.state === "ios-needs-install" ? (
+                  <button
+                    type="button"
+                    onClick={() => setIosGuideOpen(true)}
+                    className="w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#18524C] text-white text-xs font-bold transition-colors"
+                  >
+                    Lihat Cara Pasang di iPhone (3 Langkah)
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={push.busy || push.state === "unsupported"}
+                    onClick={() => setSoftPromptOpen(true)}
+                    className="w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#18524C] text-white text-xs font-bold transition-colors disabled:opacity-40"
+                  >
+                    Aktifkan Notifikasi
+                  </button>
+                )}
               </div>
 
-              {pushMsg && (
+              {push.statusMessage && (
                 <p className="text-xs font-medium text-[#1F655E] bg-[#EEF6F4] border border-[#CDE3DE] rounded-xl p-3">
-                  {pushMsg}
+                  {push.statusMessage}
                 </p>
               )}
             </section>
@@ -2727,7 +2746,7 @@ export default function PantauApp() {
               )}
               <div className="relative">
                 <NavIcon id={item.id} active={active} />
-                {item.id === "notify" && pushState !== "subscribed" && (
+                {item.id === "notify" && push.state !== "active" && (
                   <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-[#E56B00]" />
                 )}
               </div>
@@ -3111,6 +3130,32 @@ export default function PantauApp() {
           );
           loadShelters();
         }}
+      />
+
+      <SoftPromptSheet
+        open={softPromptOpen}
+        minLevel={minLevel}
+        stations={stations}
+        busy={push.busy}
+        onChangeMinLevel={setMinLevel}
+        onToggleStation={handleToggleStation}
+        onConfirm={() => void handleEnablePush()}
+        onClose={() => setSoftPromptOpen(false)}
+      />
+
+      <IosInstallGuideSheet
+        open={iosGuideOpen}
+        onClose={() => setIosGuideOpen(false)}
+      />
+
+      <AndroidPostNotifInstallSheet
+        open={androidInstallOfferOpen}
+        installing={pwaInstall.installing}
+        onInstall={() => {
+          setAndroidInstallOfferOpen(false);
+          void pwaInstall.promptInstall();
+        }}
+        onClose={() => setAndroidInstallOfferOpen(false)}
       />
       </div>
     </div>
