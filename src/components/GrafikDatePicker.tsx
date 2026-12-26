@@ -114,7 +114,7 @@ export default function GrafikDatePicker({
   value,
   maxDateKey,
   summaries,
-  instantSelect = false,
+  instantSelect = true,
   onSelect,
 }: {
   value: string;
@@ -283,21 +283,18 @@ export default function GrafikDatePicker({
     ? STATUS_DOT_META[previewSummary.maxLevel]
     : null;
 
-  const triggerLabel = useMemo(
-    () => (value ? formatShortIndonesianDate(value) : "Kalender"),
-    [value]
-  );
+  const triggerLabel = "Kalender";
 
   const calendarBody = (
     <div className="p-4 space-y-3">
       {/* Header: Month/Year Navigation & Close */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
+      <div className="flex items-center justify-between gap-1.5">
+        <div className="flex items-center gap-1 min-w-0 flex-1">
           <button
             type="button"
             onClick={() => changeMonth(-1)}
             aria-label="Bulan sebelumnya"
-            className="w-11 h-11 rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F4F6F5] active:scale-95 flex items-center justify-center text-[#181D1B] transition"
+            className="w-11 h-11 shrink-0 rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F4F6F5] active:scale-95 flex items-center justify-center text-[#181D1B] transition"
           >
             <svg
               width="16"
@@ -312,7 +309,7 @@ export default function GrafikDatePicker({
               <polyline points="15 18 9 12 15 6" />
             </svg>
           </button>
-          <span className="px-1.5 text-[14.5px] font-extrabold text-[#181D1B] min-w-[126px] text-center">
+          <span className="px-1 text-[14px] sm:text-[14.5px] font-extrabold text-[#181D1B] whitespace-nowrap truncate text-center flex-1">
             {MONTH_NAMES_ID[calMonth]} {calYear}
           </span>
           <button
@@ -320,7 +317,7 @@ export default function GrafikDatePicker({
             disabled={!canGoNext}
             onClick={() => changeMonth(1)}
             aria-label="Bulan berikutnya"
-            className="w-11 h-11 rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F4F6F5] active:scale-95 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-[#181D1B] transition"
+            className="w-11 h-11 shrink-0 rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F4F6F5] active:scale-95 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-[#181D1B] transition"
           >
             <svg
               width="16"
@@ -341,7 +338,7 @@ export default function GrafikDatePicker({
           type="button"
           onClick={() => setOpen(false)}
           aria-label="Tutup kalender"
-          className="w-11 h-11 rounded-full bg-[#F4F6F5] hover:bg-gray-200 text-[#5F6B66] flex items-center justify-center font-bold text-base transition"
+          className="w-11 h-11 shrink-0 rounded-full bg-[#F4F6F5] hover:bg-gray-200 text-[#5F6B66] flex items-center justify-center font-bold text-base transition"
         >
           ✕
         </button>
