@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Siaga P2C — Custom Calendar Date Picker (Android &amp; iOS)</title>
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            brand: {
+              DEFAULT: '#1F655E',
+              hover: '#174E48',
+              tint: '#EAF3F2',
+            },
+            surface: '#FFFFFF',
+            canvas: '#F4F6F5',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @keyframes sheetSlideUp {
+      from { transform: translateY(32px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .sheet-animate {
+      animation: sheetSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes popoverFade {
+      from { transform: translateY(-6px) scale(0.98); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .popover-animate {
+      animation: popoverFade 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Safe-area bottom padding helper for iOS */
+    .pb-safe {
+      padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+<body class="bg-[#E6EAE8] text-[#181D1B] antialiased font-sans min-h-screen flex flex-col">
+
+  <!-- ========================================================= -->
+  <!-- TOP PROTOTYPE SIMULATOR BAR (OUTSIDE APP FRAME)           -->
+  <!-- ========================================================= -->
+  <div class="sticky top-0 z-50 bg-[#181D1B] text-white border-b border-white/10 px-3 py-2.5 shadow-md">
+    <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-white/55 hidden sm:inline">View:</span>
+        <div class="inline-flex bg-white/10 p-1 rounded-xl gap-1">
+          <button type="button" id="sim-view-mobile" onclick="setViewMode('mobile')"
+            class="px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold transition bg-[#1F655E] text-white shadow-sm whitespace-nowrap">
+            Mobile (Android &amp; iOS)
+          </button>
+          <button type="button" id="sim-view-desktop" onclick="setViewMode('desktop')"
+            class="px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold transition text-white/75 hover:text-white whitespace-nowrap">
+            Desktop (Popover)
+          </button>
+        </div>
+
+        <span class="text-[11px] font-bold uppercase tracking-wider text-white/55 ml-1 hidden md:inline">UX:</span>
+        <div class="inline-flex bg-white/10 p-1 rounded-xl gap-1">
+          <button type="button" id="sim-ux-preview" onclick="setUxMode('preview')"
+            class="px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold transition bg-white text-[#181D1B] shadow-sm whitespace-nowrap">
+            Preview + Terapkan
+          </button>
+          <button type="button" id="sim-ux-instant" onclick="setUxMode('instant')"
+            class="px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold transition text-white/75 hover:text-white whitespace-nowrap">
+            1-Tap Langsung
+          </button>
+        </div>
+      </div>
+
+      <button type="button" onclick="openCalendar()"
+        class="px-3.5 py-1.5 rounded-xl bg-[#1F655E] hover:bg-[#174E48] active:scale-95 transition text-[11.5px] font-bold text-white flex items-center gap-1.5 shadow-sm whitespace-nowrap">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+          <line x1="16" y1="2" x2="16" y2="6"/>
+          <line x1="8" y1="2" x2="8" y2="6"/>
+          <line x1="3" y1="10" x2="21" y2="10"/>
+        </svg>
+        <span>Buka Kalender</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MAIN STAGE (SWITCHES BETWEEN 390PX MOBILE & DESKTOP)      -->
+  <!-- ========================================================= -->
+  <div class="flex-1 flex items-start justify-center px-3 py-5 sm:py-7">
+    <div id="app-shell" class="w-full max-w-[390px] min-h-[780px] rounded-[28px] shadow-xl border border-gray-200 overflow-hidden relative bg-[#F4F6F5] flex flex-col transition-all duration-200">
+
+      <!-- Toast Feedback -->
+      <div id="app-toast" class="pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2 z-50 opacity-0 translate-y-2 transition-all duration-200">
+        <div class="rounded-full bg-[#181D1B] text-white text-[11.5px] font-semibold px-4 py-2 shadow-lg flex items-center gap-2 whitespace-nowrap">
+          <span class="w-2 h-2 rounded-full bg-[#168055] shrink-0"></span>
+          <span id="app-toast-text">Tanggal diperbarui</span>
+        </div>
+      </div>
+
+      <!-- ===================================================== -->
+      <!-- APP HEADER: HALAMAN GRAFIK                            -->
+      <!-- ===================================================== -->
+      <header class="bg-white border-b border-[#E5E7EB] px-4 py-3.5 sm:px-5 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-[#1F655E] flex items-center justify-center shrink-0 shadow-xs">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 7c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+              <path d="M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+              <path d="M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-[16px] font-extrabold text-[#181D1B] leading-tight truncate">Grafik &amp; Simulasi</h1>
+            <p class="text-[11px] font-medium text-[#5F6B66] truncate">Pantauan TMA Koridor P2C</p>
+          </div>
+        </div>
+
+        <!-- Active Peak Status Badge -->
+        <span id="header-peak-badge" class="shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold border whitespace-nowrap">
+          <span class="w-2 h-2 rounded-full"></span>
+          <span>Normal</span>
+        </span>
+      </header>
+
+      <!-- ===================================================== -->
+      <!-- MAIN CONTENT AREA                                     -->
+      <!-- ===================================================== -->
+      <main class="flex-1 p-4 sm:p-5 space-y-4 overflow-y-auto">
+
+        <!-- HORIZONTAL 5-DAY DATE STRIP + KALENDER BUTTON -->
+        <section class="relative bg-white rounded-2xl border border-[#E5E7EB] p-3 space-y-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11.5px] font-bold text-[#5F6B66]">Pilih Tanggal Riwayat</span>
+
+            <!-- Prominent Kalender Button (Teal Outline/Tint) -->
+            <button type="button" id="btn-open-calendar" onclick="toggleCalendar()"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-[#EAF3F2] hover:bg-[#DCECE9] active:scale-95 transition border border-[#1F655E]/25 px-3 py-1.5 text-[12px] font-bold text-[#1F655E] whitespace-nowrap">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                <line x1="16" y1="2" x2="16" y2="6"/>
+                <line x1="8" y1="2" x2="8" y2="6"/>
+                <line x1="3" y1="10" x2="21" y2="10"/>
+              </svg>
+              <span id="strip-month-label">Des 2026</span>
+            </button>
+          </div>
+
+          <!-- 5-Day Strip Controls -->
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="strip-prev-btn" onclick="shiftStrip(-5)" aria-label="5 hari sebelumnya"
+              class="w-8 h-12 rounded-xl border border-[#E5E7EB] bg-[#F8FAF9] hover:bg-[#EEF2F0] active:scale-95 disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center text-[#4A5651] shrink-0 transition">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+
+            <div id="five-day-strip" class="flex-1 grid grid-cols-5 gap-1.5"></div>
+
+            <button type="button" id="strip-next-btn" onclick="shiftStrip(5)" aria-label="5 hari berikutnya"
+              class="w-8 h-12 rounded-xl border border-[#E5E7EB] bg-[#F8FAF9] hover:bg-[#EEF2F0] active:scale-95 disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center text-[#4A5651] shrink-0 transition">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+          </div>
+
+          <!-- ================================================= -->
+          <!-- DESKTOP FLOATING POPOVER CALENDAR (ANCHORED)      -->
+          <!-- ================================================= -->
+          <div id="desktop-calendar-popover" class="hidden absolute right-0 top-[54px] z-40 w-[356px] rounded-2xl bg-white border border-[#E5E7EB] shadow-2xl popover-animate overflow-hidden">
+            <div id="desktop-calendar-mount"></div>
+          </div>
+        </section>
+
+        <!-- LIVE CHART CARD -->
+        <section class="bg-white rounded-2xl border border-[#E5E7EB] p-4 sm:p-5 space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-[#5F6B66]">Riwayat Tinggi Muka Air</p>
+              <h2 id="chart-date-title" class="text-[16px] font-extrabold text-[#181D1B] mt-0.5">Sabtu, 26 Desember 2026</h2>
+            </div>
+            <span id="chart-peak-badge" class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold border whitespace-nowrap">
+              <span class="w-2 h-2 rounded-full"></span>
+              <span>Puncak Normal</span>
+            </span>
+          </div>
+
+          <!-- Chart Legend -->
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] font-semibold text-[#4A5651]">
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-[3px] rounded-full bg-[#1F655E]"></span>P2C</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-[2.5px] rounded-full bg-[#E56B00]"></span>Hulu Cikeas</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-[2.5px] rounded-full bg-[#2563EB]"></span>Hulu Cileungsi</span>
+          </div>
+
+          <!-- Dynamic SVG Line Chart -->
+          <div class="w-full select-none pt-1">
+            <svg id="tma-chart-svg" viewBox="0 0 560 205" class="w-full h-auto overflow-visible" role="img" aria-label="Grafik TMA Harian"></svg>
+          </div>
+
+          <!-- 3 Compact Metric Pills (JetBrains Mono) -->
+          <div class="grid grid-cols-3 gap-2 pt-1">
+            <div class="rounded-xl bg-[#F8FAF9] border border-[#E5E7EB] p-2.5">
+              <p class="text-[10.5px] font-semibold text-[#5F6B66] truncate">Hulu Cileungsi</p>
+              <p id="metric-cileungsi" class="text-[16px] font-bold font-mono text-[#181D1B] mt-0.5">80 <span class="text-[10.5px] font-sans font-medium text-[#5F6B66]">cm</span></p>
+            </div>
+            <div class="rounded-xl bg-[#F8FAF9] border border-[#E5E7EB] p-2.5">
+              <p class="text-[10.5px] font-semibold text-[#5F6B66] truncate">Hulu Cikeas</p>
+              <p id="metric-cikeas" class="text-[16px] font-bold font-mono text-[#181D1B] mt-0.5">145 <span class="text-[10.5px] font-sans font-medium text-[#5F6B66]">cm</span></p>
+            </div>
+            <div class="rounded-xl bg-[#EAF3F2]/60 border border-[#1F655E]/20 p-2.5">
+              <p class="text-[10.5px] font-bold text-[#1F655E] truncate">P2C (Puncak)</p>
+              <p id="metric-p2c" class="text-[16px] font-bold font-mono text-[#1F655E] mt-0.5">190 <span class="text-[10.5px] font-sans font-medium text-[#1F655E]/80">cm</span></p>
+            </div>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- ===================================================== -->
+      <!-- MOBILE BOTTOM SHEET MODAL (ANDROID & iOS UNIFIED)     -->
+      <!-- ===================================================== -->
+      <div id="mobile-calendar-backdrop" onclick="handleBackdropClick(event)"
+        class="hidden absolute inset-0 z-40 items-end justify-center bg-black/45 backdrop-blur-[2px]">
+        <div class="sheet-animate w-full rounded-t-3xl bg-white shadow-2xl overflow-hidden pb-safe">
+          <!-- Top Drag Handle Pill -->
+          <div class="pt-3 pb-1 flex justify-center">
+            <div class="w-10 h-1 rounded-full bg-gray-300"></div>
+          </div>
+          <div id="mobile-calendar-mount"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Desktop Click-Outside Backdrop (transparent) -->
+  <div id="desktop-popover-backdrop" onclick="closeCalendar()" class="hidden fixed inset-0 z-30"></div>
+
+  <script>
+    // =========================================================
+    // 1. CONSTANTS & HISTORICAL FLOOD DATA (OKT – DES 2026)
+    // =========================================================
+    const TODAY_KEY = '2026-12-26'; // Sabtu, 26 Desember 2026
+    const MIN_YEAR = 2026, MIN_MONTH = 9;  // Oktober 2026 (0-indexed: 9)
+    const MAX_YEAR = 2026, MAX_MONTH = 11; // Desember 2026 (0-indexed: 11)
+
+    const MONTH_NAMES = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const DAY_NAMES = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const DAY_SHORT = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+
+    const STATUS_META = {
+      normal: { label: 'Normal', dot: '#168055', badgeBg: 'bg-[#ECFDF5]', badgeBorder: 'border-[#A7F3D0]', badgeText: 'text-[#168055]' },
+      siaga3: { label: 'Siaga 3', dot: '#D99B00', badgeBg: 'bg-[#FEF9E7]', badgeBorder: 'border-[#FDE68A]', badgeText: 'text-[#92400E]' },
+      siaga2: { label: 'Siaga 2', dot: '#E56B00', badgeBg: 'bg-[#FFF7ED]', badgeBorder: 'border-[#FDBA74]', badgeText: 'text-[#C2410C]' },
+      siaga1: { label: 'Siaga 1', dot: '#C81E1E', badgeBg: 'bg-[#FEF2F2]', badgeBorder: 'border-[#FECACA]', badgeText: 'text-[#C81E1E]' },
+    };
+
+    // Curated historical alert levels (most days Normal, some Siaga 3, few Siaga 2, 2 Siaga 1)
+    const ALERT_OVERRIDES = {
+      // Desember 2026
+      '2026-12-24': { level: 'siaga2', peakStation: 'Cikeas', peakVal: 285 },
+      '2026-12-23': { level: 'siaga3', peakStation: 'P2C', peakVal: 380 },
+      '2026-12-19': { level: 'siaga3', peakStation: 'Cileungsi', peakVal: 145 },
+      '2026-12-14': { level: 'siaga1', peakStation: 'P2C', peakVal: 575 },
+      '2026-12-13': { level: 'siaga2', peakStation: 'Cikeas', peakVal: 310 },
+      '2026-12-07': { level: 'siaga3', peakStation: 'P2C', peakVal: 365 },
+      '2026-12-02': { level: 'siaga3', peakStation: 'Cikeas', peakVal: 230 },
+      // November 2026
+      '2026-11-28': { level: 'siaga3', peakStation: 'P2C', peakVal: 370 },
+      '2026-11-22': { level: 'siaga2', peakStation: 'P2C', peakVal: 480 },
+      '2026-11-21': { level: 'siaga1', peakStation: 'P2C', peakVal: 590 },
+      '2026-11-15': { level: 'siaga3', peakStation: 'Cileungsi', peakVal: 150 },
+      '2026-11-09': { level: 'siaga2', peakStation: 'Cikeas', peakVal: 295 },
+      '2026-11-04': { level: 'siaga3', peakStation: 'P2C', peakVal: 360 },
+      // Oktober 2026
+      '2026-10-27': { level: 'siaga2', peakStation: 'Cikeas', peakVal: 275 },
+      '2026-10-18': { level: 'siaga3', peakStation: 'P2C', peakVal: 375 },
+      '2026-10-11': { level: 'siaga3', peakStation: 'Cileungsi', peakVal: 135 },
+    };
+
+    const HOURS = ['06.00', '09.00', '12.00', '15.00', '18.00', '21.00', '23.00'];
+
+    function toKey(y, m, d) {
+      return y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+    }
+
+    function parseKey(key) {
+      const [y, m, d] = key.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function isFutureDate(key) {
+      return key > TODAY_KEY;
+    }
+
+    // Deterministic realistic hourly TMA generator per date
+    function getDayData(key) {
+      const dt = parseKey(key);
+      const seed = dt.getDate() * 13 + (dt.getMonth() + 1) * 7;
+      const ov = ALERT_OVERRIDES[key];
+      const level = ov ? ov.level : 'normal';
+
+      let baseCil = 65 + (seed % 25);
+      let baseCik = 115 + (seed % 35);
+      let baseP2c = 155 + (seed % 45);
+
+      let cilSeries = HOURS.map((_, i) => baseCil + Math.round(Math.sin(i * 0.9 + seed) * 12));
+      let cikSeries = HOURS.map((_, i) => baseCik + Math.round(Math.cos(i * 0.8 + seed) * 18));
+      let p2cSeries = HOURS.map((_, i) => baseP2c + Math.round(Math.sin(i * 0.7 + seed) * 24));
+
+      if (level === 'siaga3') {
+        cilSeries = [80, 95, 115, 145, 130, 110, 95];
+        cikSeries = [140, 160, 195, 225, 210, 180, 160];
+        p2cSeries = [190, 220, 290, 365, 380, 330, 285];
+      } else if (level === 'siaga2') {
+        cilSeries = [90, 110, 135, 155, 140, 120, 105];
+        cikSeries = [150, 185, 240, 285, 270, 225, 190];
+        p2cSeries = [210, 260, 345, 455, 480, 410, 340];
+      } else if (level === 'siaga1') {
+        cilSeries = [110, 150, 215, 255, 230, 185, 150];
+        cikSeries = [170, 230, 320, 370, 345, 280, 230];
+        p2cSeries = [240, 330, 460, 575, 590, 495, 410];
+      }
+
+      const maxCil = Math.max(...cilSeries);
+      const maxCik = Math.max(...cikSeries);
+      const maxP2c = Math.max(...p2cSeries);
+
+      const peakStation = ov ? ov.peakStation : 'P2C';
+      const peakVal = ov ? ov.peakVal : maxP2c;
+
+      return {
+        key,
+        dateObj: dt,
+        level,
+        peakStation,
+        peakVal,
+        maxCil,
+        maxCik,
+        maxP2c,
+        cilSeries,
+        cikSeries,
+        p2cSeries,
+      };
+    }
+
+    function formatLongDate(key) {
+      const dt = parseKey(key);
+      return DAY_NAMES[dt.getDay()] + ', ' + dt.getDate() + ' ' + MONTH_NAMES[dt.getMonth()] + ' ' + dt.getFullYear();
+    }
+
+    function formatShortDate(key) {
+      const dt = parseKey(key);
+      return DAY_SHORT[dt.getDay()] + ', ' + dt.getDate() + ' ' + MONTH_SHORT[dt.getMonth()] + ' ' + dt.getFullYear();
+    }
+
+    // =========================================================
+    // 2. APPLICATION STATE
+    // =========================================================
+    let viewMode = 'mobile';           // 'mobile' | 'desktop'
+    let uxMode = 'preview';            // 'preview' | 'instant'
+    let selectedDate = TODAY_KEY;      // Confirmed date shown in chart
+    let previewDate = TODAY_KEY;       // Highlighted date inside calendar (for Preview + Terapkan)
+    let calYear = 2026;
+    let calMonth = 11;                 // Desember 2026
+    let stripEndDate = TODAY_KEY;      // Rightmost date in the 5-day strip
+    let isCalendarOpen = true;         // Open by default so user immediately sees the design
+    let toastTimer = null;
+
+    // =========================================================
+    // 3. SIMULATOR CONTROLS
+    // =========================================================
+    window.setViewMode = function(mode) {
+      viewMode = mode;
+      const shell = document.getElementById('app-shell');
+      const btnMob = document.getElementById('sim-view-mobile');
+      const btnDesk = document.getElementById('sim-view-desktop');
+
+      if (mode === 'mobile') {
+        shell.className = 'w-full max-w-[390px] min-h-[780px] rounded-[28px] shadow-xl border border-gray-200 overflow-hidden relative bg-[#F4F6F5] flex flex-col transition-all duration-200';
+        btnMob.className = 'px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold transition bg-[#1F655E] text-white shadow-sm whitespace-nowrap';
+        btnDesk.className = 'px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold transition text-white/75 hover:text-white whitespace-nowrap';
+      } else {
+        shell.className = 'w-full max-w-[820px] min-h-[640px] rounded-2xl shadow-xl border border-gray-200 overflow-visible relative bg-[#F4F6F5] flex flex-col transition-all duration-200';
+        btnDesk.className = 'px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold transition bg-[#1F655E] text-white shadow-sm whitespace-nowrap';
+        btnMob.className = 'px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold transition text-white/75 hover:text-white whitespace-nowrap';
+      }
+
+      renderCalendarContainers();
+    };
+
+    window.setUxMode = function(mode) {
+      uxMode = mode;
+      const btnPrev = document.getElementById('sim-ux-preview');
+      const btnInst = document.getElementById('sim-ux-instant');
+
+      btnPrev.className = mode === 'preview'
+        ? 'px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold transition bg-white text-[#181D1B] shadow-sm whitespace-nowrap'
+        : 'px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold transition text-white/75 hover:text-white whitespace-nowrap';
+
+      btnInst.className = mode === 'instant'
+        ? 'px-2.5 py-1.5 rounded-lg text-[11.5px] font-bold transition bg-white text-[#181D1B] shadow-sm whitespace-nowrap'
+        : 'px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold transition text-white/75 hover:text-white whitespace-nowrap';
+
+      if (isCalendarOpen) renderCalendarUI();
+    };
+
+    // =========================================================
+    // 4. DATE STRIP & LIVE CHART RENDERING
+    // =========================================================
+    function renderDateStrip() {
+      const endDt = parseKey(stripEndDate);
+      const days = [];
+      for (let i = 4; i >= 0; i--) {
+        const d = new Date(endDt.getFullYear(), endDt.getMonth(), endDt.getDate() - i);
+        days.push(toKey(d.getFullYear(), d.getMonth(), d.getDate()));
+      }
+
+      const selDt = parseKey(selectedDate);
+      document.getElementById('strip-month-label').textContent = MONTH_SHORT[selDt.getMonth()] + ' ' + selDt.getFullYear();
+
+      const stripEl = document.getElementById('five-day-strip');
+      stripEl.innerHTML = days.map(function(key) {
+        const data = getDayData(key);
+        const st = STATUS_META[data.level];
+        const isSel = key === selectedDate;
+        const isToday = key === TODAY_KEY;
+
+        const btnCls = isSel
+          ? 'bg-[#1F655E] border-[#1F655E] text-white shadow-sm'
+          : (isToday
+              ? 'bg-white border-[#1F655E]/50 text-[#1F655E] hover:bg-[#EAF3F2]/60'
+              : 'bg-[#F8FAF9] border-[#E5E7EB] text-[#181D1B] hover:bg-[#EEF2F0]');
+
+        const dayLabelCls = isSel ? 'text-white/80' : 'text-[#5F6B66]';
+        const dotColor = isSel ? '#FFFFFF' : st.dot;
+
+        return '<button type="button" onclick="selectDateDirectly(\'' + key + '\')" class="h-12 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition active:scale-95 ' + btnCls + '">' +
+          '<span class="text-[10px] font-semibold leading-none ' + dayLabelCls + '">' + DAY_SHORT[data.dateObj.getDay()] + '</span>' +
+          '<span class="text-[13px] font-extrabold font-mono leading-tight">' + data.dateObj.getDate() + '</span>' +
+          '<span class="w-1.5 h-1.5 rounded-full" style="background:' + dotColor + ';"></span>' +
+        '</button>';
+      }).join('');
+
+      // Disable next arrow if stripEndDate is already today
+      document.getElementById('strip-next-btn').disabled = stripEndDate >= TODAY_KEY;
+      document.getElementById('strip-prev-btn').disabled = days[0] <= '2026-10-01';
+    }
+
+    window.shiftStrip = function(delta) {
+      const endDt = parseKey(stripEndDate);
+      const nextDt = new Date(endDt.getFullYear(), endDt.getMonth(), endDt.getDate() + delta);
+      let nextKey = toKey(nextDt.getFullYear(), nextDt.getMonth(), nextDt.getDate());
+      if (nextKey > TODAY_KEY) nextKey = TODAY_KEY;
+      if (nextKey < '2026-10-05') nextKey = '2026-10-05';
+      stripEndDate = nextKey;
+      renderDateStrip();
+    };
+
+    window.selectDateDirectly = function(key) {
+      if (isFutureDate(key)) return;
+      selectedDate = key;
+      previewDate = key;
+      const dt = parseKey(key);
+      calYear = dt.getFullYear();
+      calMonth = dt.getMonth();
+      renderDateStrip();
+      renderChart();
+      showToast('Menampilkan grafik ' + formatShortDate(key));
+    };
+
+    function renderChart() {
+      const data = getDayData(selectedDate);
+      const st = STATUS_META[data.level];
+
+      document.getElementById('chart-date-title').textContent = formatLongDate(selectedDate);
+
+      // Update badges
+      const badgeHtml = '<span class="w-2 h-2 rounded-full" style="background:' + st.dot + ';"></span><span>' + st.label + '</span>';
+      const headerBadge = document.getElementById('header-peak-badge');
+      headerBadge.className = 'shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold border whitespace-nowrap ' + st.badgeBg + ' ' + st.badgeBorder + ' ' + st.badgeText;
+      headerBadge.innerHTML = badgeHtml;
+
+      const chartBadge = document.getElementById('chart-peak-badge');
+      chartBadge.className = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold border whitespace-nowrap ' + st.badgeBg + ' ' + st.badgeBorder + ' ' + st.badgeText;
+      chartBadge.innerHTML = '<span class="w-2 h-2 rounded-full" style="background:' + st.dot + ';"></span><span>Puncak ' + st.label + '</span>';
+
+      // Update 3 metric pills
+      document.getElementById('metric-cileungsi').innerHTML = data.maxCil + ' <span class="text-[10.5px] font-sans font-medium text-[#5F6B66]">cm</span>';
+      document.getElementById('metric-cikeas').innerHTML = data.maxCik + ' <span class="text-[10.5px] font-sans font-medium text-[#5F6B66]">cm</span>';
+      document.getElementById('metric-p2c').innerHTML = data.maxP2c + ' <span class="text-[10.5px] font-sans font-medium text-[#1F655E]/80">cm</span>';
+
+      // Build SVG Chart
+      const svg = document.getElementById('tma-chart-svg');
+      const W = 560, H = 205;
+      const PAD = { top: 16, right: 16, bottom: 26, left: 36 };
+      const PW = W - PAD.left - PAD.right;
+      const PH = H - PAD.top - PAD.bottom;
+      const MAXY = 650;
+
+      const gx = (i) => PAD.left + (i / (HOURS.length - 1)) * PW;
+      const gy = (v) => PAD.top + PH - (Math.min(v, MAXY) / MAXY) * PH;
+
+      let out = '';
+
+      // Horizontal reference lines
+      [0, 200, 350, 550].forEach(function(tk) {
+        const y = gy(tk);
+        let stroke = '#ECEFED', dash = '';
+        if (tk === 350) { stroke = '#D99B00'; dash = '4,4'; }
+        else if (tk === 550) { stroke = '#C81E1E'; dash = '4,4'; }
+        out += '<line x1="' + PAD.left + '" y1="' + y + '" x2="' + (W - PAD.right) + '" y2="' + y + '" stroke="' + stroke + '" stroke-width="1.1"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + ' />';
+        out += '<text x="' + (PAD.left - 8) + '" y="' + (y + 3.5) + '" text-anchor="end" font-size="10.5" font-family="JetBrains Mono, monospace" fill="#7D8E89">' + tk + '</text>';
+      });
+
+      const makePts = (arr) => arr.map((v, i) => gx(i).toFixed(1) + ',' + gy(v).toFixed(1)).join(' ');
+
+      // Soft area under P2C
+      const p2cPts = makePts(data.p2cSeries);
+      out += '<polygon points="' + p2cPts + ' ' + gx(HOURS.length - 1).toFixed(1) + ',' + gy(0).toFixed(1) + ' ' + gx(0).toFixed(1) + ',' + gy(0).toFixed(1) + '" fill="#1F655E" fill-opacity="0.07" />';
+
+      // Polylines
+      out += '<polyline fill="none" stroke="#2563EB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="' + makePts(data.cilSeries) + '" />';
+      out += '<polyline fill="none" stroke="#E56B00" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="' + makePts(data.cikSeries) + '" />';
+      out += '<polyline fill="none" stroke="#1F655E" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" points="' + p2cPts + '" />';
+
+      // Points + X-axis labels
+      HOURS.forEach(function(hr, i) {
+        const cx = gx(i);
+        out += '<circle cx="' + cx + '" cy="' + gy(data.cilSeries[i]) + '" r="3" fill="#fff" stroke="#2563EB" stroke-width="1.8" />';
+        out += '<circle cx="' + cx + '" cy="' + gy(data.cikSeries[i]) + '" r="3" fill="#fff" stroke="#E56B00" stroke-width="1.8" />';
+        out += '<circle cx="' + cx + '" cy="' + gy(data.p2cSeries[i]) + '" r="3.6" fill="#1F655E" stroke="#fff" stroke-width="1.8" />';
+        out += '<text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10.5" font-family="JetBrains Mono, monospace" fill="#7D8E89">' + hr + '</text>';
+      });
+
+      svg.innerHTML = out;
+    }
+
+    // =========================================================
+    // 5. CUSTOM CALENDAR COMPONENT (UNIFIED ANDROID & iOS)
+    // =========================================================
+    window.openCalendar = function() {
+      isCalendarOpen = true;
+      previewDate = selectedDate;
+      const dt = parseKey(selectedDate);
+      calYear = dt.getFullYear();
+      calMonth = dt.getMonth();
+      renderCalendarContainers();
+    };
+
+    window.closeCalendar = function() {
+      isCalendarOpen = false;
+      renderCalendarContainers();
+    };
+
+    window.toggleCalendar = function() {
+      if (isCalendarOpen) closeCalendar();
+      else openCalendar();
+    };
+
+    window.handleBackdropClick = function(e) {
+      if (e.target.id === 'mobile-calendar-backdrop') closeCalendar();
+    };
+
+    function renderCalendarContainers() {
+      const mobBackdrop = document.getElementById('mobile-calendar-backdrop');
+      const deskPopover = document.getElementById('desktop-calendar-popover');
+      const deskBackdrop = document.getElementById('desktop-popover-backdrop');
+
+      mobBackdrop.classList.add('hidden');
+      mobBackdrop.classList.remove('flex');
+      deskPopover.classList.add('hidden');
+      deskBackdrop.classList.add('hidden');
+
+      if (!isCalendarOpen) return;
+
+      renderCalendarUI();
+
+      if (viewMode === 'mobile') {
+        mobBackdrop.classList.remove('hidden');
+        mobBackdrop.classList.add('flex');
+      } else {
+        deskPopover.classList.remove('hidden');
+        deskBackdrop.classList.remove('hidden');
+      }
+    }
+
+    window.changeCalendarMonth = function(delta) {
+      let nextM = calMonth + delta;
+      let nextY = calYear;
+      if (nextM < 0) { nextM = 11; nextY--; }
+      if (nextM > 11) { nextM = 0; nextY++; }
+
+      if (nextY < MIN_YEAR || (nextY === MIN_YEAR && nextM < MIN_MONTH)) return;
+      if (nextY > MAX_YEAR || (nextY === MAX_YEAR && nextM > MAX_MONTH)) return;
+
+      calYear = nextY;
+      calMonth = nextM;
+      renderCalendarUI();
+    };
+
+    window.jumpToToday = function() {
+      calYear = 2026;
+      calMonth = 11;
+      if (uxMode === 'instant') {
+        applySelectedDate(TODAY_KEY);
+      } else {
+        previewDate = TODAY_KEY;
+        renderCalendarUI();
+      }
+    };
+
+    window.onCalendarDayTap = function(key) {
+      if (isFutureDate(key)) return;
+      if (uxMode === 'instant') {
+        applySelectedDate(key);
+      } else {
+        previewDate = key;
+        renderCalendarUI();
+      }
+    };
+
+    window.confirmPreviewDate = function() {
+      applySelectedDate(previewDate);
+    };
+
+    function applySelectedDate(key) {
+      selectedDate = key;
+      previewDate = key;
+
+      // Sync 5-day strip so selectedDate is visible
+      if (key > stripEndDate) {
+        stripEndDate = key;
+      } else {
+        const endDt = parseKey(stripEndDate);
+        const startDt = new Date(endDt.getFullYear(), endDt.getMonth(), endDt.getDate() - 4);
+        const startKey = toKey(startDt.getFullYear(), startDt.getMonth(), startDt.getDate());
+        if (key < startKey) {
+          // Put selectedDate as rightmost or center
+          const selDt = parseKey(key);
+          const newEnd = new Date(selDt.getFullYear(), selDt.getMonth(), selDt.getDate() + 2);
+          let newEndKey = toKey(newEnd.getFullYear(), newEnd.getMonth(), newEnd.getDate());
+          if (newEndKey > TODAY_KEY) newEndKey = TODAY_KEY;
+          stripEndDate = newEndKey;
+        }
+      }
+
+      closeCalendar();
+      renderDateStrip();
+      renderChart();
+      showToast('Grafik diperbarui: ' + formatShortDate(key));
+    }
+
+    function renderCalendarUI() {
+      const mountId = viewMode === 'mobile' ? 'mobile-calendar-mount' : 'desktop-calendar-mount';
+      const mountEl = document.getElementById(mountId);
+
+      const canPrev = !(calYear === MIN_YEAR && calMonth === MIN_MONTH);
+      const canNext = !(calYear === MAX_YEAR && calMonth === MAX_MONTH);
+
+      const firstDayOfWeek = new Date(calYear, calMonth, 1).getDay(); // 0 = Min
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      const activeKey = uxMode === 'preview' ? previewDate : selectedDate;
+
+      let cellsHtml = '';
+      for (let i = 0; i < firstDayOfWeek; i++) {
+        cellsHtml += '<div class="h-[44px]"></div>';
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const key = toKey(calYear, calMonth, d);
+        const future = isFutureDate(key);
+        const isSel = key === activeKey;
+        const isToday = key === TODAY_KEY;
+
+        if (future) {
+          cellsHtml +=
+            '<button type="button" disabled class="h-[44px] w-full rounded-xl flex flex-col items-center justify-center text-slate-300 cursor-not-allowed select-none">' +
+              '<span class="text-[13.5px] font-medium font-mono leading-none">' + d + '</span>' +
+              '<span class="w-[5px] h-[5px] mt-1"></span>' +
+            '</button>';
+        } else {
+          const dayInfo = getDayData(key);
+          const st = STATUS_META[dayInfo.level];
+
+          let btnCls = 'text-[#181D1B] hover:bg-[#F4F6F5]';
+          let dotColor = st.dot;
+
+          if (isSel) {
+            btnCls = 'bg-[#1F655E] text-white shadow-sm';
+            dotColor = '#FFFFFF';
+          } else if (isToday) {
+            btnCls = 'ring-[1.5px] ring-[#1F655E] text-[#1F655E] bg-[#EAF3F2]/40 hover:bg-[#EAF3F2]';
+          }
+
+          cellsHtml +=
+            '<button type="button" onclick="onCalendarDayTap(\'' + key + '\')" class="h-[44px] w-full rounded-xl flex flex-col items-center justify-center transition active:scale-95 ' + btnCls + '">' +
+              '<span class="text-[13.5px] ' + (isSel || isToday ? 'font-extrabold' : 'font-semibold') + ' font-mono leading-none">' + d + '</span>' +
+              '<span class="w-[5px] h-[5px] rounded-full mt-1" style="background:' + dotColor + ';"></span>' +
+            '</button>';
+        }
+      }
+
+      // Preview + Terapkan Footer
+      let footerHtml = '';
+      if (uxMode === 'preview') {
+        const pv = getDayData(previewDate);
+        const pvSt = STATUS_META[pv.level];
+        footerHtml =
+          '<div class="pt-3 mt-2 border-t border-[#E5E7EB] space-y-2.5">' +
+            '<div class="rounded-xl bg-[#F4F6F5] border border-[#E5E7EB] px-3 py-2.5 flex items-center justify-between gap-2">' +
+              '<div class="min-w-0">' +
+                '<p class="text-[12px] font-extrabold text-[#181D1B] truncate">' + formatShortDate(previewDate) + '</p>' +
+                '<p class="text-[11px] font-medium text-[#5F6B66] mt-0.5 truncate">Puncak <strong style="color:' + pvSt.dot + ';">' + pvSt.label + '</strong> · ' + pv.peakStation + ' <span class="font-mono font-bold text-[#181D1B]">' + pv.peakVal + ' cm</span></p>' +
+              '</div>' +
+              '<span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:' + pvSt.dot + ';"></span>' +
+            '</div>' +
+            '<button type="button" onclick="confirmPreviewDate()" class="w-full rounded-xl bg-[#1F655E] hover:bg-[#174E48] active:scale-[0.99] transition py-3 px-4 text-[13.5px] font-bold text-white shadow-sm">Lihat Grafik</button>' +
+          '</div>';
+      }
+
+      mountEl.innerHTML =
+        '<div class="p-4 space-y-3">' +
+          // Header: Month/Year + Arrows + Hari Ini
+          '<div class="flex items-center justify-between gap-2">' +
+            '<div class="flex items-center gap-1">' +
+              '<button type="button" onclick="changeCalendarMonth(-1)" ' + (canPrev ? '' : 'disabled') + ' aria-label="Bulan sebelumnya" class="w-8 h-8 rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F4F6F5] disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-[#181D1B] transition">' +
+                '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>' +
+              '</button>' +
+              '<span class="px-2 text-[14.5px] font-extrabold text-[#181D1B] min-w-[126px] text-center">' + MONTH_NAMES[calMonth] + ' ' + calYear + '</span>' +
+              '<button type="button" onclick="changeCalendarMonth(1)" ' + (canNext ? '' : 'disabled') + ' aria-label="Bulan berikutnya" class="w-8 h-8 rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F4F6F5] disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-[#181D1B] transition">' +
+                '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>' +
+              '</button>' +
+            '</div>' +
+
+            '<div class="flex items-center gap-1.5">' +
+              '<button type="button" onclick="jumpToToday()" class="rounded-full bg-[#EAF3F2] hover:bg-[#DCECE9] px-2.5 py-1 text-[11px] font-bold text-[#1F655E] transition whitespace-nowrap">Hari Ini</button>' +
+              '<button type="button" onclick="closeCalendar()" aria-label="Tutup kalender" class="w-7 h-7 rounded-full bg-[#F4F6F5] hover:bg-gray-200 text-[#5F6B66] flex items-center justify-center font-bold text-sm">×</button>' +
+            '</div>' +
+          '</div>' +
+
+          // Weekday Header
+          '<div class="grid grid-cols-7 text-center pt-1">' +
+            DAY_SHORT.map((d) => '<span class="text-[11px] font-bold text-[#7D8E89]">' + d + '</span>').join('') +
+          '</div>' +
+
+          // Calendar Grid (44x44px touch targets)
+          '<div class="grid grid-cols-7 gap-1">' + cellsHtml + '</div>' +
+
+          // Compact Legend Row
+          '<div class="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 pt-1 text-[11px] font-semibold text-[#5F6B66]">' +
+            '<span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#168055]"></span>Normal</span>' +
+            '<span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#D99B00]"></span>Siaga 3</span>' +
+            '<span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#E56B00]"></span>Siaga 2</span>' +
+            '<span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#C81E1E]"></span>Siaga 1</span>' +
+          '</div>' +
+
+          footerHtml +
+        '</div>';
+    }
+
+    // =========================================================
+    // 6. TOAST & KEYBOARD ESCAPE
+    // =========================================================
+    function showToast(msg) {
+      const el = document.getElementById('app-toast');
+      document.getElementById('app-toast-text').textContent = msg;
+      el.classList.remove('opacity-0', 'translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function() {
+        el.classList.add('opacity-0', 'translate-y-2');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 2200);
+    }
+
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && isCalendarOpen) closeCalendar();
+    });
+
+    // =========================================================
+    // 7. INITIALIZE
+    // =========================================================
+    window.onload = function() {
+      renderDateStrip();
+      renderChart();
+      renderCalendarContainers();
+    };
+  </script>
+</body>
+</html>

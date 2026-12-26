@@ -8,7 +8,8 @@ import StationBarChart from "@/components/StationBarChart";
 import EmergencySheet from "@/components/EmergencySheet";
 import ShelterModal from "@/components/ShelterModal";
 import LocationPreviewMap from "@/components/LocationPreviewMap";
-import DatePickerModal from "@/components/DatePickerModal";
+import GrafikDatePicker from "@/components/GrafikDatePicker";
+import { buildCalendarSummaryMap } from "@/lib/calendarSummary";
 import { usePWAInstall } from "@/hooks/usePWAInstall";
 import { usePushNotification } from "@/hooks/usePushNotification";
 import {
@@ -274,7 +275,6 @@ export default function PantauApp() {
   // Grafik date strip & simulation state
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [stripStartDateKey, setStripStartDateKey] = useState<string | null>(null);
-  const [calendarOpen, setCalendarOpen] = useState(false);
   const [simOpen, setSimOpen] = useState(false);
   const [simMode, setSimMode] = useState(false);
   const [simCileungsi, setSimCileungsi] = useState(120);
@@ -517,7 +517,6 @@ export default function PantauApp() {
       !shareOpen &&
       !emergencyOpen &&
       !shelterModalOpen &&
-      !calendarOpen &&
       !softPromptOpen &&
       !iosGuideOpen &&
       !androidInstallOfferOpen
@@ -535,7 +534,6 @@ export default function PantauApp() {
     shareOpen,
     emergencyOpen,
     shelterModalOpen,
-    calendarOpen,
     softPromptOpen,
     iosGuideOpen,
     androidInstallOfferOpen,
@@ -625,6 +623,14 @@ export default function PantauApp() {
       return buildDailyChartGroups([status.latestReport]);
     }
     return buildDailyChartGroups(allReports);
+  }, [status?.history, status?.latestReport]);
+
+  const calendarSummaries = useMemo(() => {
+    const allReports = status?.history ?? [];
+    if (allReports.length === 0 && status?.latestReport) {
+      return buildCalendarSummaryMap([status.latestReport]);
+    }
+    return buildCalendarSummaryMap(allReports);
   }, [status?.history, status?.latestReport]);
 
   const maxDateKey = useMemo(() => {
@@ -1732,13 +1738,12 @@ export default function PantauApp() {
                       <path d="m9 18 6-6-6-6" />
                     </svg>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setCalendarOpen(true)}
-                    className="h-8 px-3 rounded-full bg-white border border-[#E5E9E7] text-[12px] font-semibold text-[#1F655E] hover:bg-[#EEF2F0] active:scale-95 transition"
-                  >
-                    Kalender
-                  </button>
+                  <GrafikDatePicker
+                    value={effectiveDateKey ?? ""}
+                    maxDateKey={maxDateKey}
+                    summaries={calendarSummaries}
+                    onSelect={handleSelectDateFromCalendar}
+                  />
                 </div>
               </div>
 
@@ -3188,15 +3193,6 @@ export default function PantauApp() {
           void pwaInstall.promptInstall();
         }}
         onClose={() => setAndroidInstallOfferOpen(false)}
-      />
-
-      <DatePickerModal
-        open={calendarOpen}
-        value={effectiveDateKey ?? ""}
-        maxDateKey={maxDateKey}
-        availableDateKeys={new Set(dailyChartGroups.map((g) => g.dateKey))}
-        onSelect={handleSelectDateFromCalendar}
-        onClose={() => setCalendarOpen(false)}
       />
       </div>
     </div>
