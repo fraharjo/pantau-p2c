@@ -231,7 +231,7 @@ function toWibDateKeyFromIso(iso: string): string {
 }
 
 function NavIcon({ id, active }: { id: TabId; active: boolean }) {
-  const stroke = active ? "#1F655E" : "#6B7772";
+  const stroke = "currentColor";
   const props = {
     width: 20,
     height: 20,
@@ -1688,7 +1688,7 @@ export default function PantauApp() {
                             setMapListTab("reports");
                             setTab("map");
                           }}
-                          className="text-[12px] font-bold text-[#1F655E] hover:underline whitespace-nowrap"
+                          className="text-[12px] font-bold text-[#171A21] hover:underline whitespace-nowrap"
                         >
                           Buka Peta Lengkap →
                         </button>
@@ -1795,7 +1795,7 @@ export default function PantauApp() {
                     type="button"
                     aria-label="5 hari sebelumnya"
                     onClick={() => handleShiftStrip(-5)}
-                    className="w-8 h-8 rounded-full bg-white border border-[#E5E9E7] flex items-center justify-center text-[#1F655E] hover:bg-[#EEF2F0] active:scale-95 transition"
+                    className="w-8 h-8 rounded-full glass-pill flex items-center justify-center text-[#171A21] hover:bg-white/95 cursor-pointer active:scale-95 transition"
                   >
                     <svg
                       width="15"
@@ -2145,13 +2145,13 @@ export default function PantauApp() {
                   onClick={() => setShowShelterLayer((v) => !v)}
                   className={`flex-1 lg:flex-none min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
                     showShelterLayer
-                      ? "bg-[#EEF6F4] text-[#1F655E] border-[#CDE3DE]"
+                      ? "glass-pill text-[#171A21]"
                       : "bg-[#F4F6F5] text-[#6B7772] border-[#E5EAE8]"
                   }`}
                 >
                   <span
                     className={`w-2.5 h-2.5 shrink-0 rounded-sm ${
-                      showShelterLayer ? "bg-[#1F655E]" : "bg-[#9CA3AF]"
+                      showShelterLayer ? "bg-[#15171C]" : "bg-[#9AA5B8]"
                     }`}
                   />
                   <span>Posko Evakuasi ({formatCap999(shelters.length)})</span>
@@ -2179,8 +2179,8 @@ export default function PantauApp() {
                         }}
                         className={`whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
                           active
-                            ? "bg-[#1F655E] text-white border-[#1F655E]"
-                            : "bg-[#F4F6F5] text-[#181D1B] border-[#E5EAE8] hover:border-[#1F655E]"
+                            ? "bg-[#15171C] text-white border-[#15171C] shadow-[0_6px_14px_-4px_rgba(21,23,28,0.4)]"
+                            : "glass-pill text-[#535E72] hover:bg-white/95"
                         }`}
                       >
                         {item.label}
@@ -2193,7 +2193,7 @@ export default function PantauApp() {
               <button
                 type="button"
                 onClick={() => setShelterModalOpen(true)}
-                className="hidden lg:inline-flex items-center rounded-xl bg-[#1F655E] hover:bg-[#174E48] px-3.5 py-2 text-xs font-bold text-white shadow-sm whitespace-nowrap transition-colors"
+                className="hidden lg:inline-flex items-center rounded-full bg-[#15171C] hover:bg-[#232730] px-4 py-2 text-xs font-bold text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer whitespace-nowrap transition-colors"
               >
                 + Usulkan Posko
               </button>
@@ -2233,7 +2233,7 @@ export default function PantauApp() {
                 {nearestFromUser && (
                   <div className="rounded-xl bg-[#EEF6F4] border border-[#BFDCD6] p-3 space-y-2 shrink-0">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11.5px] font-extrabold text-[#1F655E] flex items-center gap-1.5">
+                      <span className="text-[11.5px] font-extrabold text-[#171A21] flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-full bg-[#2563EB]" />
                         Lokasi Anda Terdeteksi
                       </span>
@@ -2261,7 +2261,7 @@ export default function PantauApp() {
                         href={`https://www.google.com/maps/dir/?api=1&destination=${nearestFromUser.nearestShelter.lat},${nearestFromUser.nearestShelter.lng}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="block w-full text-center rounded-lg bg-[#1F655E] hover:bg-[#174E48] py-1.5 text-[11.5px] font-bold text-white transition-colors"
+                        className="block w-full text-center rounded-full bg-[#15171C] hover:bg-[#232730] py-2 shadow-sm cursor-pointer text-[11.5px] font-bold text-white transition-colors"
                       >
                         Rute Posko Terdekat →
                       </a>
@@ -2286,7 +2286,7 @@ export default function PantauApp() {
                     onClick={() => setMapListTab("shelters")}
                     className={`min-h-[38px] px-2 rounded-lg text-[11px] sm:text-xs font-bold whitespace-nowrap transition-colors ${
                       mapListTab === "shelters"
-                        ? "bg-white text-[#1F655E] shadow-sm"
+                        ? "bg-[#15171C] text-white shadow-sm"
                         : "text-[#6B7772] hover:text-[#181D1B]"
                     }`}
                   >
@@ -2305,7 +2305,7 @@ export default function PantauApp() {
                         setMapPage(1);
                       }}
                       placeholder="Cari lokasi laporan..."
-                      className="w-full min-h-[38px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] px-3 text-xs text-[#181D1B] focus:outline-none focus:border-[#1F655E] focus:bg-white shrink-0"
+                      className="w-full min-h-[38px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] px-3 text-xs text-[#181D1B] focus:outline-none focus:border-[#15171C]/40 focus:bg-white shrink-0"
                     />
 
                     {/* Mobile 1-line date filter */}
@@ -2328,8 +2328,8 @@ export default function PantauApp() {
                             }}
                             className={`whitespace-nowrap shrink-0 min-h-[36px] px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
                               active
-                                ? "bg-[#1F655E] text-white border-[#1F655E]"
-                                : "bg-[#F4F6F5] text-[#181D1B] border-[#E5EAE8] hover:border-[#1F655E]"
+                                ? "bg-[#15171C] text-white border-[#15171C] shadow-[0_6px_14px_-4px_rgba(21,23,28,0.4)]"
+                                : "glass-pill text-[#535E72] hover:bg-white/95"
                             }`}
                           >
                             {item.label}
@@ -2358,7 +2358,7 @@ export default function PantauApp() {
                                 seq: Date.now(),
                               })
                             }
-                            className="w-full text-left rounded-xl border border-[#E5EAE8] bg-[#F4F6F5]/60 hover:border-[#1F655E] p-3 transition-colors"
+                            className="w-full text-left rounded-xl border border-[#E5EAE8] bg-[#F4F6F5]/60 hover:border-[#15171C]/40 p-3 transition-colors"
                           >
                             <div className="flex items-start justify-between gap-2">
                               <span className="text-xs font-bold text-[#181D1B] break-words min-w-0">
@@ -2416,7 +2416,7 @@ export default function PantauApp() {
                   <button
                     type="button"
                     onClick={() => setShelterModalOpen(true)}
-                    className="w-full min-h-[42px] rounded-xl border border-dashed border-[#1F655E] bg-[#EEF6F4] hover:bg-[#E2EFEA] text-[#1F655E] text-xs font-bold transition-colors"
+                    className="w-full min-h-[42px] rounded-full glass-pill hover:bg-white/95 text-[#171A21] cursor-pointer text-xs font-bold transition-colors"
                   >
                     + Usulkan Posko Evakuasi
                   </button>
@@ -2459,7 +2459,7 @@ export default function PantauApp() {
                             </div>
 
                             <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-[#4B5853]">
-                              <span className="font-semibold text-[#1F655E]">
+                              <span className="font-semibold text-[#171A21]">
                                 {formatDistanceFromP2c(s.lat, s.lng)}
                               </span>
                               {s.pic && <span>· PIC: {s.pic}</span>}
@@ -2490,7 +2490,7 @@ export default function PantauApp() {
                                     seq: Date.now(),
                                   });
                                 }}
-                                className="flex-1 min-h-[36px] rounded-lg bg-white border border-[#E5EAE8] hover:border-[#1F655E] text-[#181D1B] text-[11px] font-bold transition-colors"
+                                className="flex-1 min-h-[36px] rounded-lg bg-white border border-[#E5EAE8] hover:border-[#15171C]/40 text-[#181D1B] text-[11px] font-bold transition-colors"
                               >
                                 Lihat di Peta
                               </button>
@@ -2498,7 +2498,7 @@ export default function PantauApp() {
                                 href={`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="flex-1 min-h-[36px] rounded-lg bg-[#1F655E] hover:bg-[#18524C] text-white text-[11px] font-bold flex items-center justify-center transition-colors"
+                                className="flex-1 min-h-[36px] rounded-full bg-[#15171C] hover:bg-[#232730] text-white shadow-sm cursor-pointer text-[11px] font-bold flex items-center justify-center transition-colors"
                               >
                                 Rute
                               </a>
@@ -2553,7 +2553,7 @@ export default function PantauApp() {
                     href="https://x.com/kp2c_info"
                     target="_blank"
                     rel="noreferrer"
-                    className="text-xs font-semibold text-[#1F655E] hover:underline"
+                    className="text-xs font-semibold text-[#171A21] hover:underline"
                   >
                     @kp2c_info
                   </a>
@@ -2562,7 +2562,7 @@ export default function PantauApp() {
                   type="button"
                   onClick={handleCopyRaw}
                   disabled={!latest?.rawText}
-                  className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-xs font-bold text-[#181D1B] hover:border-[#1F655E] disabled:opacity-40"
+                  className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-xs font-bold text-[#181D1B] hover:border-[#15171C]/40 disabled:opacity-40"
                 >
                   {copiedRaw ? "Tersalin ✓" : "Salin Teks"}
                 </button>
@@ -2633,7 +2633,7 @@ export default function PantauApp() {
                 </p>
                 <a
                   href="/admin"
-                  className="inline-flex items-center justify-center w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#18524C] text-white text-xs font-bold transition-colors"
+                  className="inline-flex items-center justify-center w-full min-h-[44px] rounded-full bg-[#15171C] hover:bg-[#232730] text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer text-xs font-bold transition-colors"
                 >
                   Buka Portal Admin
                 </a>
@@ -2719,8 +2719,8 @@ export default function PantauApp() {
                         onClick={() => handleToggleStation(id)}
                         className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
                           active
-                            ? "bg-[#1F655E] text-white border-[#1F655E]"
-                            : "bg-[#F4F6F5] text-[#181D1B] border-[#E5EAE8]"
+                            ? "bg-[#15171C] text-white border-[#15171C] shadow-[0_6px_14px_-4px_rgba(21,23,28,0.4)]"
+                            : "glass-pill text-[#535E72] hover:bg-white/95"
                         }`}
                       >
                         {STATION_META[id].name}
@@ -2737,7 +2737,7 @@ export default function PantauApp() {
                       type="button"
                       disabled={push.busy}
                       onClick={handleEnablePush}
-                      className="w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#18524C] text-white text-xs font-bold transition-colors disabled:opacity-40"
+                      className="w-full min-h-[44px] rounded-full bg-[#15171C] hover:bg-[#232730] text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer text-xs font-bold transition-colors disabled:opacity-40"
                     >
                       {push.busy ? "Menyimpan..." : "Simpan Preferensi Notifikasi"}
                     </button>
@@ -2745,7 +2745,7 @@ export default function PantauApp() {
                       type="button"
                       disabled={push.testBusy || push.busy}
                       onClick={handleTestPush}
-                      className="w-full min-h-[44px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] hover:border-[#1F655E] text-xs font-bold text-[#181D1B] transition-colors disabled:opacity-40"
+                      className="w-full min-h-[44px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] hover:border-[#15171C]/40 text-xs font-bold text-[#181D1B] transition-colors disabled:opacity-40"
                     >
                       {push.testBusy ? "Mengirim..." : "Kirim Notif Tes"}
                     </button>
@@ -2763,7 +2763,7 @@ export default function PantauApp() {
                     type="button"
                     disabled={push.busy}
                     onClick={() => void push.quickResubscribe()}
-                    className="w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#18524C] text-white text-xs font-bold transition-colors disabled:opacity-40"
+                    className="w-full min-h-[44px] rounded-full bg-[#15171C] hover:bg-[#232730] text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer text-xs font-bold transition-colors disabled:opacity-40"
                   >
                     {push.busy ? "Mengaktifkan..." : "Aktifkan Ulang (1-Tap)"}
                   </button>
@@ -2771,7 +2771,7 @@ export default function PantauApp() {
                   <button
                     type="button"
                     onClick={() => setIosGuideOpen(true)}
-                    className="w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#18524C] text-white text-xs font-bold transition-colors"
+                    className="w-full min-h-[44px] rounded-full bg-[#15171C] hover:bg-[#232730] text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer text-xs font-bold transition-colors"
                   >
                     Lihat Cara Pasang di iPhone (3 Langkah)
                   </button>
@@ -2780,7 +2780,7 @@ export default function PantauApp() {
                     type="button"
                     disabled={push.busy || push.state === "unsupported"}
                     onClick={() => setSoftPromptOpen(true)}
-                    className="w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#18524C] text-white text-xs font-bold transition-colors disabled:opacity-40"
+                    className="w-full min-h-[44px] rounded-full bg-[#15171C] hover:bg-[#232730] text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer text-xs font-bold transition-colors disabled:opacity-40"
                   >
                     Aktifkan Notifikasi
                   </button>
@@ -2807,7 +2807,7 @@ export default function PantauApp() {
               )}
 
               {push.statusMessage && (
-                <p className="text-xs font-medium text-[#1F655E] bg-[#EEF6F4] border border-[#CDE3DE] rounded-xl p-3">
+                <p className="text-xs font-medium text-[#171A21] bg-[#EEF6F4] border border-[#CDE3DE] rounded-xl p-3">
                   {push.statusMessage}
                 </p>
               )}
@@ -2826,7 +2826,7 @@ export default function PantauApp() {
                 onShowIosGuide={() => setIosGuideOpen(true)}
               />
 
-              <section className="hidden lg:block rounded-2xl bg-[#EEF6F4] border border-[#BFDCD6] p-5 space-y-2">
+              <section className="hidden lg:block glass-card rounded-[26px] p-5 space-y-2">
                 <h3 className="text-[14.5px] font-extrabold text-[#181D1B]">
                   Notifikasi Browser Desktop (Chrome / Edge / Firefox)
                 </h3>
@@ -2838,8 +2838,8 @@ export default function PantauApp() {
               </section>
 
               {/* iOS 16.4+ PWA Hint Card */}
-              <section className="rounded-2xl bg-[#EEF6F4] lg:bg-white border border-[#CDE3DE] lg:border-[#E5EAE8] p-4 lg:p-5 space-y-1.5">
-                <h3 className="text-xs lg:text-[14.5px] font-bold lg:font-extrabold text-[#1F655E] lg:text-[#181D1B]">
+              <section className="glass-card rounded-[26px] p-4 lg:p-5 space-y-1.5">
+                <h3 className="text-xs lg:text-[14.5px] font-bold lg:font-extrabold text-[#171A21] lg:text-[#181D1B]">
                   Pengguna iPhone / iPad (iOS 16.4+)
                 </h3>
                 <p className="text-xs text-[#2F4F4A] lg:text-[#3A4641] leading-relaxed">
@@ -3037,7 +3037,7 @@ export default function PantauApp() {
                       if (locSearchError) setLocSearchError("");
                     }}
                     placeholder="Cari lokasi (mis. Vila Nusa Indah)"
-                    className="w-full min-h-[44px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] pl-3 pr-10 text-xs text-[#181D1B] focus:outline-none focus:border-[#1F655E] focus:bg-white"
+                    className="w-full min-h-[44px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] pl-3 pr-10 text-xs text-[#181D1B] focus:outline-none focus:border-[#15171C]/40 focus:bg-white"
                   />
                   {locQuery && (
                     <button
@@ -3058,7 +3058,7 @@ export default function PantauApp() {
                 <button
                   type="submit"
                   disabled={locLoading}
-                  className="min-h-[44px] px-4 rounded-xl bg-[#1F655E] hover:bg-[#17504A] text-white text-xs font-bold shrink-0 disabled:opacity-50 transition-colors"
+                  className="min-h-[44px] px-4 rounded-full bg-[#15171C] hover:bg-[#232730] text-white shadow-[0_6px_14px_-4px_rgba(21,23,28,0.4)] cursor-pointer text-xs font-bold shrink-0 disabled:opacity-50 transition-colors"
                 >
                   {locLoading ? "..." : "Cari"}
                 </button>
@@ -3092,7 +3092,7 @@ export default function PantauApp() {
                         <span className="text-xs font-bold text-[#181D1B] break-words">
                           {item.shortName || item.displayName.split(",")[0]}
                         </span>
-                        <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-[#CDE3DE] text-[#1F655E]">
+                        <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-[#CDE3DE] text-[#171A21]">
                           {formatDistanceFromP2c(item.lat, item.lng)}
                         </span>
                       </div>
@@ -3111,12 +3111,12 @@ export default function PantauApp() {
             <button
               type="button"
               onClick={handleUseGps}
-              className="w-full min-h-[44px] rounded-xl border border-[#CDE3DE] bg-[#EEF6F4] hover:bg-[#E2EFEA] text-xs font-bold text-[#1F655E] transition-colors"
+              className="w-full min-h-[44px] rounded-full glass-pill hover:bg-white/95 text-xs font-bold text-[#171A21] cursor-pointer transition-colors"
             >
               Gunakan GPS Saya
             </button>
 
-            {gpsStatus && <p className="text-[11px] text-[#1F655E] font-medium">{gpsStatus}</p>}
+            {gpsStatus && <p className="text-[11px] text-[#171A21] font-medium">{gpsStatus}</p>}
 
             <LocationPreviewMap
               lat={repLat}
@@ -3173,8 +3173,8 @@ export default function PantauApp() {
                       onClick={() => setRepDepth(d)}
                       className={`min-h-[44px] px-3 py-2 rounded-xl border text-left transition-colors ${
                         repDepth === d
-                          ? "bg-[#1F655E] text-white border-[#1F655E]"
-                          : "bg-[#F4F6F5] text-[#181D1B] border-[#E5EAE8]"
+                          ? "bg-[#15171C] text-white border-[#15171C] shadow-[0_6px_14px_-4px_rgba(21,23,28,0.4)]"
+                          : "glass-pill text-[#535E72] hover:bg-white/95"
                       }`}
                     >
                       <p className="text-xs font-bold">{FLOOD_DEPTH_META[d].label}</p>

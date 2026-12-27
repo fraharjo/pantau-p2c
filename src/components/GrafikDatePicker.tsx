@@ -421,9 +421,9 @@ export default function GrafikDatePicker({
               onClick={() => handleDayTap(cell.dateKey)}
               className={`h-[44px] min-w-[44px] w-full rounded-xl flex flex-col items-center justify-center transition active:scale-95 ${
                 isSelected
-                  ? "bg-[#1F655E] text-white shadow-sm"
+                  ? "bg-[#15171C] text-white shadow-sm"
                   : isToday
-                    ? "ring-[1.5px] ring-[#1F655E] text-[#1F655E] bg-[#EAF3F2]/40 hover:bg-[#EAF3F2]"
+                    ? "ring-[1.5px] ring-[#15171C]/40 text-[#171A21] bg-white/80 hover:bg-white"
                     : "text-[#181D1B] hover:bg-[#F4F6F5]"
               }`}
             >
@@ -502,7 +502,7 @@ export default function GrafikDatePicker({
               onSelect(previewDate);
               setOpen(false);
             }}
-            className="w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#174E48] active:scale-[0.99] transition py-3 px-4 text-[13.5px] font-bold text-white shadow-sm"
+            className="w-full min-h-[46px] rounded-full bg-[#15171C] hover:bg-[#232730] active:scale-[0.98] transition py-3 px-4 text-[13.5px] font-bold text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer"
           >
             Lihat Grafik
           </button>
