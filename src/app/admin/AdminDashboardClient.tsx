@@ -544,7 +544,7 @@ export default function AdminDashboardClient() {
           <button
             type="button"
             onClick={() => void loadReports(true)}
-            className="w-full min-h-[44px] rounded-full bg-[#15171C] hover:bg-[#232730] text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer text-xs font-bold transition-colors"
+            className="w-full min-h-[44px] rounded-full bg-brand-primary hover:bg-brand-dark text-white shadow-[0_8px_18px_-6px_rgba(37,99,235,0.38)] cursor-pointer text-xs font-bold transition-colors"
           >
             Coba lagi
           </button>
@@ -559,7 +559,7 @@ export default function AdminDashboardClient() {
                 onClick={() => setActiveTab("input")}
                 className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs transition flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${
                   activeTab === "input"
-                    ? "font-bold bg-[#15171C] text-white shadow-[0_6px_14px_-4px_rgba(21,23,28,0.4)]"
+                    ? "font-bold bg-brand-primary text-white shadow-[0_6px_14px_-4px_rgba(37,99,235,0.35)]"
                     : "font-semibold text-[#5F6B66] hover:text-[#181D1B]"
                 }`}
               >
@@ -570,7 +570,7 @@ export default function AdminDashboardClient() {
                 onClick={() => setActiveTab("reports")}
                 className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs transition flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${
                   activeTab === "reports"
-                    ? "font-bold bg-[#15171C] text-white shadow-[0_6px_14px_-4px_rgba(21,23,28,0.4)]"
+                    ? "font-bold bg-brand-primary text-white shadow-[0_6px_14px_-4px_rgba(37,99,235,0.35)]"
                     : "font-semibold text-[#5F6B66] hover:text-[#181D1B]"
                 }`}
               >
@@ -590,7 +590,7 @@ export default function AdminDashboardClient() {
                 onClick={() => setActiveTab("posko")}
                 className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs transition flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${
                   activeTab === "posko"
-                    ? "font-bold bg-[#15171C] text-white shadow-[0_6px_14px_-4px_rgba(21,23,28,0.4)]"
+                    ? "font-bold bg-brand-primary text-white shadow-[0_6px_14px_-4px_rgba(37,99,235,0.35)]"
                     : "font-semibold text-[#5F6B66] hover:text-[#181D1B]"
                 }`}
               >
@@ -639,7 +639,7 @@ export default function AdminDashboardClient() {
                       value={pasteText}
                       onChange={(e) => setPasteText(e.target.value)}
                       placeholder="Tempel teks laporan KP2C dari WhatsApp di sini..."
-                      className="w-full rounded-xl border border-gray-300 bg-[#FAFAFA] p-3.5 font-mono text-[11.5px] text-[#181D1B] leading-relaxed focus:outline-none focus:border-[#15171C]/40 focus:bg-white transition-colors"
+                      className="w-full rounded-xl border border-gray-300 bg-[#FAFAFA] p-3.5 font-mono text-[11.5px] text-[#181D1B] leading-relaxed focus:outline-none focus:border-brand-primary/40 focus:bg-white transition-colors"
                     />
                   </form>
                 </div>
@@ -671,7 +671,7 @@ export default function AdminDashboardClient() {
                     accept="image/*"
                     multiple
                     onChange={(e) => setUploadFiles(Array.from(e.target.files ?? []))}
-                    className="block w-full text-xs text-[#5F6B66] file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#15171C] file:text-white hover:file:bg-[#232730] file:rounded-full"
+                    className="block w-full text-xs text-[#5F6B66] file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-brand-primary file:text-white hover:file:bg-brand-dark file:rounded-full"
                   />
                 </form>
               </div>
@@ -796,7 +796,7 @@ export default function AdminDashboardClient() {
                       type="checkbox"
                       checked={sendPush}
                       onChange={(e) => setSendPush(e.target.checked)}
-                      className="w-4 h-4 accent-[#15171C] rounded"
+                      className="w-4 h-4 accent-brand-primary rounded"
                     />
                     <span>Kirim push notification otomatis jika status siaga naik</span>
                   </label>
@@ -805,7 +805,7 @@ export default function AdminDashboardClient() {
                     type="submit"
                     form="kp2c-paste-form"
                     disabled={uploadBusy || !pasteText.trim()}
-                    className="w-full min-h-[44px] rounded-full bg-[#15171C] hover:bg-[#232730] text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer text-[13.5px] font-bold py-3 shadow-sm transition-colors disabled:opacity-40"
+                    className="w-full min-h-[44px] rounded-full bg-brand-primary hover:bg-brand-dark text-white shadow-[0_8px_18px_-6px_rgba(37,99,235,0.38)] cursor-pointer text-[13.5px] font-bold py-3 shadow-sm transition-colors disabled:opacity-40"
                   >
                     {uploadBusy ? "Menyimpan..." : "Simpan Laporan KP2C"}
                   </button>
@@ -852,7 +852,7 @@ export default function AdminDashboardClient() {
                       setReportPage(1);
                     }}
                     placeholder="Cari lokasi atau catatan..."
-                    className="w-full sm:w-56 rounded-xl border border-gray-300 bg-[#FAFAFA] px-3 py-1.5 text-[12.5px] text-[#181D1B] focus:outline-none focus:border-[#15171C]/40 focus:bg-white"
+                    className="w-full sm:w-56 rounded-xl border border-gray-300 bg-[#FAFAFA] px-3 py-1.5 text-[12.5px] text-[#181D1B] focus:outline-none focus:border-brand-primary/40 focus:bg-white"
                   />
 
                   <div className="flex items-center gap-1 flex-nowrap w-full sm:w-auto">
@@ -874,7 +874,7 @@ export default function AdminDashboardClient() {
                           }}
                           className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] transition-colors whitespace-nowrap ${
                             active
-                              ? "font-bold bg-[#15171C] text-white shadow-sm"
+                              ? "font-bold bg-brand-primary text-white shadow-sm"
                               : "font-semibold bg-[#F2F4F2] text-[#5F6B66] hover:bg-[#E6EAE8]"
                           }`}
                         >
@@ -892,7 +892,7 @@ export default function AdminDashboardClient() {
                         setReportPage(1);
                       }}
                       aria-label="Filter tanggal laporan"
-                      className="min-w-0 flex-1 sm:flex-none rounded-full border border-gray-300 bg-[#F8F9F8] px-2 py-1 text-[11px] font-semibold text-[#181D1B] focus:outline-none focus:border-[#15171C]/40"
+                      className="min-w-0 flex-1 sm:flex-none rounded-full border border-gray-300 bg-[#F8F9F8] px-2 py-1 text-[11px] font-semibold text-[#181D1B] focus:outline-none focus:border-brand-primary/40"
                     />
                   </div>
 
@@ -1198,7 +1198,7 @@ export default function AdminDashboardClient() {
                           shelter: null,
                         })
                       }
-                      className="rounded-full bg-[#15171C] hover:bg-[#232730] px-4 py-2 text-xs font-bold text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer transition-colors whitespace-nowrap"
+                      className="rounded-full bg-brand-primary hover:bg-brand-dark px-4 py-2 text-xs font-bold text-white shadow-[0_8px_18px_-6px_rgba(37,99,235,0.38)] cursor-pointer transition-colors whitespace-nowrap"
                     >
                       + Tambah Posko
                     </button>

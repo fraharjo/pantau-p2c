@@ -157,7 +157,7 @@ export default function EmergencySheet({
               onClose();
               onGoToShelters();
             }}
-            className="w-full min-h-[46px] rounded-full bg-[#15171C] hover:bg-[#232730] active:scale-[0.98] transition py-3 px-4 text-[13.5px] font-bold text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full min-h-[46px] rounded-full bg-brand-primary hover:bg-brand-dark active:scale-[0.98] transition py-3 px-4 text-[13.5px] font-bold text-white shadow-[0_8px_18px_-6px_rgba(37,99,235,0.38)] flex items-center justify-center gap-2 cursor-pointer"
           >
             <svg
               width="16"

@@ -109,7 +109,7 @@ export default function AdminLoginPage() {
                 className={`w-full min-h-[46px] rounded-2xl border bg-white/80 pl-4 pr-11 py-2.5 text-[13.5px] text-[#171A21] focus:outline-none focus:bg-white transition-colors ${
                   authError
                     ? "border-[#E11D48] focus:border-[#E11D48]"
-                    : "border-white/90 focus:border-[#15171C]/40 shadow-sm"
+                    : "border-white/90 focus:border-brand-primary/40 shadow-sm"
                 }`}
               />
               <button
@@ -167,7 +167,7 @@ export default function AdminLoginPage() {
           <button
             type="submit"
             disabled={authBusy}
-            className="w-full min-h-[46px] rounded-full bg-[#15171C] hover:bg-[#232730] active:scale-[0.98] text-white text-[13.5px] font-bold py-3 shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] transition-all disabled:opacity-50 cursor-pointer"
+            className="w-full min-h-[46px] rounded-full bg-brand-primary hover:bg-brand-dark active:scale-[0.98] text-white text-[13.5px] font-bold py-3 shadow-[0_8px_18px_-6px_rgba(37,99,235,0.38)] transition-all disabled:opacity-50 cursor-pointer"
           >
             {authBusy ? "Memverifikasi..." : "Masuk"}
           </button>

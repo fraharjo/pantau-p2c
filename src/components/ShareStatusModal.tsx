@@ -833,7 +833,7 @@ export default function ShareStatusModal({
                 onClick={() => setFormat("4:5")}
                 className={`rounded-lg py-1.5 px-1.5 text-[11px] whitespace-nowrap transition ${
                   format === "4:5"
-                    ? "bg-[#15171C] text-white font-bold shadow-sm"
+                    ? "bg-brand-primary text-white font-bold shadow-sm"
                     : "text-[#5F6B66] font-semibold"
                 }`}
               >
@@ -844,7 +844,7 @@ export default function ShareStatusModal({
                 onClick={() => setFormat("9:16")}
                 className={`rounded-lg py-1.5 px-1.5 text-[11px] whitespace-nowrap transition ${
                   format === "9:16"
-                    ? "bg-[#15171C] text-white font-bold shadow-sm"
+                    ? "bg-brand-primary text-white font-bold shadow-sm"
                     : "text-[#5F6B66] font-semibold"
                 }`}
               >
@@ -858,7 +858,7 @@ export default function ShareStatusModal({
                 onClick={() => setCardStyle("clean")}
                 className={`rounded-lg py-1.5 px-1.5 text-[11px] whitespace-nowrap transition ${
                   cardStyle === "clean"
-                    ? "bg-[#15171C] text-white font-bold shadow-sm"
+                    ? "bg-brand-primary text-white font-bold shadow-sm"
                     : "text-[#5F6B66] font-semibold"
                 }`}
               >
@@ -869,7 +869,7 @@ export default function ShareStatusModal({
                 onClick={() => setCardStyle("poster")}
                 className={`rounded-lg py-1.5 px-1.5 text-[11px] whitespace-nowrap transition ${
                   cardStyle === "poster"
-                    ? "bg-[#15171C] text-white font-bold shadow-sm"
+                    ? "bg-brand-primary text-white font-bold shadow-sm"
                     : "text-[#5F6B66] font-semibold"
                 }`}
               >
@@ -1201,7 +1201,7 @@ export default function ShareStatusModal({
             type="button"
             disabled={!report}
             onClick={handleShareToWA}
-            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#15171C] hover:bg-[#232730] active:scale-[0.98] transition py-3 px-4 text-[13px] font-bold text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer disabled:opacity-40"
+            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-brand-primary hover:bg-brand-dark active:scale-[0.98] transition py-3 px-4 text-[13px] font-bold text-white shadow-[0_8px_18px_-6px_rgba(37,99,235,0.38)] cursor-pointer disabled:opacity-40"
           >
             <span>Bagikan ke WA</span>
           </button>
