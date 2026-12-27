@@ -62,32 +62,32 @@ const SEVERITY_TOKENS: Record<
   }
 > = {
   NORMAL: {
-    text: "#168055",
-    bg: "#ECFDF5",
+    text: "#0F7657",
+    bg: "#DCFCE7",
     border: "#A7F3D0",
-    bar: "#168055",
-    track: "#E5ECE9",
-    headerHex: "#1F655E",
-    headerDarkHex: "#168055",
-    stripBg: "#ECFDF5",
-    stripBorder: "#A7F3D0",
-    stripText: "#166534",
+    bar: "#10B981",
+    track: "#E2E8F4",
+    headerHex: "#2563EB",
+    headerDarkHex: "#1D4ED8",
+    stripBg: "#EFF6FF",
+    stripBorder: "#BFDBFE",
+    stripText: "#1D4ED8",
   },
   OVER_NORMAL: {
-    text: "#D99B00",
-    bg: "#FEF9E7",
+    text: "#B45309",
+    bg: "#FEF3C7",
     border: "#FDE68A",
-    bar: "#D99B00",
+    bar: "#D97706",
     track: "#FEF08A",
-    headerHex: "#CA8A04",
-    headerDarkHex: "#A16207",
-    stripBg: "#FEFCE8",
-    stripBorder: "#FDE047",
-    stripText: "#854D0E",
+    headerHex: "#D97706",
+    headerDarkHex: "#B45309",
+    stripBg: "#FFFBEB",
+    stripBorder: "#FDE68A",
+    stripText: "#92400E",
   },
   SIAGA_4: {
-    text: "#2563EB",
-    bg: "#EFF6FF",
+    text: "#1D4ED8",
+    bg: "#DBEAFE",
     border: "#BFDBFE",
     bar: "#2563EB",
     track: "#DBEAFE",
@@ -98,37 +98,37 @@ const SEVERITY_TOKENS: Record<
     stripText: "#1E40AF",
   },
   SIAGA_3: {
-    text: "#D99B00",
-    bg: "#FEF9E7",
+    text: "#B45309",
+    bg: "#FEF3C7",
     border: "#FDE68A",
-    bar: "#D99B00",
+    bar: "#D97706",
     track: "#FEF08A",
-    headerHex: "#D99B00",
-    headerDarkHex: "#A16207",
-    stripBg: "#FEFCE8",
-    stripBorder: "#FDE047",
-    stripText: "#854D0E",
+    headerHex: "#D97706",
+    headerDarkHex: "#B45309",
+    stripBg: "#FFFBEB",
+    stripBorder: "#FDE68A",
+    stripText: "#92400E",
   },
   SIAGA_2: {
-    text: "#E56B00",
-    bg: "#FFF7ED",
+    text: "#C2410C",
+    bg: "#FFEDD5",
     border: "#FDBA74",
-    bar: "#E56B00",
+    bar: "#EA580C",
     track: "#FED7AA",
-    headerHex: "#E56B00",
+    headerHex: "#EA580C",
     headerDarkHex: "#C2410C",
     stripBg: "#FFF7ED",
     stripBorder: "#FDBA74",
     stripText: "#9A3412",
   },
   SIAGA_1: {
-    text: "#C81E1E",
-    bg: "#FEF2F2",
+    text: "#B91C1C",
+    bg: "#FEE2E2",
     border: "#FECACA",
-    bar: "#C81E1E",
+    bar: "#EF4444",
     track: "#FECACA",
-    headerHex: "#C81E1E",
-    headerDarkHex: "#991B1B",
+    headerHex: "#DC2626",
+    headerDarkHex: "#B91C1C",
     stripBg: "#FEF2F2",
     stripBorder: "#FECACA",
     stripText: "#991B1B",
@@ -226,10 +226,10 @@ function drawWaveIconCanvas(
 
 function drawMiniQrCanvas(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
   ctx.save();
-  drawRoundRect(ctx, x, y, size, size, 10);
+  drawRoundRect(ctx, x, y, size, size, 12);
   ctx.fillStyle = "#FFFFFF";
   ctx.fill();
-  ctx.strokeStyle = "#D5DDD9";
+  ctx.strokeStyle = "#DBEAFE";
   ctx.lineWidth = 2;
   ctx.stroke();
 
@@ -238,7 +238,7 @@ function drawMiniQrCanvas(ctx: CanvasRenderingContext2D, x: number, y: number, s
   const total = modules + quiet * 2;
   const cell = size / total;
 
-  ctx.fillStyle = "#181D1B";
+  ctx.fillStyle = "#171A21";
   for (let r = 0; r < modules; r++) {
     for (let c = 0; c < modules; c++) {
       if (SHARE_QR_MATRIX[r][c]) {
@@ -264,13 +264,13 @@ function drawTrendCanvas(
   h: number
 ) {
   drawRoundRect(ctx, x, y, w, h, 28);
-  ctx.fillStyle = "#F8FAF9";
+  ctx.fillStyle = "#F4F7FC";
   ctx.fill();
-  ctx.strokeStyle = "#E5E7EB";
+  ctx.strokeStyle = "#E2E8F4";
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  ctx.fillStyle = "#181D1B";
+  ctx.fillStyle = "#171A21";
   ctx.font = '700 28px "Inter", system-ui, sans-serif';
   ctx.fillText(trendTitle, x + 32, y + 48);
 
@@ -292,12 +292,12 @@ function drawTrendCanvas(
     ctx.fillStyle = tk.bar;
     ctx.fill();
 
-    ctx.fillStyle = "#181D1B";
+    ctx.fillStyle = "#171A21";
     ctx.font = '700 24px "JetBrains Mono", monospace';
     ctx.textAlign = "center";
     ctx.fillText(String(d.val), cx, plotBottom - barH - 12);
 
-    ctx.fillStyle = "#5F6B66";
+    ctx.fillStyle = "#636E82";
     ctx.font = '600 22px "Inter", system-ui, sans-serif';
     ctx.fillText(d.jam, cx, plotBottom + 32);
   });
@@ -315,7 +315,7 @@ function MiniQrSvg() {
       viewBox={`0 0 ${total} ${total}`}
       fill="none"
       aria-label="QR Code Siaga P2C"
-      className="shrink-0 rounded-md border border-[#D5DDD9] bg-white"
+      className="shrink-0 rounded-lg border border-blue-100 bg-white"
     >
       <rect width={total} height={total} fill="#FFFFFF" />
       {SHARE_QR_MATRIX.map((row, r) =>
@@ -327,7 +327,7 @@ function MiniQrSvg() {
               y={r + quiet}
               width="1"
               height="1"
-              fill="#181D1B"
+              fill="#171A21"
             />
           ) : null
         )
@@ -493,7 +493,10 @@ export default function ShareStatusModal({
 
     if (cardStyle === "clean") {
       const headerH = 220;
-      ctx.fillStyle = tk.headerHex;
+      const headerGrad = ctx.createLinearGradient(0, 0, W, headerH);
+      headerGrad.addColorStop(0, tk.headerHex);
+      headerGrad.addColorStop(1, tk.headerDarkHex);
+      ctx.fillStyle = headerGrad;
       ctx.fillRect(0, 0, W, headerH);
 
       drawWaveIconCanvas(ctx, 56, 48, 76);
@@ -538,34 +541,34 @@ export default function ShareStatusModal({
         const isAlert = st.severity !== "NORMAL";
 
         drawRoundRect(ctx, cx, cy, cardW, cardH, 28);
-        ctx.fillStyle = isAlert ? stTk.bg : "#F8FAF9";
+        ctx.fillStyle = isAlert ? stTk.bg : "#F4F7FC";
         ctx.fill();
-        ctx.strokeStyle = isAlert ? stTk.border : "#E5E7EB";
+        ctx.strokeStyle = isAlert ? stTk.border : "#E2E8F4";
         ctx.lineWidth = 3;
         ctx.stroke();
 
         ctx.font = '800 22px "Inter", system-ui, sans-serif';
         const sbw = ctx.measureText(st.status).width + 28;
         drawRoundRect(ctx, cx + cardW - 28 - sbw, cy + 26, sbw, 40, 12);
-        ctx.fillStyle = isAlert ? stTk.bar : "#ECFDF5";
+        ctx.fillStyle = isAlert ? stTk.bar : "#DCFCE7";
         ctx.fill();
-        ctx.fillStyle = isAlert ? "#FFFFFF" : "#168055";
+        ctx.fillStyle = isAlert ? "#FFFFFF" : "#0F7657";
         ctx.fillText(st.status, cx + cardW - 28 - sbw + 14, cy + 54);
 
-        ctx.fillStyle = "#181D1B";
+        ctx.fillStyle = "#171A21";
         ctx.font = '700 24px "Inter", system-ui, sans-serif';
         const nameMaxW = Math.max(120, cardW - 56 - sbw - 16);
         wrapCanvasText(ctx, st.name, cx + 28, cy + 50, nameMaxW, 29);
 
-        ctx.fillStyle = "#181D1B";
+        ctx.fillStyle = "#171A21";
         ctx.font = '800 76px "JetBrains Mono", monospace';
         ctx.fillText(st.valDisplay, cx + 28, cy + 168);
         const valW = ctx.measureText(st.valDisplay).width;
-        ctx.fillStyle = "#5F6B66";
+        ctx.fillStyle = "#636E82";
         ctx.font = '600 30px "Inter", system-ui, sans-serif';
         ctx.fillText("cm", cx + 38 + valW, cy + 168);
 
-        ctx.fillStyle = stTk.text;
+        ctx.fillStyle = isAlert ? stTk.text : "#636E82";
         ctx.font = '700 26px "Inter", system-ui, sans-serif';
         ctx.textAlign = "right";
         ctx.fillText(st.trend, cx + cardW - 28, cy + 166);
@@ -581,7 +584,7 @@ export default function ShareStatusModal({
           ctx.fill();
         }
 
-        ctx.fillStyle = "#5F6B66";
+        ctx.fillStyle = "#636E82";
         ctx.font = '600 24px "Inter", system-ui, sans-serif';
         ctx.fillText(`Batas normal ${st.limit} cm`, cx + 28, cy + 272);
       });
@@ -628,7 +631,7 @@ export default function ShareStatusModal({
       drawRoundRect(ctx, 56, 434, pw, 56, 28);
       ctx.fillStyle = "#FFFFFF";
       ctx.fill();
-      ctx.fillStyle = "#181D1B";
+      ctx.fillStyle = "#171A21";
       ctx.fillText(pillLabel, 82, 472);
 
       ctx.fillStyle = "rgba(255,255,255,0.92)";
@@ -636,7 +639,7 @@ export default function ShareStatusModal({
       ctx.fillText(`Batas normal ${crit.limit} cm`, 56 + pw + 24, 472);
 
       drawRoundRect(ctx, 56, topH - 104, W - 112, 68, 20);
-      ctx.fillStyle = "rgba(0,0,0,0.18)";
+      ctx.fillStyle = "rgba(0,0,0,0.16)";
       ctx.fill();
       ctx.fillStyle = "#FFFFFF";
       ctx.font = '600 26px "Inter", system-ui, sans-serif';
@@ -645,9 +648,9 @@ export default function ShareStatusModal({
       const listY = topH + 36;
       const rowH = 142;
       drawRoundRect(ctx, 56, listY, W - 112, rowH * 3 + 20, 28);
-      ctx.fillStyle = "#F8FAF9";
+      ctx.fillStyle = "#F4F7FC";
       ctx.fill();
-      ctx.strokeStyle = "#E5E7EB";
+      ctx.strokeStyle = "#E2E8F4";
       ctx.lineWidth = 3;
       ctx.stroke();
 
@@ -655,7 +658,7 @@ export default function ShareStatusModal({
         const ry = listY + 10 + idx * rowH;
         const stTk = SEVERITY_TOKENS[st.severity] ?? SEVERITY_TOKENS.NORMAL;
         if (idx > 0) {
-          ctx.strokeStyle = "#E5E7EB";
+          ctx.strokeStyle = "#E2E8F4";
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.moveTo(86, ry);
@@ -663,16 +666,16 @@ export default function ShareStatusModal({
           ctx.stroke();
         }
 
-        ctx.fillStyle = "#181D1B";
+        ctx.fillStyle = "#171A21";
         ctx.font = '700 32px "Inter", system-ui, sans-serif';
         ctx.fillText(st.name, 88, ry + 62);
 
-        ctx.fillStyle = "#5F6B66";
+        ctx.fillStyle = "#636E82";
         ctx.font = '500 24px "Inter", system-ui, sans-serif';
         ctx.fillText(`Batas normal ${st.limit} cm`, 88, ry + 106);
 
         ctx.textAlign = "right";
-        ctx.fillStyle = "#181D1B";
+        ctx.fillStyle = "#171A21";
         ctx.font = '800 44px "JetBrains Mono", monospace';
         ctx.fillText(`${st.valDisplay} cm`, W - 88, ry + 66);
 
@@ -700,18 +703,18 @@ export default function ShareStatusModal({
     const footerY = H - footerH;
     ctx.fillStyle = "#FFFFFF";
     ctx.fillRect(0, footerY, W, footerH);
-    ctx.strokeStyle = "#E5E7EB";
+    ctx.strokeStyle = "#E2E8F4";
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(0, footerY);
     ctx.lineTo(W, footerY);
     ctx.stroke();
 
-    ctx.fillStyle = "#181D1B";
+    ctx.fillStyle = "#171A21";
     ctx.font = '700 30px "Inter", system-ui, sans-serif';
     ctx.fillText("Sumber: Data Asli KP2C (@kp2c_info)", 56, footerY + 68);
 
-    ctx.fillStyle = "#1F655E";
+    ctx.fillStyle = "#2563EB";
     ctx.font = '700 28px "JetBrains Mono", monospace';
     ctx.fillText("Pantau live: siaga-p2c.vercel.app", 56, footerY + 116);
 
@@ -784,12 +787,12 @@ export default function ShareStatusModal({
 
   return (
     <div
-      className="fixed inset-0 z-[1100] flex items-end lg:items-center justify-center bg-black/50 backdrop-blur-[2px] lg:p-4"
+      className="fixed inset-0 z-[1100] flex items-end lg:items-center justify-center bg-[#15171C]/35 backdrop-blur-md lg:p-4"
       onClick={onClose}
     >
       {actionToast && (
         <div className="pointer-events-none fixed top-4 left-1/2 -translate-x-1/2 z-[1200]">
-          <div className="rounded-full bg-[#181D1B] text-white text-xs font-semibold px-4 py-2.5 shadow-lg flex items-center gap-2 whitespace-nowrap">
+          <div className="rounded-full bg-brand-dark text-white text-xs font-semibold px-4 py-2.5 shadow-lg flex items-center gap-2 whitespace-nowrap">
             <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
             <span>{actionToast}</span>
           </div>
@@ -797,18 +800,18 @@ export default function ShareStatusModal({
       )}
 
       <div
-        className="w-full max-w-md lg:max-w-4xl max-h-[92dvh] lg:max-h-[90vh] flex flex-col rounded-t-3xl lg:rounded-2xl bg-white shadow-2xl overflow-hidden"
+        className="w-full max-w-md lg:max-w-4xl max-h-[92dvh] lg:max-h-[90vh] flex flex-col rounded-t-[30px] lg:rounded-[28px] glass-sheet overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header Modal */}
-        <div className="px-5 pt-3 lg:pt-4 pb-3 border-b border-[#E5E7EB] shrink-0">
-          <div className="w-10 h-1 rounded-full bg-[#D5DDD9] mx-auto mb-3 lg:hidden" />
+        <div className="px-5 pt-3 lg:pt-4 pb-3 border-b border-white/80 bg-white/60 backdrop-blur-md shrink-0">
+          <div className="w-10 h-1 rounded-full bg-slate-300/80 mx-auto mb-3 lg:hidden" />
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-[17px] font-extrabold text-[#181D1B] leading-tight">
+              <h2 className="text-[17px] font-extrabold text-[#171A21] leading-tight">
                 Bagikan Kartu Status
               </h2>
-              <p className="text-[11.5px] font-medium text-[#5F6B66] mt-0.5">
+              <p className="text-[11.5px] font-medium text-[#636E82] mt-0.5">
                 Siap dibagikan ke grup WA warga atau Story
               </p>
             </div>
@@ -816,7 +819,7 @@ export default function ShareStatusModal({
               type="button"
               onClick={onClose}
               aria-label="Tutup modal"
-              className="w-9 h-9 rounded-full bg-[#F4F6F5] hover:bg-[#E6EAE8] active:scale-95 transition flex items-center justify-center text-[#4A5651] shrink-0"
+              className="w-9 h-9 rounded-full glass-pill hover:bg-white active:scale-95 transition flex items-center justify-center text-[#636E82] hover:text-[#171A21] shrink-0 cursor-pointer"
             >
               ✕
             </button>
@@ -824,17 +827,17 @@ export default function ShareStatusModal({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto px-4 lg:p-6 py-3 space-y-3 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start bg-[#F8FAF9]">
+        <div className="flex-1 overflow-y-auto px-4 lg:p-6 py-3 space-y-3 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start bg-gradient-to-br from-[#F2F6FC]/90 via-[#EEF3FA]/85 to-[#F3EFFA]/90">
           {/* Toggle Format & Gaya Visual */}
           <div className="grid grid-cols-2 gap-2 lg:col-span-6 lg:order-2">
-            <div className="p-1 rounded-xl bg-[#EAEFED] grid grid-cols-2 gap-1">
+            <div className="p-1 rounded-full glass-pill grid grid-cols-2 gap-1">
               <button
                 type="button"
                 onClick={() => setFormat("4:5")}
-                className={`rounded-lg py-1.5 px-1.5 text-[11px] whitespace-nowrap transition ${
+                className={`rounded-full py-1.5 px-1.5 text-[11px] whitespace-nowrap transition cursor-pointer ${
                   format === "4:5"
-                    ? "bg-brand-primary text-white font-bold shadow-sm"
-                    : "text-[#5F6B66] font-semibold"
+                    ? "bg-brand-primary text-white font-bold shadow-[0_6px_14px_-4px_rgba(37,99,235,0.35)]"
+                    : "text-[#636E82] hover:text-brand-dark font-semibold"
                 }`}
               >
                 Grup WA (4:5)
@@ -842,24 +845,24 @@ export default function ShareStatusModal({
               <button
                 type="button"
                 onClick={() => setFormat("9:16")}
-                className={`rounded-lg py-1.5 px-1.5 text-[11px] whitespace-nowrap transition ${
+                className={`rounded-full py-1.5 px-1.5 text-[11px] whitespace-nowrap transition cursor-pointer ${
                   format === "9:16"
-                    ? "bg-brand-primary text-white font-bold shadow-sm"
-                    : "text-[#5F6B66] font-semibold"
+                    ? "bg-brand-primary text-white font-bold shadow-[0_6px_14px_-4px_rgba(37,99,235,0.35)]"
+                    : "text-[#636E82] hover:text-brand-dark font-semibold"
                 }`}
               >
                 Story (9:16)
               </button>
             </div>
 
-            <div className="p-1 rounded-xl bg-[#EAEFED] grid grid-cols-2 gap-1">
+            <div className="p-1 rounded-full glass-pill grid grid-cols-2 gap-1">
               <button
                 type="button"
                 onClick={() => setCardStyle("clean")}
-                className={`rounded-lg py-1.5 px-1.5 text-[11px] whitespace-nowrap transition ${
+                className={`rounded-full py-1.5 px-1.5 text-[11px] whitespace-nowrap transition cursor-pointer ${
                   cardStyle === "clean"
-                    ? "bg-brand-primary text-white font-bold shadow-sm"
-                    : "text-[#5F6B66] font-semibold"
+                    ? "bg-brand-primary text-white font-bold shadow-[0_6px_14px_-4px_rgba(37,99,235,0.35)]"
+                    : "text-[#636E82] hover:text-brand-dark font-semibold"
                 }`}
               >
                 Clean
@@ -867,10 +870,10 @@ export default function ShareStatusModal({
               <button
                 type="button"
                 onClick={() => setCardStyle("poster")}
-                className={`rounded-lg py-1.5 px-1.5 text-[11px] whitespace-nowrap transition ${
+                className={`rounded-full py-1.5 px-1.5 text-[11px] whitespace-nowrap transition cursor-pointer ${
                   cardStyle === "poster"
-                    ? "bg-brand-primary text-white font-bold shadow-sm"
-                    : "text-[#5F6B66] font-semibold"
+                    ? "bg-brand-primary text-white font-bold shadow-[0_6px_14px_-4px_rgba(37,99,235,0.35)]"
+                    : "text-[#636E82] hover:text-brand-dark font-semibold"
                 }`}
               >
                 Alert Poster
@@ -885,7 +888,7 @@ export default function ShareStatusModal({
                 isStory ? "max-w-[290px]" : "max-w-[320px]"
               }`}
             >
-              <div className="rounded-2xl bg-white border border-[#DCE1DC] shadow-md overflow-hidden flex flex-col">
+              <div className="rounded-[24px] bg-white/95 border border-white shadow-[0_18px_40px_-14px_rgba(37,99,235,0.18),0_4px_12px_rgba(71,90,130,0.08)] overflow-hidden flex flex-col">
                 {cardStyle === "clean" ? (
                   <>
                     <div
@@ -899,7 +902,7 @@ export default function ShareStatusModal({
                         <div className="flex items-center gap-2">
                           <div
                             className="w-7 h-7 rounded-lg flex items-center justify-center"
-                            style={{ background: "rgba(255,255,255,0.2)" }}
+                            style={{ background: "rgba(255,255,255,0.22)" }}
                           >
                             <WaveIconSvg size={16} />
                           </div>
@@ -922,7 +925,7 @@ export default function ShareStatusModal({
                       </p>
                     </div>
 
-                    <div className="p-3 flex flex-col gap-2.5">
+                    <div className="p-3 flex flex-col gap-2.5 bg-white">
                       <div
                         className="rounded-xl px-2.5 py-2 text-[10px] font-bold leading-snug"
                         style={{
@@ -946,19 +949,19 @@ export default function ShareStatusModal({
                               key={st.id}
                               className="rounded-xl p-2.5 flex flex-col justify-between gap-1.5"
                               style={{
-                                background: isAlert ? stTk.bg : "#F8FAF9",
-                                border: `1px solid ${isAlert ? stTk.border : "#E5E7EB"}`,
+                                background: isAlert ? stTk.bg : "#F4F7FC",
+                                border: `1px solid ${isAlert ? stTk.border : "#E2E8F4"}`,
                               }}
                             >
                               <div className="flex items-start justify-between gap-1">
-                                <span className="text-[10px] font-bold text-[#181D1B] leading-tight">
+                                <span className="text-[10px] font-bold text-[#171A21] leading-tight">
                                   {st.name}
                                 </span>
                                 <span
                                   className="shrink-0 rounded-md px-1.5 py-0.5 text-[8.5px] font-extrabold whitespace-nowrap"
                                   style={{
-                                    background: isAlert ? stTk.bar : "#ECFDF5",
-                                    color: isAlert ? "#FFFFFF" : "#168055",
+                                    background: isAlert ? stTk.bar : "#DCFCE7",
+                                    color: isAlert ? "#FFFFFF" : "#0F7657",
                                   }}
                                 >
                                   {st.status}
@@ -966,16 +969,16 @@ export default function ShareStatusModal({
                               </div>
                               <div className="flex items-baseline justify-between gap-1">
                                 <div>
-                                  <span className="text-[18px] font-extrabold font-mono text-[#181D1B] leading-none">
+                                  <span className="text-[18px] font-extrabold font-mono text-[#171A21] leading-none">
                                     {st.valDisplay}
                                   </span>
-                                  <span className="text-[9px] font-semibold text-[#5F6B66] ml-0.5">
+                                  <span className="text-[9px] font-semibold text-[#636E82] ml-0.5">
                                     cm
                                   </span>
                                 </div>
                                 <span
                                   className="text-[9px] font-bold whitespace-nowrap"
-                                  style={{ color: stTk.text }}
+                                  style={{ color: isAlert ? stTk.text : "#636E82" }}
                                 >
                                   {st.trend}
                                 </span>
@@ -990,7 +993,7 @@ export default function ShareStatusModal({
                                     style={{ width: `${pct}%`, background: stTk.bar }}
                                   />
                                 </div>
-                                <p className="text-[8.5px] font-medium text-[#5F6B66]">
+                                <p className="text-[8.5px] font-medium text-[#636E82]">
                                   Batas normal {st.limit} cm
                                 </p>
                               </div>
@@ -1000,8 +1003,8 @@ export default function ShareStatusModal({
                       </div>
 
                       {isStory && shareData.trendData.length > 0 && (
-                        <div className="rounded-xl bg-[#F8FAF9] border border-[#E5E7EB] p-2.5 space-y-1.5">
-                          <p className="text-[9.5px] font-bold text-[#181D1B]">
+                        <div className="rounded-xl bg-[#F4F7FC] border border-[#E2E8F4] p-2.5 space-y-1.5">
+                          <p className="text-[9.5px] font-bold text-[#171A21]">
                             {shareData.trendTitle}
                           </p>
                           <div className="flex items-end justify-between gap-1.5 h-[72px] pt-1">
@@ -1013,14 +1016,14 @@ export default function ShareStatusModal({
                                   key={`${d.jam}-${i}`}
                                   className="flex-1 flex flex-col items-center justify-end h-full gap-1"
                                 >
-                                  <span className="text-[8.5px] font-bold font-mono text-[#181D1B]">
+                                  <span className="text-[8.5px] font-bold font-mono text-[#171A21]">
                                     {d.val}
                                   </span>
                                   <div
                                     className="w-full max-w-[24px] rounded-t-md"
                                     style={{ height: `${pct * 0.65}%`, background: bTk.bar }}
                                   />
-                                  <span className="text-[8px] font-medium text-[#5F6B66]">
+                                  <span className="text-[8px] font-medium text-[#636E82]">
                                     {d.jam}
                                   </span>
                                 </div>
@@ -1044,7 +1047,7 @@ export default function ShareStatusModal({
                         <div className="flex items-center gap-1.5">
                           <div
                             className="w-6 h-6 rounded-md flex items-center justify-center"
-                            style={{ background: "rgba(255,255,255,0.2)" }}
+                            style={{ background: "rgba(255,255,255,0.22)" }}
                           >
                             <WaveIconSvg size={14} />
                           </div>
@@ -1081,33 +1084,33 @@ export default function ShareStatusModal({
                       </div>
                       <div
                         className="rounded-xl px-2.5 py-1.5 text-[9.5px] font-semibold text-white"
-                        style={{ background: "rgba(0,0,0,0.18)" }}
+                        style={{ background: "rgba(0,0,0,0.16)" }}
                       >
                         {summaryText}
                       </div>
                     </div>
 
                     <div className="p-3 flex flex-col gap-2.5 bg-white">
-                      <div className="rounded-xl bg-[#F8FAF9] border border-[#E5E7EB] px-3 py-1">
+                      <div className="rounded-xl bg-[#F4F7FC] border border-[#E2E8F4] px-3 py-1">
                         {shareData.otherStations.map((st) => {
                           const stTk = SEVERITY_TOKENS[st.severity] ?? SEVERITY_TOKENS.NORMAL;
                           return (
                             <div
                               key={st.id}
-                              className="flex items-center justify-between gap-2 py-1.5 border-b border-[#EEF0EC] last:border-b-0"
+                              className="flex items-center justify-between gap-2 py-1.5 border-b border-[#E2E8F4] last:border-b-0"
                             >
                               <div className="min-w-0">
-                                <p className="text-[10.5px] font-bold text-[#181D1B] truncate">
+                                <p className="text-[10.5px] font-bold text-[#171A21] truncate">
                                   {st.name}
                                 </p>
-                                <p className="text-[8.5px] font-medium text-[#5F6B66]">
+                                <p className="text-[8.5px] font-medium text-[#636E82]">
                                   Batas normal {st.limit} cm
                                 </p>
                               </div>
                               <div className="flex items-center gap-2 shrink-0">
-                                <span className="text-[13px] font-extrabold font-mono text-[#181D1B]">
+                                <span className="text-[13px] font-extrabold font-mono text-[#171A21]">
                                   {st.valDisplay}{" "}
-                                  <span className="text-[9px] font-semibold text-[#5F6B66]">cm</span>
+                                  <span className="text-[9px] font-semibold text-[#636E82]">cm</span>
                                 </span>
                                 <span
                                   className="rounded-md px-1.5 py-0.5 text-[8.5px] font-extrabold whitespace-nowrap"
@@ -1126,8 +1129,8 @@ export default function ShareStatusModal({
                       </div>
 
                       {isStory && shareData.trendData.length > 0 && (
-                        <div className="rounded-xl bg-[#F8FAF9] border border-[#E5E7EB] p-2.5 space-y-1.5">
-                          <p className="text-[9.5px] font-bold text-[#181D1B]">
+                        <div className="rounded-xl bg-[#F4F7FC] border border-[#E2E8F4] p-2.5 space-y-1.5">
+                          <p className="text-[9.5px] font-bold text-[#171A21]">
                             {shareData.trendTitle}
                           </p>
                           <div className="flex items-end justify-between gap-1.5 h-[72px] pt-1">
@@ -1139,14 +1142,14 @@ export default function ShareStatusModal({
                                   key={`${d.jam}-${i}`}
                                   className="flex-1 flex flex-col items-center justify-end h-full gap-1"
                                 >
-                                  <span className="text-[8.5px] font-bold font-mono text-[#181D1B]">
+                                  <span className="text-[8.5px] font-bold font-mono text-[#171A21]">
                                     {d.val}
                                   </span>
                                   <div
                                     className="w-full max-w-[24px] rounded-t-md"
                                     style={{ height: `${pct * 0.65}%`, background: bTk.bar }}
                                   />
-                                  <span className="text-[8px] font-medium text-[#5F6B66]">
+                                  <span className="text-[8px] font-medium text-[#636E82]">
                                     {d.jam}
                                   </span>
                                 </div>
@@ -1160,12 +1163,12 @@ export default function ShareStatusModal({
                 )}
 
                 {/* Footer Kartu */}
-                <div className="px-3.5 py-2.5 bg-white border-t border-[#E5E7EB] flex items-center justify-between gap-2 shrink-0">
+                <div className="px-3.5 py-2.5 bg-white border-t border-[#E2E8F4] flex items-center justify-between gap-2 shrink-0">
                   <div className="min-w-0">
-                    <p className="text-[9.5px] font-bold text-[#181D1B] leading-snug">
+                    <p className="text-[9.5px] font-bold text-[#171A21] leading-snug">
                       Sumber: Data Asli KP2C (@kp2c_info)
                     </p>
-                    <p className="text-[9px] font-semibold text-[#1F655E] font-mono leading-snug">
+                    <p className="text-[9px] font-semibold text-brand-primary font-mono leading-snug">
                       Pantau live: siaga-p2c.vercel.app
                     </p>
                   </div>
@@ -1176,27 +1179,27 @@ export default function ShareStatusModal({
           </div>
 
           {/* Caption Otomatis WhatsApp */}
-          <div className="rounded-xl bg-white border border-[#E5E7EB] p-3 space-y-2 lg:col-span-6 lg:order-3 lg:mt-3">
+          <div className="rounded-[22px] glass-tile p-3.5 space-y-2 lg:col-span-6 lg:order-3 lg:mt-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11.5px] font-bold text-[#181D1B]">
+              <span className="text-[11.5px] font-bold text-[#171A21]">
                 Caption Otomatis WhatsApp
               </span>
               <button
                 type="button"
                 onClick={handleCopyCaption}
-                className="shrink-0 rounded-full glass-pill hover:bg-white/95 active:scale-95 transition px-3 py-1 text-[11px] font-bold text-[#171A21]"
+                className="shrink-0 rounded-full bg-brand-soft hover:bg-blue-100/90 border border-blue-200/70 active:scale-95 transition px-3 py-1 text-[11px] font-bold text-brand-dark cursor-pointer"
               >
                 {copiedCaption ? "Tersalin ✓" : "Salin Caption"}
               </button>
             </div>
-            <p className="text-[11.5px] leading-relaxed text-[#4A5651] break-words">
+            <p className="text-[11.5px] leading-relaxed text-[#636E82] break-words">
               {shareData.caption}
             </p>
           </div>
         </div>
 
         {/* Sticky Bottom Action Buttons */}
-        <div className="px-4 lg:px-6 pt-3 pb-6 lg:pb-4 bg-white border-t border-[#E5E7EB] grid grid-cols-2 gap-2.5 shrink-0">
+        <div className="px-4 lg:px-6 pt-3 pb-6 lg:pb-4 bg-white/75 backdrop-blur-md border-t border-white/80 grid grid-cols-2 gap-2.5 shrink-0">
           <button
             type="button"
             disabled={!report}
@@ -1210,7 +1213,7 @@ export default function ShareStatusModal({
             type="button"
             disabled={!report}
             onClick={handleDownloadPng}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D5DDD9] bg-white hover:bg-[#F4F6F5] active:scale-[0.98] transition py-3 px-3 text-[13px] font-bold text-[#181D1B] disabled:opacity-40"
+            className="inline-flex items-center justify-center gap-1.5 rounded-full glass-pill hover:bg-white active:scale-[0.98] transition py-3 px-3 text-[13px] font-bold text-brand-primary cursor-pointer disabled:opacity-40"
           >
             <span>Simpan PNG</span>
           </button>
