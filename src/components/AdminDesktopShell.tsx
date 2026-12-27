@@ -152,17 +152,17 @@ export default function AdminDesktopShell({
   const effectiveLiveLabel = liveTimeLabel || fetchedLiveTime || "Koridor Cileungsi–Cikeas";
 
   return (
-    <div className="min-h-screen flex bg-[#F4F6F5] text-[#181D1B]">
-      {/* 1. FIXED LEFT SIDEBAR (256px, Desktop only) */}
-      <aside className="hidden lg:flex fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-[#E5E7EB] flex-col justify-between">
+    <div className="min-h-screen flex bg-transparent text-[#171A21]">
+      {/* 1. FLOATING FROSTED LEFT SIDEBAR (Desktop only) */}
+      <aside className="hidden lg:flex fixed top-4 bottom-4 left-4 z-50 w-64 glass-card rounded-[28px] overflow-hidden flex-col justify-between">
         <div>
           {/* Brand Header */}
-          <div className="h-16 px-5 flex items-center justify-between border-b border-[#E5E7EB]">
+          <div className="h-[72px] px-5 flex items-center justify-between border-b border-white/70">
             <Link href="/" className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-[#1F655E] flex items-center justify-center shadow-sm shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-[#15171C] flex items-center justify-center shadow-[0_6px_16px_rgba(21,23,28,0.22)] shrink-0">
                 <svg
-                  width="22"
-                  height="22"
+                  width="20"
+                  height="20"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="white"
@@ -177,10 +177,10 @@ export default function AdminDesktopShell({
                 </svg>
               </div>
               <div className="min-w-0">
-                <p className="text-[16px] font-extrabold tracking-tight text-[#181D1B] leading-tight">
+                <p className="text-[16px] font-extrabold tracking-tight text-[#171A21] leading-tight">
                   Siaga P2C
                 </p>
-                <p className="text-[11px] font-medium text-[#5F6B66] truncate">
+                <p className="text-[11px] font-medium text-[#636E82] truncate">
                   Sungai Cileungsi–Cikeas
                 </p>
               </div>
@@ -188,19 +188,19 @@ export default function AdminDesktopShell({
           </div>
 
           {/* 5 Main Navigation Links */}
-          <nav className="p-3.5 space-y-1">
+          <nav className="p-3.5 space-y-1.5">
             {NAV_ITEMS.map((item) => (
               <Link
                 key={item.id}
                 href={item.href}
-                className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-left transition-colors text-[#4A5651] hover:bg-[#F4F6F5] hover:text-[#181D1B]"
+                className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-full text-[13.5px] font-semibold text-left transition-all text-[#535E72] hover:bg-white/75 hover:text-[#171A21]"
               >
                 <span className="flex items-center gap-3 min-w-0">
                   <SidebarNavIcon id={item.id} />
                   <span className="truncate">{item.label}</span>
                 </span>
                 {item.id === "map" && effectiveFloodCount !== null && (
-                  <span className="shrink-0 text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#FEF2F2] text-[#C81E1E]">
+                  <span className="shrink-0 text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#FDE2E4] text-[#BE123C]">
                     {effectiveFloodCount > 99 ? "99+" : effectiveFloodCount}
                   </span>
                 )}
@@ -210,29 +210,29 @@ export default function AdminDesktopShell({
         </div>
 
         {/* Sidebar Footer: Live Update + Active Portal Admin */}
-        <div className="p-4 border-t border-[#E5E7EB] space-y-3 bg-[#FAFBFB]">
-          <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3 space-y-1">
+        <div className="p-4 border-t border-white/70 space-y-3 bg-white/35">
+          <div className="rounded-[20px] bg-gradient-to-br from-[#DDF5EC]/85 to-white/85 border border-white/90 p-3.5 space-y-1 shadow-sm">
             <div className="flex items-center gap-1.5">
               <span className="relative flex h-2 w-2 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#168055] opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#168055]" />
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10B981] opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#10B981]" />
               </span>
-              <span className="text-[11px] font-extrabold text-[#168055] uppercase tracking-wide">
+              <span className="text-[10.5px] font-extrabold text-[#0F7657] uppercase tracking-wider">
                 Live Data KP2C
               </span>
             </div>
-            <p className="text-[11.5px] font-semibold text-[#181D1B] leading-snug truncate">
+            <p className="text-[11.5px] font-semibold text-[#171A21] leading-snug truncate">
               {effectiveLiveLabel}
             </p>
           </div>
 
           <div
             aria-current="page"
-            className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#1F655E] text-white text-[13px] font-bold text-left shadow-sm"
+            className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-full bg-[#15171C] text-white text-[13px] font-bold text-left shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)]"
           >
-            <span className="flex items-center gap-3 min-w-0">
+            <span className="flex items-center gap-2.5 min-w-0">
               <svg
-                className="w-5 h-5 shrink-0"
+                className="w-4 h-4 shrink-0"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -250,15 +250,15 @@ export default function AdminDesktopShell({
       </aside>
 
       {/* 2. MAIN CONTENT COLUMN */}
-      <div className="flex-1 lg:pl-64 flex flex-col min-w-0 pb-20 lg:pb-0">
-        {/* STICKY TOP HEADER BAR (h-16) */}
-        <header className="sticky top-0 z-30 min-h-16 bg-white/95 backdrop-blur-md border-b border-[#E5E7EB] px-4 lg:px-7 py-2.5 flex items-center justify-between gap-3">
+      <div className="flex-1 lg:pl-[288px] flex flex-col min-w-0 pb-safe-dock lg:pb-10">
+        {/* STICKY FROSTED TOP HEADER BAR */}
+        <header className="sticky top-0 z-30 min-h-[72px] bg-white/55 backdrop-blur-2xl border-b border-white/75 px-4 lg:px-7 py-3 pt-safe lg:pt-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="min-w-0">
-              <h1 className="text-[15.5px] sm:text-[17px] lg:text-[18px] font-extrabold text-[#181D1B] leading-snug">
+              <h1 className="text-[16px] sm:text-[18px] lg:text-[19px] font-extrabold tracking-tight text-[#171A21] leading-snug">
                 {title}
               </h1>
-              <p className="text-[12px] font-medium text-[#5F6B66] truncate hidden sm:block">
+              <p className="text-[12px] font-medium text-[#636E82] truncate hidden sm:block">
                 {subtitle}
               </p>
             </div>
@@ -269,9 +269,9 @@ export default function AdminDesktopShell({
               {headerRight ?? (
                 <Link
                   href="/?tab=home"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE1DC] bg-white hover:bg-[#F4F6F5] active:scale-95 transition px-3 py-2 text-[12px] sm:text-[12.5px] font-bold text-[#181D1B] whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 rounded-full glass-pill hover:bg-white/95 active:scale-95 transition px-3.5 py-2 text-[12px] sm:text-[12.5px] font-bold text-[#171A21] whitespace-nowrap"
                 >
-                  <span>← Kembali ke Pantauan</span>
+                  <span>← Kembali</span>
                 </Link>
               )}
             </div>
@@ -282,30 +282,30 @@ export default function AdminDesktopShell({
         <main className="flex-1 p-4 lg:p-7 max-w-[1440px] w-full mx-auto">{children}</main>
       </div>
 
-      {/* Fixed 5-Tab Bottom Navigation (Mobile only) */}
+      {/* Floating Frosted Glass Bottom Dock (Mobile only — iOS & Android Safe-Area) */}
       <nav
         aria-label="Navigasi utama"
-        className="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-[#E5EAE8] z-30"
+        className="lg:hidden fixed bottom-safe-dock left-1/2 -translate-x-1/2 z-30 glass-dock rounded-full px-2.5 py-2 flex items-center gap-1.5 max-w-[calc(100vw-24px)]"
       >
-        <div className="max-w-md mx-auto grid grid-cols-5 h-16">
-          {NAV_ITEMS.map((item) => (
-            <Link
-              key={item.id}
-              href={item.href}
-              className="relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-[#6B7772] hover:text-[#1F655E] transition-colors"
-            >
-              <div className="relative">
-                <SidebarNavIcon id={item.id} />
-                {item.id === "map" && effectiveFloodCount !== null && effectiveFloodCount > 0 && (
-                  <span className="absolute -top-1 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-[#FEF2F2] text-[#C81E1E] text-[9px] font-bold flex items-center justify-center">
-                    {effectiveFloodCount > 99 ? "99+" : effectiveFloodCount}
-                  </span>
-                )}
-              </div>
-              <span className="text-[10px] font-medium">{item.shortLabel}</span>
-            </Link>
-          ))}
-        </div>
+        {NAV_ITEMS.map((item) => (
+          <Link
+            key={item.id}
+            href={item.href}
+            className="relative flex flex-col items-center justify-center w-[54px] h-[52px] rounded-full text-[#636E82] hover:bg-white/60 hover:text-[#171A21] active:scale-95 transition-all"
+          >
+            <div className="relative">
+              <SidebarNavIcon id={item.id} />
+              {item.id === "map" && effectiveFloodCount !== null && effectiveFloodCount > 0 && (
+                <span className="absolute -top-1 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-[#FDE2E4] text-[#BE123C] text-[9px] font-bold flex items-center justify-center">
+                  {effectiveFloodCount > 99 ? "99+" : effectiveFloodCount}
+                </span>
+              )}
+            </div>
+            <span className="text-[9.5px] font-semibold leading-none mt-0.5">
+              {item.shortLabel}
+            </span>
+          </Link>
+        ))}
       </nav>
     </div>
   );

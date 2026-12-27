@@ -74,15 +74,15 @@ export default function AdminLoginPage() {
       title="Portal Admin · Siaga P2C"
       subtitle="Input manual laporan KP2C, moderasi laporan warga, dan manajemen posko"
     >
-      <div className="max-w-md mx-auto mt-4 lg:mt-10 rounded-2xl bg-white border border-[#E5E7EB] p-6 lg:p-7 shadow-sm space-y-5">
+      <div className="max-w-md mx-auto mt-4 lg:mt-10 rounded-[28px] glass-card p-6 lg:p-7 space-y-5">
         <div className="space-y-1.5">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#1F655E]">
+          <span className="inline-flex items-center gap-1.5 rounded-full glass-pill px-3 py-1 text-[10.5px] font-bold uppercase tracking-wider text-[#465166]">
             Portal Pengelola
           </span>
-          <h2 className="text-[20px] font-extrabold text-[#181D1B] leading-snug">
+          <h2 className="text-[20px] font-extrabold tracking-tight text-[#171A21] leading-snug pt-1">
             Login Admin Siaga P2C
           </h2>
-          <p className="text-[12.5px] text-[#5F6B66] leading-relaxed">
+          <p className="text-[12.5px] text-[#636E82] leading-relaxed">
             Masuk untuk input laporan KP2C, moderasi laporan banjir warga, dan manajemen posko.
           </p>
         </div>
@@ -91,7 +91,7 @@ export default function AdminLoginPage() {
           <div>
             <label
               htmlFor="admin-pw-input"
-              className="block text-[12.5px] font-bold text-[#181D1B] mb-1.5"
+              className="block text-[12.5px] font-bold text-[#171A21] mb-1.5"
             >
               Kata Sandi Admin
             </label>
@@ -106,17 +106,17 @@ export default function AdminLoginPage() {
                 }}
                 placeholder="Masukkan password admin"
                 autoComplete="current-password"
-                className={`w-full min-h-[44px] rounded-xl border bg-[#FAFAFA] pl-3.5 pr-11 py-2.5 text-[13.5px] text-[#181D1B] focus:outline-none focus:bg-white transition-colors ${
+                className={`w-full min-h-[46px] rounded-2xl border bg-white/80 pl-4 pr-11 py-2.5 text-[13.5px] text-[#171A21] focus:outline-none focus:bg-white transition-colors ${
                   authError
-                    ? "border-[#C81E1E] focus:border-[#C81E1E]"
-                    : "border-gray-300 focus:border-[#1F655E]"
+                    ? "border-[#E11D48] focus:border-[#E11D48]"
+                    : "border-white/90 focus:border-[#15171C]/40 shadow-sm"
                 }`}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? "Sembunyikan sandi" : "Tampilkan sandi"}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-[#181D1B] transition-colors"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-[#636E82] hover:bg-white/80 hover:text-[#171A21] transition-colors"
               >
                 {showPassword ? (
                   <svg
@@ -158,7 +158,7 @@ export default function AdminLoginPage() {
           {authError && (
             <p
               role="alert"
-              className="text-xs font-semibold text-[#C81E1E] bg-[#FEF2F2] border border-[#FECACA] rounded-xl p-3"
+              className="text-xs font-semibold text-[#BE123C] bg-[#FDE2E4]/90 border border-white/90 rounded-2xl p-3"
             >
               {authError}
             </p>
@@ -167,7 +167,7 @@ export default function AdminLoginPage() {
           <button
             type="submit"
             disabled={authBusy}
-            className="w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#174E48] active:scale-[0.99] text-white text-[13.5px] font-bold py-3 shadow-sm transition-all disabled:opacity-50"
+            className="w-full min-h-[46px] rounded-full bg-[#15171C] hover:bg-[#232730] active:scale-[0.98] text-white text-[13.5px] font-bold py-3 shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] transition-all disabled:opacity-50 cursor-pointer"
           >
             {authBusy ? "Memverifikasi..." : "Masuk"}
           </button>

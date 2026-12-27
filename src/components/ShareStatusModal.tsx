@@ -833,7 +833,7 @@ export default function ShareStatusModal({
                 onClick={() => setFormat("4:5")}
                 className={`rounded-lg py-1.5 px-1.5 text-[11px] whitespace-nowrap transition ${
                   format === "4:5"
-                    ? "bg-white text-[#1F655E] font-bold shadow-sm"
+                    ? "bg-[#15171C] text-white font-bold shadow-sm"
                     : "text-[#5F6B66] font-semibold"
                 }`}
               >
@@ -844,7 +844,7 @@ export default function ShareStatusModal({
                 onClick={() => setFormat("9:16")}
                 className={`rounded-lg py-1.5 px-1.5 text-[11px] whitespace-nowrap transition ${
                   format === "9:16"
-                    ? "bg-white text-[#1F655E] font-bold shadow-sm"
+                    ? "bg-[#15171C] text-white font-bold shadow-sm"
                     : "text-[#5F6B66] font-semibold"
                 }`}
               >
@@ -858,7 +858,7 @@ export default function ShareStatusModal({
                 onClick={() => setCardStyle("clean")}
                 className={`rounded-lg py-1.5 px-1.5 text-[11px] whitespace-nowrap transition ${
                   cardStyle === "clean"
-                    ? "bg-white text-[#1F655E] font-bold shadow-sm"
+                    ? "bg-[#15171C] text-white font-bold shadow-sm"
                     : "text-[#5F6B66] font-semibold"
                 }`}
               >
@@ -869,7 +869,7 @@ export default function ShareStatusModal({
                 onClick={() => setCardStyle("poster")}
                 className={`rounded-lg py-1.5 px-1.5 text-[11px] whitespace-nowrap transition ${
                   cardStyle === "poster"
-                    ? "bg-white text-[#1F655E] font-bold shadow-sm"
+                    ? "bg-[#15171C] text-white font-bold shadow-sm"
                     : "text-[#5F6B66] font-semibold"
                 }`}
               >
@@ -1184,7 +1184,7 @@ export default function ShareStatusModal({
               <button
                 type="button"
                 onClick={handleCopyCaption}
-                className="shrink-0 rounded-lg bg-[#F4F6F5] border border-[#DCE1DC] hover:bg-[#EAEFED] active:scale-95 transition px-2.5 py-1 text-[11px] font-bold text-[#1F655E]"
+                className="shrink-0 rounded-full glass-pill hover:bg-white/95 active:scale-95 transition px-3 py-1 text-[11px] font-bold text-[#171A21]"
               >
                 {copiedCaption ? "Tersalin ✓" : "Salin Caption"}
               </button>
@@ -1201,7 +1201,7 @@ export default function ShareStatusModal({
             type="button"
             disabled={!report}
             onClick={handleShareToWA}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1F655E] hover:bg-[#17504A] active:scale-[0.98] transition py-3 px-3 text-[13px] font-bold text-white shadow-sm disabled:opacity-40"
+            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#15171C] hover:bg-[#232730] active:scale-[0.98] transition py-3 px-4 text-[13px] font-bold text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer disabled:opacity-40"
           >
             <span>Bagikan ke WA</span>
           </button>

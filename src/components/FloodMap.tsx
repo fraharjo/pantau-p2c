@@ -327,14 +327,14 @@ export default function FloodMap({
         />
 
         {/* Top-Right OSM | Satelit Switcher */}
-        <div className="absolute top-3 right-3 z-[400] bg-white/95 backdrop-blur-sm p-1 rounded-xl shadow-md border border-[#D5DDD9] flex items-center gap-0.5">
+        <div className="absolute top-3 right-3 z-[400] glass-pill p-1 rounded-full flex items-center gap-0.5">
           <button
             type="button"
             onClick={() => setMapStyle("osm")}
-            className={`px-2.5 py-1 rounded-lg text-[11px] transition ${
+            className={`px-3 py-1 rounded-full text-[11px] transition cursor-pointer ${
               mapStyle === "osm"
-                ? "bg-[#1F655E] text-white font-bold shadow-sm"
-                : "text-[#5F6B66] font-semibold hover:text-[#181D1B]"
+                ? "bg-[#15171C] text-white font-bold shadow-sm"
+                : "text-[#535E72] font-semibold hover:text-[#171A21]"
             }`}
           >
             OSM
@@ -342,10 +342,10 @@ export default function FloodMap({
           <button
             type="button"
             onClick={() => setMapStyle("satellite")}
-            className={`px-2.5 py-1 rounded-lg text-[11px] transition ${
+            className={`px-3 py-1 rounded-full text-[11px] transition cursor-pointer ${
               mapStyle === "satellite"
-                ? "bg-[#1F655E] text-white font-bold shadow-sm"
-                : "text-[#5F6B66] font-semibold hover:text-[#181D1B]"
+                ? "bg-[#15171C] text-white font-bold shadow-sm"
+                : "text-[#535E72] font-semibold hover:text-[#171A21]"
             }`}
           >
             Satelit
@@ -360,7 +360,7 @@ export default function FloodMap({
             disabled={gpsBusy}
             title="Pusatkan ke lokasi GPS saya"
             aria-label="Pusatkan peta ke lokasi GPS saya"
-            className="w-11 h-11 rounded-xl bg-white/95 hover:bg-white border border-[#D5DDD9] shadow-md text-[#1F655E] flex items-center justify-center active:scale-95 transition disabled:opacity-60"
+            className="w-11 h-11 rounded-full glass-pill hover:bg-white text-[#171A21] flex items-center justify-center active:scale-95 transition disabled:opacity-60 cursor-pointer"
           >
             <svg
               width="20"

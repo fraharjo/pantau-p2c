@@ -511,7 +511,7 @@ export default function AdminDashboardClient() {
       {/* Dashboard-shaped Loading Skeleton */}
       {initialLoading ? (
         <div className="space-y-5 animate-pulse">
-          <div className="rounded-2xl bg-white border border-[#E5E7EB] p-4 flex items-center justify-between gap-3">
+          <div className="glass-card rounded-[26px] p-4 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="h-9 w-40 rounded-xl bg-[#E5EAE8]" />
               <div className="h-9 w-72 rounded-xl bg-[#EEF2F0]" />
@@ -519,7 +519,7 @@ export default function AdminDashboardClient() {
             <div className="h-9 w-20 rounded-xl bg-[#FEF2F2]" />
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-6 rounded-2xl bg-white border border-[#E5E7EB] p-5 space-y-4">
+            <div className="lg:col-span-6 glass-card rounded-[26px] p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <div className="h-5 w-48 rounded bg-[#E5EAE8]" />
                 <div className="h-7 w-20 rounded-lg bg-[#EEF6F4]" />
@@ -527,7 +527,7 @@ export default function AdminDashboardClient() {
               <div className="h-64 w-full rounded-xl bg-[#F4F6F5]" />
               <div className="h-16 w-full rounded-xl bg-[#FAFBFB] border border-dashed border-gray-200" />
             </div>
-            <div className="lg:col-span-6 rounded-2xl bg-white border border-[#E5E7EB] p-5 space-y-4">
+            <div className="lg:col-span-6 glass-card rounded-[26px] p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <div className="h-5 w-44 rounded bg-[#E5EAE8]" />
                 <div className="h-6 w-24 rounded-full bg-[#ECFDF5]" />
@@ -544,7 +544,7 @@ export default function AdminDashboardClient() {
           <button
             type="button"
             onClick={() => void loadReports(true)}
-            className="w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#174E48] text-white text-xs font-bold transition-colors"
+            className="w-full min-h-[44px] rounded-full bg-[#15171C] hover:bg-[#232730] text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer text-xs font-bold transition-colors"
           >
             Coba lagi
           </button>
@@ -552,14 +552,14 @@ export default function AdminDashboardClient() {
       ) : (
         <div className="space-y-5">
           {/* Top Admin Bar */}
-          <div className="rounded-2xl bg-white border border-[#E5E7EB] p-2 sm:p-3 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+          <div className="glass-card rounded-[26px] p-2 sm:p-3 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
             <div className="flex sm:inline-flex items-center justify-between gap-1 bg-[#EEF2F0] p-1 rounded-xl w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => setActiveTab("input")}
                 className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs transition flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${
                   activeTab === "input"
-                    ? "font-bold bg-white text-[#1F655E] shadow-sm"
+                    ? "font-bold bg-[#15171C] text-white shadow-[0_6px_14px_-4px_rgba(21,23,28,0.4)]"
                     : "font-semibold text-[#5F6B66] hover:text-[#181D1B]"
                 }`}
               >
@@ -570,7 +570,7 @@ export default function AdminDashboardClient() {
                 onClick={() => setActiveTab("reports")}
                 className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs transition flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${
                   activeTab === "reports"
-                    ? "font-bold bg-white text-[#1F655E] shadow-sm"
+                    ? "font-bold bg-[#15171C] text-white shadow-[0_6px_14px_-4px_rgba(21,23,28,0.4)]"
                     : "font-semibold text-[#5F6B66] hover:text-[#181D1B]"
                 }`}
               >
@@ -578,7 +578,7 @@ export default function AdminDashboardClient() {
                 <span
                   className={`shrink-0 px-1.5 py-0.5 rounded-full text-[10px] sm:text-[10.5px] font-bold ${
                     activeTab === "reports"
-                      ? "bg-[#EEF6F4] text-[#1F655E]"
+                      ? "bg-white/20 text-white"
                       : "bg-gray-300/80 text-gray-700"
                   }`}
                 >
@@ -590,7 +590,7 @@ export default function AdminDashboardClient() {
                 onClick={() => setActiveTab("posko")}
                 className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs transition flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${
                   activeTab === "posko"
-                    ? "font-bold bg-white text-[#1F655E] shadow-sm"
+                    ? "font-bold bg-[#15171C] text-white shadow-[0_6px_14px_-4px_rgba(21,23,28,0.4)]"
                     : "font-semibold text-[#5F6B66] hover:text-[#181D1B]"
                 }`}
               >
@@ -603,7 +603,7 @@ export default function AdminDashboardClient() {
                   <span
                     className={`shrink-0 px-1.5 py-0.5 rounded-full text-[10px] sm:text-[10.5px] font-bold ${
                       activeTab === "posko"
-                        ? "bg-[#EEF6F4] text-[#1F655E]"
+                        ? "bg-white/20 text-white"
                         : "bg-gray-300/80 text-gray-700"
                     }`}
                   >
@@ -618,7 +618,7 @@ export default function AdminDashboardClient() {
           {activeTab === "input" && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
               {/* Left 6 cols: Paste Textarea + OCR Upload Zone */}
-              <div className="lg:col-span-6 rounded-2xl bg-white border border-[#E5E7EB] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-4 flex flex-col justify-between">
+              <div className="lg:col-span-6 glass-card rounded-[26px] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-4 flex flex-col justify-between">
                 <div className="space-y-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-[15.5px] font-extrabold text-[#181D1B]">
@@ -627,7 +627,7 @@ export default function AdminDashboardClient() {
                     <button
                       type="button"
                       onClick={() => setPasteText(SAMPLE_KP2C_REPORT)}
-                      className="rounded-lg bg-[#EEF6F4] px-2.5 py-1 text-[11.5px] font-bold text-[#1F655E] hover:bg-[#DFECE9] transition-colors"
+                      className="rounded-full glass-pill px-3 py-1 text-[11.5px] font-bold text-[#171A21] hover:bg-white/95 cursor-pointer transition-colors"
                     >
                       Isi Contoh
                     </button>
@@ -639,7 +639,7 @@ export default function AdminDashboardClient() {
                       value={pasteText}
                       onChange={(e) => setPasteText(e.target.value)}
                       placeholder="Tempel teks laporan KP2C dari WhatsApp di sini..."
-                      className="w-full rounded-xl border border-gray-300 bg-[#FAFAFA] p-3.5 font-mono text-[11.5px] text-[#181D1B] leading-relaxed focus:outline-none focus:border-[#1F655E] focus:bg-white transition-colors"
+                      className="w-full rounded-xl border border-gray-300 bg-[#FAFAFA] p-3.5 font-mono text-[11.5px] text-[#181D1B] leading-relaxed focus:outline-none focus:border-[#15171C]/40 focus:bg-white transition-colors"
                     />
                   </form>
                 </div>
@@ -671,13 +671,13 @@ export default function AdminDashboardClient() {
                     accept="image/*"
                     multiple
                     onChange={(e) => setUploadFiles(Array.from(e.target.files ?? []))}
-                    className="block w-full text-xs text-[#5F6B66] file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#EEF6F4] file:text-[#1F655E] hover:file:bg-[#DFECE9]"
+                    className="block w-full text-xs text-[#5F6B66] file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#15171C] file:text-white hover:file:bg-[#232730] file:rounded-full"
                   />
                 </form>
               </div>
 
               {/* Right 6 cols: Pratinjau Hasil Parsing */}
-              <div className="lg:col-span-6 rounded-2xl bg-white border border-[#E5E7EB] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] flex flex-col justify-between space-y-4">
+              <div className="lg:col-span-6 glass-card rounded-[26px] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] flex flex-col justify-between space-y-4">
                 <div className="space-y-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-[15.5px] font-extrabold text-[#181D1B]">
@@ -796,7 +796,7 @@ export default function AdminDashboardClient() {
                       type="checkbox"
                       checked={sendPush}
                       onChange={(e) => setSendPush(e.target.checked)}
-                      className="w-4 h-4 accent-[#1F655E] rounded"
+                      className="w-4 h-4 accent-[#15171C] rounded"
                     />
                     <span>Kirim push notification otomatis jika status siaga naik</span>
                   </label>
@@ -805,13 +805,13 @@ export default function AdminDashboardClient() {
                     type="submit"
                     form="kp2c-paste-form"
                     disabled={uploadBusy || !pasteText.trim()}
-                    className="w-full min-h-[44px] rounded-xl bg-[#1F655E] hover:bg-[#174E48] text-white text-[13.5px] font-bold py-3 shadow-sm transition-colors disabled:opacity-40"
+                    className="w-full min-h-[44px] rounded-full bg-[#15171C] hover:bg-[#232730] text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer text-[13.5px] font-bold py-3 shadow-sm transition-colors disabled:opacity-40"
                   >
                     {uploadBusy ? "Menyimpan..." : "Simpan Laporan KP2C"}
                   </button>
 
                   {uploadStatus && (
-                    <div className="rounded-xl bg-[#EEF6F4] border border-[#CDE3DE] p-3 text-xs font-medium text-[#1F655E] space-y-2.5">
+                    <div className="rounded-xl glass-tile rounded-2xl p-3.5 text-xs font-medium text-[#171A21] space-y-2.5">
                       <p>{uploadStatus}</p>
                       {duplicateFound && (
                         <button
@@ -832,7 +832,7 @@ export default function AdminDashboardClient() {
 
           {/* ADMIN TAB 2: KELOLA LAPORAN BANJIR WARGA */}
           {activeTab === "reports" && (
-            <section className="rounded-2xl bg-white border border-[#E5E7EB] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-4">
+            <section className="glass-card rounded-[26px] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-4">
               <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-[16px] font-extrabold text-[#181D1B]">
@@ -852,7 +852,7 @@ export default function AdminDashboardClient() {
                       setReportPage(1);
                     }}
                     placeholder="Cari lokasi atau catatan..."
-                    className="w-full sm:w-56 rounded-xl border border-gray-300 bg-[#FAFAFA] px-3 py-1.5 text-[12.5px] text-[#181D1B] focus:outline-none focus:border-[#1F655E] focus:bg-white"
+                    className="w-full sm:w-56 rounded-xl border border-gray-300 bg-[#FAFAFA] px-3 py-1.5 text-[12.5px] text-[#181D1B] focus:outline-none focus:border-[#15171C]/40 focus:bg-white"
                   />
 
                   <div className="flex items-center gap-1 flex-nowrap w-full sm:w-auto">
@@ -874,7 +874,7 @@ export default function AdminDashboardClient() {
                           }}
                           className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] transition-colors whitespace-nowrap ${
                             active
-                              ? "font-bold bg-[#1F655E] text-white"
+                              ? "font-bold bg-[#15171C] text-white shadow-sm"
                               : "font-semibold bg-[#F2F4F2] text-[#5F6B66] hover:bg-[#E6EAE8]"
                           }`}
                         >
@@ -892,7 +892,7 @@ export default function AdminDashboardClient() {
                         setReportPage(1);
                       }}
                       aria-label="Filter tanggal laporan"
-                      className="min-w-0 flex-1 sm:flex-none rounded-full border border-gray-300 bg-[#F8F9F8] px-2 py-1 text-[11px] font-semibold text-[#181D1B] focus:outline-none focus:border-[#1F655E]"
+                      className="min-w-0 flex-1 sm:flex-none rounded-full border border-gray-300 bg-[#F8F9F8] px-2 py-1 text-[11px] font-semibold text-[#181D1B] focus:outline-none focus:border-[#15171C]/40"
                     />
                   </div>
 
@@ -900,7 +900,7 @@ export default function AdminDashboardClient() {
                     type="button"
                     onClick={() => void loadReports(false)}
                     disabled={reportsLoading}
-                    className="rounded-xl border border-gray-200 bg-white hover:bg-gray-50 px-3 py-1.5 text-[11.5px] font-bold text-[#1F655E] transition-colors disabled:opacity-50"
+                    className="rounded-full glass-pill hover:bg-white/95 px-3.5 py-1.5 text-[11.5px] font-bold text-[#171A21] cursor-pointer transition-colors disabled:opacity-50"
                   >
                     {reportsLoading ? "Memuat..." : "Muat Ulang"}
                   </button>
@@ -908,7 +908,7 @@ export default function AdminDashboardClient() {
               </div>
 
               {reportMsg && (
-                <p className="text-xs font-medium text-[#1F655E] bg-[#EEF6F4] border border-[#CDE3DE] rounded-xl p-3">
+                <p className="text-xs font-medium text-[#171A21] glass-tile rounded-2xl p-3">
                   {reportMsg}
                 </p>
               )}
@@ -1044,7 +1044,7 @@ export default function AdminDashboardClient() {
                   >
                     Sebelumnya
                   </button>
-                  <span className="text-xs font-bold text-[#1F655E]">
+                  <span className="text-xs font-bold text-[#171A21]">
                     Hal. {safePage} / {totalPages}
                   </span>
                   <button
@@ -1065,11 +1065,11 @@ export default function AdminDashboardClient() {
             <div className="space-y-4">
               {shelterMsg && (
                 <div className="rounded-xl bg-[#EEF6F4] border border-[#CDE3DE] px-4 py-3 flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#1F655E]">{shelterMsg}</span>
+                  <span className="text-xs font-semibold text-[#171A21]">{shelterMsg}</span>
                   <button
                     type="button"
                     onClick={() => setShelterMsg("")}
-                    className="text-xs font-bold text-[#1F655E] underline shrink-0"
+                    className="text-xs font-bold text-[#171A21] underline shrink-0"
                   >
                     Tutup
                   </button>
@@ -1078,7 +1078,7 @@ export default function AdminDashboardClient() {
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 {/* Left 5 cols: Pending Citizen Proposals */}
-                <section className="lg:col-span-5 rounded-2xl bg-white border border-[#E5E7EB] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-3.5">
+                <section className="lg:col-span-5 glass-card rounded-[26px] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-[15.5px] font-extrabold text-[#181D1B]">
                       Usulan Warga (Pending)
@@ -1179,7 +1179,7 @@ export default function AdminDashboardClient() {
                 </section>
 
                 {/* Right 7 cols: Registered Shelters */}
-                <section className="lg:col-span-7 rounded-2xl bg-white border border-[#E5E7EB] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-4">
+                <section className="lg:col-span-7 glass-card rounded-[26px] p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h2 className="text-[15.5px] font-extrabold text-[#181D1B]">
@@ -1198,7 +1198,7 @@ export default function AdminDashboardClient() {
                           shelter: null,
                         })
                       }
-                      className="rounded-xl bg-[#1F655E] hover:bg-[#174E48] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-colors whitespace-nowrap"
+                      className="rounded-full bg-[#15171C] hover:bg-[#232730] px-4 py-2 text-xs font-bold text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer transition-colors whitespace-nowrap"
                     >
                       + Tambah Posko
                     </button>
@@ -1222,7 +1222,7 @@ export default function AdminDashboardClient() {
                               </h3>
                               <p className="text-[11px] text-[#5F6B66] mt-0.5 break-words">
                                 {s.category} · {s.lat.toFixed(4)}, {s.lng.toFixed(4)} ·{" "}
-                                <span className="font-semibold text-[#1F655E]">
+                                <span className="font-semibold text-[#171A21]">
                                   {formatDistanceFromP2c(s.lat, s.lng)}
                                 </span>
                                 {s.pic ? ` · PIC: ${s.pic}` : ""}
@@ -1239,7 +1239,7 @@ export default function AdminDashboardClient() {
                                     shelter: s,
                                   })
                                 }
-                                className="rounded-lg border border-gray-200 bg-white hover:border-[#1F655E] px-2.5 py-1 text-[11px] font-bold text-[#181D1B] transition-colors disabled:opacity-50"
+                                className="rounded-full glass-pill hover:bg-white/95 px-2.5 py-1 text-[11px] font-bold text-[#181D1B] transition-colors disabled:opacity-50"
                               >
                                 Edit
                               </button>
@@ -1303,7 +1303,7 @@ export default function AdminDashboardClient() {
                         >
                           Sebelumnya
                         </button>
-                        <span className="text-xs font-bold text-[#1F655E]">
+                        <span className="text-xs font-bold text-[#171A21]">
                           Hal. {safeShelterPage} / {totalShelterPages}
                         </span>
                         <button

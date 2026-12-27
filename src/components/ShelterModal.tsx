@@ -542,7 +542,7 @@ export default function ShelterModal({
                         }
                       }}
                       placeholder="Ketik masjid, kelurahan, perumahan..."
-                      className="w-full min-h-[44px] rounded-xl border border-gray-300 bg-[#FAFAFA] pl-3.5 pr-10 text-[13px] text-[#181D1B] focus:outline-none focus:border-[#1F655E] focus:bg-white"
+                      className="w-full min-h-[44px] rounded-xl border border-gray-300 bg-[#FAFAFA] pl-3.5 pr-10 text-[13px] text-[#181D1B] focus:outline-none focus:border-[#15171C]/40 focus:bg-white"
                     />
                     {searchQuery && (
                       <button
@@ -565,7 +565,7 @@ export default function ShelterModal({
                     type="button"
                     disabled={searchLoading}
                     onClick={() => void handleSearch()}
-                    className="min-h-[44px] px-4 rounded-xl bg-[#1F655E] hover:bg-[#17504A] text-white text-xs font-bold shrink-0 disabled:opacity-50 transition-colors"
+                    className="min-h-[44px] px-4 rounded-xl rounded-full bg-[#15171C] hover:bg-[#232730] text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer text-xs font-bold shrink-0 disabled:opacity-50 transition-colors"
                   >
                     {searchLoading ? "..." : "Cari"}
                   </button>
@@ -598,7 +598,7 @@ export default function ShelterModal({
                             <span className="text-xs font-bold text-[#181D1B] break-words">
                               {item.shortName}
                             </span>
-                            <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-[#CDE3DE] text-[#1F655E]">
+                            <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-[#CDE3DE] text-[#171A21]">
                               {formatDistanceFromP2c(item.lat, item.lng)}
                             </span>
                           </div>
@@ -623,13 +623,13 @@ export default function ShelterModal({
                 Pakai Lokasi GPS Saya (Otomatis)
               </button>
 
-              {gpsStatus && <p className="text-[11px] text-[#1F655E] font-medium">{gpsStatus}</p>}
+              {gpsStatus && <p className="text-[11px] text-[#171A21] font-medium">{gpsStatus}</p>}
 
               <div className="space-y-2 pt-1">
                 <div className="rounded-xl overflow-hidden border border-[#CDE3DE] relative isolate z-0 bg-[#E8ECEA]">
                   <div ref={miniMapContainerRef} className="w-full h-[185px]" />
                   {!hasCoords && (
-                    <div className="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 z-[400] whitespace-nowrap rounded-full bg-white/95 border border-[#CDE3DE] px-3 py-1 text-[11px] font-semibold text-[#1F655E] shadow-sm">
+                    <div className="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 z-[400] whitespace-nowrap rounded-full bg-white/95 border border-[#CDE3DE] px-3 py-1 text-[11px] font-semibold text-[#171A21] shadow-sm">
                       Ketuk peta untuk pasang pin lokasi
                     </div>
                   )}
@@ -642,7 +642,7 @@ export default function ShelterModal({
                         <span className="w-2 h-2 rounded-full bg-[#168055]" />
                         Titik terkunci
                       </span>
-                      <span className="text-[11px] font-bold text-[#1F655E]">
+                      <span className="text-[11px] font-bold text-[#171A21]">
                         {formatDistanceFromP2c(lat!, lng!)}
                       </span>
                     </div>
@@ -697,7 +697,7 @@ export default function ShelterModal({
                   value={name}
                   onChange={(e) => setName(e.target.value.slice(0, 150))}
                   placeholder="Contoh: Posko Masjid Al-Muhajirin VNI"
-                  className="w-full min-h-[44px] rounded-xl border border-gray-300 px-3.5 text-[13px] text-[#181D1B] focus:outline-none focus:border-[#1F655E]"
+                  className="w-full min-h-[44px] rounded-xl border border-gray-300 px-3.5 text-[13px] text-[#181D1B] focus:outline-none focus:border-[#15171C]/40"
                 />
               </div>
 
@@ -713,7 +713,7 @@ export default function ShelterModal({
                       onClick={() => setCategory(cat)}
                       className={`min-h-[40px] rounded-xl border py-2 px-1.5 text-[11px] text-center transition ${
                         category === cat
-                          ? "bg-[#1F655E] text-white border-[#1F655E] font-bold"
+                          ? "bg-[#15171C] text-white border-[#15171C] shadow-sm font-bold"
                           : "bg-[#F8FAF9] text-[#181D1B] border-gray-200 font-semibold"
                       }`}
                     >
@@ -736,7 +736,7 @@ export default function ShelterModal({
                         onClick={() => setStatus(st)}
                         className={`min-h-[38px] rounded-xl border py-2 text-[11px] text-center transition ${
                           status === st
-                            ? "bg-[#1F655E] text-white border-[#1F655E] font-bold"
+                            ? "bg-[#15171C] text-white border-[#15171C] shadow-sm font-bold"
                             : "bg-[#F8FAF9] text-[#181D1B] border-gray-200 font-semibold"
                         }`}
                       >
@@ -767,7 +767,7 @@ export default function ShelterModal({
                         }
                         className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
                           active
-                            ? "bg-[#1F655E] text-white border-[#1F655E]"
+                            ? "bg-[#15171C] text-white border-[#15171C] shadow-sm"
                             : "bg-[#F8FAF9] text-[#5F6B66] border-gray-200"
                         }`}
                       >
@@ -793,7 +793,7 @@ export default function ShelterModal({
                   value={pic}
                   onChange={(e) => setPic(e.target.value.slice(0, 30))}
                   placeholder="Contoh: 0812-3456-7890"
-                  className="w-full min-h-[44px] rounded-xl border border-gray-300 px-3.5 text-[13px] text-[#181D1B] focus:outline-none focus:border-[#1F655E]"
+                  className="w-full min-h-[44px] rounded-xl border border-gray-300 px-3.5 text-[13px] text-[#181D1B] focus:outline-none focus:border-[#15171C]/40"
                 />
               </div>
 
@@ -816,7 +816,7 @@ export default function ShelterModal({
               disabled={!hasCoords || busy || (cooldownSeconds > 0 && mode === "suggest")}
               className={`w-full min-h-[44px] rounded-xl py-3 px-4 text-[13.5px] font-bold transition shadow-sm ${
                 hasCoords && !busy && !(cooldownSeconds > 0 && mode === "suggest")
-                  ? "bg-[#1F655E] hover:bg-[#17504A] text-white"
+                  ? "rounded-full bg-[#15171C] hover:bg-[#232730] text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer"
                   : "bg-gray-300 text-gray-500 cursor-not-allowed"
               }`}
             >
