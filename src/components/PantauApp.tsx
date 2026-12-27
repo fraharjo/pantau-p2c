@@ -431,12 +431,18 @@ export default function PantauApp() {
     }
   }
 
-  async function loadFloodReports() {
+  async function loadFloodReports(ensureReport?: FloodAreaReport) {
     try {
-      const res = await fetch("/api/reports", { cache: "no-store" });
+      const res = await fetch(`/api/reports?t=${Date.now()}`, { cache: "no-store" });
       if (!res.ok) return;
       const data = (await res.json()) as { reports?: FloodAreaReport[] };
-      if (Array.isArray(data.reports)) setFloodReports(data.reports);
+      if (Array.isArray(data.reports)) {
+        const list =
+          ensureReport && !data.reports.some((r) => r.id === ensureReport.id)
+            ? [ensureReport, ...data.reports]
+            : data.reports;
+        setFloodReports(list);
+      }
     } catch {
       // Keep existing list on transient error
     }
@@ -1083,9 +1089,13 @@ export default function PantauApp() {
       setRepBusy(false);
       setRepCooldownUntil(Date.now() + 15_000);
       closeReportModal();
+      setMapListTab("reports");
+      setMapSearchQuery("");
       setMapDateFilter("all");
       setMapPage(1);
-      await loadFloodReports();
+      if (created) {
+        setFloodReports((prev) => [created, ...prev.filter((r) => r.id !== created.id)]);
+      }
       setTab("map");
       if (created) {
         setMapFocusReport({
@@ -1095,6 +1105,7 @@ export default function PantauApp() {
           seq: Date.now(),
         });
       }
+      await loadFloodReports(created);
     } catch (err: unknown) {
       setRepBusy(false);
       setRepMsg(err instanceof Error ? err.message : "Gagal mengirim laporan");
