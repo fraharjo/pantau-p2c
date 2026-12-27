@@ -150,7 +150,7 @@ export function PwaInstallCard({
     return (
       <div className="glass-card rounded-[26px] p-4 sm:p-5 space-y-3">
         <div className="flex items-start gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#15171C] flex items-center justify-center shrink-0 shadow-sm text-white">
+          <div className="w-11 h-11 rounded-2xl bg-brand-dark flex items-center justify-center shrink-0 shadow-sm text-white">
             <svg
               width="22"
               height="22"
@@ -180,7 +180,7 @@ export function PwaInstallCard({
         <button
           type="button"
           onClick={onShowIosGuide}
-          className="w-full rounded-full bg-[#15171C] hover:bg-[#232730] active:scale-[0.98] transition py-2.5 px-4 text-[12.5px] font-bold text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer"
+          className="w-full rounded-full bg-brand-primary hover:bg-brand-dark active:scale-[0.98] transition py-2.5 px-4 text-[12.5px] font-bold text-white shadow-[0_8px_18px_-6px_rgba(37,99,235,0.38)] cursor-pointer"
         >
           Lihat Cara Pasang (3 Langkah)
         </button>
@@ -192,7 +192,7 @@ export function PwaInstallCard({
     return (
       <div className="glass-card rounded-[26px] p-4 sm:p-5 space-y-3">
         <div className="flex items-start gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#15171C] flex items-center justify-center shrink-0 shadow-sm text-white">
+          <div className="w-11 h-11 rounded-2xl bg-brand-dark flex items-center justify-center shrink-0 shadow-sm text-white">
             <svg
               width="22"
               height="22"
@@ -223,7 +223,7 @@ export function PwaInstallCard({
             type="button"
             disabled={installing}
             onClick={onInstallClick}
-            className="flex-1 rounded-full bg-[#15171C] hover:bg-[#232730] active:scale-[0.98] transition py-2.5 px-4 text-[12.5px] font-bold text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer disabled:opacity-60"
+            className="flex-1 rounded-full bg-brand-primary hover:bg-brand-dark active:scale-[0.98] transition py-2.5 px-4 text-[12.5px] font-bold text-white shadow-[0_8px_18px_-6px_rgba(37,99,235,0.38)] cursor-pointer disabled:opacity-60"
           >
             {installing ? "Memasang..." : "Pasang Sekarang"}
           </button>
@@ -395,7 +395,7 @@ export function PushAlarmCard({
           type="button"
           disabled={busy}
           onClick={onQuickResubscribe}
-          className="w-full rounded-full bg-[#15171C] hover:bg-[#232730] active:scale-[0.98] transition py-2.5 px-4 text-[12.5px] font-bold text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer disabled:opacity-60"
+          className="w-full rounded-full bg-brand-primary hover:bg-brand-dark active:scale-[0.98] transition py-2.5 px-4 text-[12.5px] font-bold text-white shadow-[0_8px_18px_-6px_rgba(37,99,235,0.38)] cursor-pointer disabled:opacity-60"
         >
           {busy ? "Mengaktifkan..." : "Aktifkan Ulang (1-Tap)"}
         </button>
@@ -446,7 +446,7 @@ export function PushAlarmCard({
         type="button"
         disabled={busy || pushState === "loading"}
         onClick={onOpenSoftPrompt}
-        className="w-full rounded-full bg-[#15171C] hover:bg-[#232730] active:scale-[0.98] transition py-2.5 px-4 text-[12.5px] font-bold text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer disabled:opacity-60"
+        className="w-full rounded-full bg-brand-primary hover:bg-brand-dark active:scale-[0.98] transition py-2.5 px-4 text-[12.5px] font-bold text-white shadow-[0_8px_18px_-6px_rgba(37,99,235,0.38)] cursor-pointer disabled:opacity-60"
       >
         Aktifkan Notifikasi
       </button>
@@ -517,7 +517,7 @@ export function SoftPromptSheet({
                   onClick={() => onChangeMinLevel(opt.value)}
                   className={`rounded-full border py-2 px-2 text-[11.5px] text-center transition ${
                     active
-                      ? "font-bold bg-[#15171C] border-[#15171C] text-white shadow-sm"
+                      ? "font-bold bg-brand-primary border-brand-primary text-white shadow-sm"
                       : "font-semibold bg-[#F8FAF9] border-gray-200 text-[#4A5651]"
                   }`}
                 >
@@ -548,7 +548,7 @@ export function SoftPromptSheet({
                     type="checkbox"
                     checked={checked}
                     onChange={() => onToggleStation(st.id)}
-                    className="accent-[#15171C] w-4 h-4 rounded"
+                    className="accent-brand-primary w-4 h-4 rounded"
                   />
                   <span className="truncate">{st.label}</span>
                 </label>
@@ -562,7 +562,7 @@ export function SoftPromptSheet({
             type="button"
             disabled={busy}
             onClick={onConfirm}
-            className="flex-1 rounded-full bg-[#15171C] hover:bg-[#232730] active:scale-[0.98] transition py-3 px-4 text-[13px] font-bold text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer disabled:opacity-60"
+            className="flex-1 rounded-full bg-brand-primary hover:bg-brand-dark active:scale-[0.98] transition py-3 px-4 text-[13px] font-bold text-white shadow-[0_8px_18px_-6px_rgba(37,99,235,0.38)] cursor-pointer disabled:opacity-60"
           >
             {busy ? "Memproses..." : "Izinkan Notifikasi"}
           </button>
@@ -664,7 +664,7 @@ export function IosInstallGuideSheet({
           </div>
 
           <div className="rounded-2xl bg-[#F8FAF9] border border-[#E5E7EB] p-3 flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#15171C] text-white flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-brand-dark text-white flex items-center justify-center shrink-0">
               <svg
                 width="18"
                 height="18"
@@ -691,7 +691,7 @@ export function IosInstallGuideSheet({
         <button
           type="button"
           onClick={onClose}
-          className="w-full rounded-full bg-[#15171C] hover:bg-[#232730] active:scale-[0.98] transition py-3 px-4 text-[12.5px] font-bold text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer"
+          className="w-full rounded-full bg-brand-primary hover:bg-brand-dark active:scale-[0.98] transition py-3 px-4 text-[12.5px] font-bold text-white shadow-[0_8px_18px_-6px_rgba(37,99,235,0.38)] cursor-pointer"
         >
           Mengerti
         </button>
@@ -723,7 +723,7 @@ export function AndroidPostNotifInstallSheet({
       <div className="w-full max-w-md glass-sheet rounded-t-[32px] sm:rounded-[28px] p-5 pb-safe-sheet sm:pb-6 shadow-2xl space-y-4">
         <div className="w-10 h-1 rounded-full bg-gray-300 mx-auto sm:hidden" />
         <div className="flex items-start gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#15171C] text-white flex items-center justify-center shrink-0 shadow-sm">
+          <div className="w-11 h-11 rounded-2xl bg-brand-dark text-white flex items-center justify-center shrink-0 shadow-sm">
             <svg
               width="22"
               height="22"
@@ -758,7 +758,7 @@ export function AndroidPostNotifInstallSheet({
             type="button"
             disabled={installing}
             onClick={onInstall}
-            className="flex-1 rounded-full bg-[#15171C] hover:bg-[#232730] active:scale-[0.98] transition py-3 px-4 text-[12.5px] font-bold text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer disabled:opacity-60"
+            className="flex-1 rounded-full bg-brand-primary hover:bg-brand-dark active:scale-[0.98] transition py-3 px-4 text-[12.5px] font-bold text-white shadow-[0_8px_18px_-6px_rgba(37,99,235,0.38)] cursor-pointer disabled:opacity-60"
           >
             {installing ? "Memasang..." : "Pasang di Layar Utama"}
           </button>

@@ -159,7 +159,7 @@ export default function AdminDesktopShell({
           {/* Brand Header */}
           <div className="h-[72px] px-5 flex items-center justify-between border-b border-white/70">
             <Link href="/" className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-2xl bg-[#15171C] flex items-center justify-center shadow-[0_6px_16px_rgba(21,23,28,0.22)] shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-brand-dark flex items-center justify-center shadow-[0_6px_16px_rgba(29,78,216,0.28)] shrink-0">
                 <svg
                   width="20"
                   height="20"
@@ -177,7 +177,7 @@ export default function AdminDesktopShell({
                 </svg>
               </div>
               <div className="min-w-0">
-                <p className="text-[16px] font-extrabold tracking-tight text-[#171A21] leading-tight">
+                <p className="text-[16px] font-extrabold tracking-tight text-brand-dark leading-tight">
                   Siaga P2C
                 </p>
                 <p className="text-[11px] font-medium text-[#636E82] truncate">
@@ -228,7 +228,7 @@ export default function AdminDesktopShell({
 
           <div
             aria-current="page"
-            className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-full bg-[#15171C] text-white text-[13px] font-bold text-left shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)]"
+            className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-full bg-brand-primary text-white text-[13px] font-bold text-left shadow-[0_8px_18px_-6px_rgba(37,99,235,0.4)]"
           >
             <span className="flex items-center gap-2.5 min-w-0">
               <svg

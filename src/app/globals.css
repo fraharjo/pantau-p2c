@@ -4,13 +4,33 @@
 @theme inline {
   --font-sans: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Global Brand & Semantic Color Tokens (PRD Redesign Sistem Warna Siaga P2C) */
+  --color-brand-primary: #2563EB;
+  --color-brand-dark: #1D4ED8;
+  --color-brand-soft: #EFF6FF;
+  --color-emergency: #DC2626;
+  --color-emergency-dark: #B91C1C;
+
+  --color-status-normal: #10B981;
+  --color-status-siaga-3: #D97706;
+  --color-status-siaga-2: #EA580C;
+  --color-status-siaga-1: #EF4444;
+
+  --color-chart-p2c: #2563EB;
+  --color-chart-cileungsi: #0D9488;
+  --color-chart-cikeas: #6366F1;
+  --color-chart-bekasi: #0284C7;
 }
 
 :root {
   color-scheme: light;
   --ink-primary: #171A21;
   --ink-secondary: #636E82;
-  --obsidian: #15171C;
+  --brand-primary: #2563EB;
+  --brand-dark: #1D4ED8;
+  --brand-soft: #EFF6FF;
+  --emergency: #DC2626;
   --glass-bg: rgba(255, 255, 255, 0.74);
   --glass-bg-strong: rgba(255, 255, 255, 0.86);
   --glass-border: rgba(255, 255, 255, 0.88);
@@ -83,8 +103,8 @@ body {
 }
 
 .glass-orb-active {
-  background: linear-gradient(135deg, #FBC7AE 0%, #D9CEF9 52%, #B9CFF9 100%);
-  box-shadow: 0 6px 16px -4px rgba(154, 142, 224, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.85);
+  background: linear-gradient(135deg, #DBEAFE 0%, #EFF6FF 100%);
+  box-shadow: 0 6px 16px -4px rgba(37, 99, 235, 0.26), inset 0 1px 2px rgba(255, 255, 255, 0.92);
 }
 
 .glass-sheet {
@@ -124,7 +144,7 @@ input[type="range"].siaga-slider {
   appearance: none;
   height: 7px;
   border-radius: 999px;
-  background: linear-gradient(90deg, rgba(196, 212, 245, 0.7), rgba(251, 200, 174, 0.8));
+  background: linear-gradient(90deg, rgba(191, 219, 254, 0.9), rgba(147, 197, 253, 0.95));
   outline: none;
 }
 input[type="range"].siaga-slider::-webkit-slider-thumb {
@@ -133,18 +153,18 @@ input[type="range"].siaga-slider::-webkit-slider-thumb {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: #15171C;
+  background: var(--brand-primary);
   border: 3px solid #ffffff;
-  box-shadow: 0 3px 10px rgba(21, 23, 28, 0.28);
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.32);
   cursor: pointer;
 }
 input[type="range"].siaga-slider::-moz-range-thumb {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: #15171C;
+  background: var(--brand-primary);
   border: 3px solid #ffffff;
-  box-shadow: 0 3px 10px rgba(21, 23, 28, 0.28);
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.32);
   cursor: pointer;
 }
 

@@ -357,9 +357,9 @@ export default function ImpactChart({
     {
       id: "cileungsi",
       name: "Hulu Cileungsi",
-      barColor: "#B8336A",
+      barColor: "#0D9488",
       valueColor:
-        (cilData.value ?? 0) > 100 ? "text-[#D99B00]" : "text-[#B8336A]",
+        (cilData.value ?? 0) > 100 ? "text-[#D97706]" : "text-[#0D9488]",
       value: cilData.value,
       explicitLevel: cilData.explicitLevel,
       weather: cilData.weather,
@@ -368,9 +368,9 @@ export default function ImpactChart({
     {
       id: "cikeas",
       name: "Hulu Cikeas",
-      barColor: "#34526E",
+      barColor: "#6366F1",
       valueColor:
-        (cikData.value ?? 0) > 200 ? "text-[#E56B00]" : "text-[#34526E]",
+        (cikData.value ?? 0) > 200 ? "text-[#EA580C]" : "text-[#6366F1]",
       value: cikData.value,
       explicitLevel: cikData.explicitLevel,
       weather: cikData.weather,
@@ -379,9 +379,9 @@ export default function ImpactChart({
     {
       id: "p2c",
       name: "Pertemuan Cileungsi–Cikeas (P2C)",
-      barColor: "#5E3A9C",
+      barColor: "#2563EB",
       valueColor:
-        (p2cData.value ?? 0) > 350 ? "text-[#D99B00]" : "text-[#5E3A9C]",
+        (p2cData.value ?? 0) > 350 ? "text-[#D97706]" : "text-[#2563EB]",
       value: p2cData.value,
       explicitLevel: p2cData.explicitLevel,
       weather: p2cData.weather,
@@ -390,9 +390,9 @@ export default function ImpactChart({
     {
       id: "bekasi",
       name: "Bawah Bendung Bekasi",
-      barColor: "#0E8A7D",
+      barColor: "#0284C7",
       valueColor:
-        (bekData.value ?? 0) > 250 ? "text-[#D99B00]" : "text-[#0E8A7D]",
+        (bekData.value ?? 0) > 250 ? "text-[#D97706]" : "text-[#0284C7]",
       value: bekData.value,
       explicitLevel: bekData.explicitLevel,
       weather: bekData.weather,
@@ -402,12 +402,12 @@ export default function ImpactChart({
 
   const projStrokeColor =
     projectedP2CPeakCm > 550
-      ? "#C81E1E"
+      ? "#EF4444"
       : projectedP2CPeakCm > 450
-      ? "#E56B00"
+      ? "#EA580C"
       : projectedP2CPeakCm > 350
-      ? "#D99B00"
-      : "#5E3A9C";
+      ? "#F59E0B"
+      : "#6366F1";
 
   return (
     <div className="space-y-4">
@@ -429,7 +429,7 @@ export default function ImpactChart({
               visibleSeries.p2c ? "" : "opacity-35 line-through"
             }`}
           >
-            <span className="w-4 h-[3px] rounded-full bg-[#5E3A9C]" />
+            <span className="w-4 h-[3px] rounded-full bg-chart-p2c" />
             P2C
           </button>
           <button
@@ -439,7 +439,7 @@ export default function ImpactChart({
               visibleSeries.cileungsi ? "" : "opacity-35 line-through"
             }`}
           >
-            <span className="w-4 h-[2.5px] rounded-full bg-[#B8336A]" />
+            <span className="w-4 h-[2.5px] rounded-full bg-chart-cileungsi" />
             Cileungsi
           </button>
           <button
@@ -449,7 +449,7 @@ export default function ImpactChart({
               visibleSeries.cikeas ? "" : "opacity-35 line-through"
             }`}
           >
-            <span className="w-4 border-t-[2.5px] border-dashed border-[#34526E]" />
+            <span className="w-4 border-t-[2.5px] border-dashed border-chart-cikeas" />
             Cikeas
           </button>
           <button
@@ -459,7 +459,7 @@ export default function ImpactChart({
               visibleSeries.bekasi ? "" : "opacity-35 line-through"
             }`}
           >
-            <span className="w-4 border-t-[2.5px] border-dotted border-[#0E8A7D]" />
+            <span className="w-4 border-t-[2.5px] border-dotted border-chart-bekasi" />
             Bendung Bekasi
           </button>
         </div>
@@ -480,20 +480,20 @@ export default function ImpactChart({
             {[0, 150, 350, 450, 550, 700].map((val) => {
               const y = yAt(val);
               const isSiaga1 = val === 550;
-              const isSiaga3 = val === 450;
+              const isSiaga2 = val === 450;
               const isNormal = val === 350;
               const thresholdLabel = isSiaga1
                 ? "550 Siaga 1"
-                : isSiaga3
-                ? "450 Siaga 3"
+                : isSiaga2
+                ? "450 Siaga 2"
                 : isNormal
                 ? "350 Normal"
                 : null;
               const thresholdColor = isSiaga1
-                ? "#C81E1E"
-                : isSiaga3
-                ? "#D99B00"
-                : "#168055";
+                ? "#EF4444"
+                : isSiaga2
+                ? "#F59E0B"
+                : "#10B981";
               return (
                 <g key={val}>
                   <line
@@ -503,15 +503,15 @@ export default function ImpactChart({
                     y2={y}
                     stroke={
                       isSiaga1
-                        ? "#C81E1E"
-                        : isSiaga3
-                        ? "#D99B00"
+                        ? "#EF4444"
+                        : isSiaga2
+                        ? "#F59E0B"
                         : isNormal
-                        ? "#168055"
-                        : "#ECEFED"
+                        ? "#10B981"
+                        : "#E5EAF2"
                     }
-                    strokeWidth={isSiaga1 ? 1.2 : isSiaga3 || isNormal ? 1.1 : 1}
-                    strokeDasharray={isSiaga3 || isNormal ? "3 3" : undefined}
+                    strokeWidth={isSiaga1 || isSiaga2 || isNormal ? 1.1 : 1}
+                    strokeDasharray={isSiaga1 || isSiaga2 || isNormal ? "3 3" : undefined}
                   />
                   <text
                     x={padL - 6}
@@ -539,16 +539,16 @@ export default function ImpactChart({
               );
             })}
 
-            {/* Active vertical crosshair line */}
+            {/* Active vertical crosshair line (soft blue) */}
             {inspected && (
               <line
                 x1={xAt(inspectedIdx)}
                 y1={padT}
                 x2={xAt(inspectedIdx)}
                 y2={padT + plotH}
-                stroke="#1F655E"
-                strokeWidth="1.3"
-                strokeOpacity="0.75"
+                stroke="#60A5FA"
+                strokeWidth="1.4"
+                strokeOpacity="0.85"
               />
             )}
 
@@ -557,7 +557,7 @@ export default function ImpactChart({
               <path
                 d={bekPath}
                 fill="none"
-                stroke="#0E8A7D"
+                stroke="#0284C7"
                 strokeWidth="2"
                 strokeDasharray="2 3"
                 strokeLinecap="round"
@@ -568,7 +568,7 @@ export default function ImpactChart({
               <path
                 d={cilPath}
                 fill="none"
-                stroke="#B8336A"
+                stroke="#0D9488"
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -578,7 +578,7 @@ export default function ImpactChart({
               <path
                 d={cikPath}
                 fill="none"
-                stroke="#34526E"
+                stroke="#6366F1"
                 strokeWidth="2"
                 strokeDasharray="4 3"
                 strokeLinecap="round"
@@ -589,7 +589,7 @@ export default function ImpactChart({
               <path
                 d={p2cPath}
                 fill="none"
-                stroke="#5E3A9C"
+                stroke="#2563EB"
                 strokeWidth="2.6"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -613,7 +613,7 @@ export default function ImpactChart({
                   textAnchor="end"
                   fontSize="8.5"
                   fontWeight="700"
-                  fill="#D99B00"
+                  fill={projStrokeColor}
                 >
                   Proyeksi
                 </text>
@@ -633,7 +633,7 @@ export default function ImpactChart({
                       cy={yAt(bek)}
                       r={active ? 4.5 : 2.8}
                       fill="#ffffff"
-                      stroke="#0E8A7D"
+                      stroke="#0284C7"
                       strokeWidth={active ? 2.4 : 1.7}
                     />
                   )}
@@ -643,7 +643,7 @@ export default function ImpactChart({
                       cy={yAt(p.cileungsi)}
                       r={active ? 4.5 : 2.8}
                       fill="#ffffff"
-                      stroke="#B8336A"
+                      stroke="#0D9488"
                       strokeWidth={active ? 2.4 : 1.7}
                     />
                   )}
@@ -655,7 +655,7 @@ export default function ImpactChart({
                       height={sqSize}
                       rx={1.2}
                       fill="#ffffff"
-                      stroke="#34526E"
+                      stroke="#6366F1"
                       strokeWidth={active ? 2.3 : 1.7}
                     />
                   )}
@@ -664,8 +664,8 @@ export default function ImpactChart({
                       cx={xAt(i)}
                       cy={yAt(p.p2c)}
                       r={active ? 5 : 3}
-                      fill={active ? "#5E3A9C" : "#ffffff"}
-                      stroke="#5E3A9C"
+                      fill={active ? "#2563EB" : "#ffffff"}
+                      stroke="#2563EB"
                       strokeWidth={active ? 2.2 : 1.9}
                     />
                   )}
@@ -680,12 +680,12 @@ export default function ImpactChart({
                 const active = slotIdx === inspectedIdx;
                 const strokeColor =
                   fp.p2c > 550
-                    ? "#C81E1E"
+                    ? "#EF4444"
                     : fp.p2c > 450
-                    ? "#E56B00"
+                    ? "#EA580C"
                     : fp.p2c > 350
-                    ? "#D99B00"
-                    : "#5E3A9C";
+                    ? "#F59E0B"
+                    : "#6366F1";
                 return (
                   <circle
                     key={`fp-${idx}`}
@@ -713,7 +713,7 @@ export default function ImpactChart({
                   textAnchor={i === 0 ? "start" : i === allSlots.length - 1 ? "end" : "middle"}
                   fontSize="9"
                   fontWeight={i === inspectedIdx ? "700" : "500"}
-                  fill={i === inspectedIdx ? "#1F655E" : "#7D8E89"}
+                  fill={i === inspectedIdx ? "#2563EB" : "#7D8E89"}
                 >
                   {slot.label}
                 </text>
@@ -734,7 +734,7 @@ export default function ImpactChart({
                   onClick={() => setActiveIdx(idx)}
                   className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold transition cursor-pointer active:scale-95 ${
                     active
-                      ? "bg-[#15171C] text-white shadow-[0_4px_12px_-3px_rgba(21,23,28,0.45)]"
+                      ? "bg-brand-primary text-white shadow-[0_4px_12px_-3px_rgba(37,99,235,0.45)]"
                       : "glass-pill text-[#535E72] hover:bg-white/95"
                   }`}
                 >

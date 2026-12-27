@@ -351,7 +351,7 @@ export default function GrafikDatePicker({
           onClick={() => handleQuickPick(maxDateKey)}
           className={`flex-1 min-h-[38px] rounded-full px-3 py-1.5 text-[12px] font-bold transition cursor-pointer ${
             activeHighlightKey === maxDateKey
-              ? "bg-[#15171C] text-white shadow-[0_6px_14px_-4px_rgba(21,23,28,0.4)]"
+              ? "bg-brand-primary text-white shadow-[0_6px_14px_-4px_rgba(37,99,235,0.35)]"
               : "glass-pill text-[#171A21] hover:bg-white/95"
           }`}
         >
@@ -362,7 +362,7 @@ export default function GrafikDatePicker({
           onClick={() => handleQuickPick(yesterdayKey)}
           className={`flex-1 min-h-[38px] rounded-full px-3 py-1.5 text-[12px] font-bold transition cursor-pointer ${
             activeHighlightKey === yesterdayKey
-              ? "bg-[#15171C] text-white shadow-[0_6px_14px_-4px_rgba(21,23,28,0.4)]"
+              ? "bg-brand-primary text-white shadow-[0_6px_14px_-4px_rgba(37,99,235,0.35)]"
               : "glass-pill text-[#535E72] hover:bg-white/95"
           }`}
         >
@@ -421,9 +421,9 @@ export default function GrafikDatePicker({
               onClick={() => handleDayTap(cell.dateKey)}
               className={`h-[44px] min-w-[44px] w-full rounded-xl flex flex-col items-center justify-center transition active:scale-95 ${
                 isSelected
-                  ? "bg-[#15171C] text-white shadow-sm"
+                  ? "bg-brand-primary text-white shadow-sm"
                   : isToday
-                    ? "ring-[1.5px] ring-[#15171C]/40 text-[#171A21] bg-white/80 hover:bg-white"
+                    ? "ring-[1.5px] ring-brand-primary/40 text-[#171A21] bg-white/80 hover:bg-white"
                     : "text-[#181D1B] hover:bg-[#F4F6F5]"
               }`}
             >
@@ -502,7 +502,7 @@ export default function GrafikDatePicker({
               onSelect(previewDate);
               setOpen(false);
             }}
-            className="w-full min-h-[46px] rounded-full bg-[#15171C] hover:bg-[#232730] active:scale-[0.98] transition py-3 px-4 text-[13.5px] font-bold text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] cursor-pointer"
+            className="w-full min-h-[46px] rounded-full bg-brand-primary hover:bg-brand-dark active:scale-[0.98] transition py-3 px-4 text-[13.5px] font-bold text-white shadow-[0_8px_18px_-6px_rgba(37,99,235,0.38)] cursor-pointer"
           >
             Lihat Grafik
           </button>

@@ -333,7 +333,7 @@ export default function FloodMap({
             onClick={() => setMapStyle("osm")}
             className={`px-3 py-1 rounded-full text-[11px] transition cursor-pointer ${
               mapStyle === "osm"
-                ? "bg-[#15171C] text-white font-bold shadow-sm"
+                ? "bg-brand-primary text-white font-bold shadow-sm"
                 : "text-[#535E72] font-semibold hover:text-[#171A21]"
             }`}
           >
@@ -344,7 +344,7 @@ export default function FloodMap({
             onClick={() => setMapStyle("satellite")}
             className={`px-3 py-1 rounded-full text-[11px] transition cursor-pointer ${
               mapStyle === "satellite"
-                ? "bg-[#15171C] text-white font-bold shadow-sm"
+                ? "bg-brand-primary text-white font-bold shadow-sm"
                 : "text-[#535E72] font-semibold hover:text-[#171A21]"
             }`}
           >

@@ -80,7 +80,7 @@ export default function StationBarChart({
               }}
               className={`shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-bold transition cursor-pointer active:scale-95 ${
                 active
-                  ? "bg-[#15171C] text-white shadow-[0_6px_14px_-4px_rgba(21,23,28,0.45)]"
+                  ? "bg-brand-primary text-white shadow-[0_6px_14px_-4px_rgba(37,99,235,0.4)]"
                   : "glass-pill text-[#535E72] hover:bg-white/95"
               }`}
             >
