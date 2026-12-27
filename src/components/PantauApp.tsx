@@ -84,71 +84,90 @@ const formatCap999 = (n: number) => (n > 999 ? "999+" : String(n));
 function prdBannerStyle(level: StationBarSeverity) {
   if (level === "SIAGA_1") {
     return {
-      bg: "bg-[#B91C1C] text-white shadow-[0_6px_18px_rgba(185,28,28,0.22)]",
-      badge: "bg-white/20 text-white",
+      bg: "bg-gradient-to-br from-[#FDE2E4]/95 via-[#FFF0F1]/92 to-white/92 text-[#7F1322] border border-white/90 shadow-[0_14px_34px_-12px_rgba(185,28,28,0.22),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl",
+      iconWrap: "bg-[#E11D48]/15 text-[#BE123C]",
+      subtext: "text-[#881337]/85",
+      badge: "bg-[#BE123C]/12 text-[#9F1239]",
+      infoBar: "bg-white/65 border border-white/85 text-[#881337]",
     };
   }
   if (level === "SIAGA_2") {
     return {
-      bg: "bg-[#E66E00] text-white shadow-[0_6px_18px_rgba(230,110,0,0.22)]",
-      badge: "bg-white/20 text-white",
+      bg: "bg-gradient-to-br from-[#FDE4CF]/95 via-[#FFF4EA]/92 to-white/92 text-[#7C2D12] border border-white/90 shadow-[0_14px_34px_-12px_rgba(217,119,6,0.2),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl",
+      iconWrap: "bg-[#EA580C]/15 text-[#C2410C]",
+      subtext: "text-[#9A3412]/85",
+      badge: "bg-[#EA580C]/12 text-[#9A3412]",
+      infoBar: "bg-white/65 border border-white/85 text-[#9A3412]",
     };
   }
   if (level === "SIAGA_3" || level === "OVER_NORMAL") {
     return {
-      bg: "bg-[#CA8A04] text-white shadow-[0_6px_18px_rgba(202,138,4,0.22)]",
-      badge: "bg-white/20 text-white",
+      bg: "bg-gradient-to-br from-[#FEF1C7]/95 via-[#FFFBEB]/92 to-white/92 text-[#713F12] border border-white/90 shadow-[0_14px_34px_-12px_rgba(202,138,4,0.18),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl",
+      iconWrap: "bg-[#D97706]/15 text-[#B45309]",
+      subtext: "text-[#854D0E]/85",
+      badge: "bg-[#D97706]/12 text-[#92400E]",
+      infoBar: "bg-white/65 border border-white/85 text-[#854D0E]",
     };
   }
   if (level === "SIAGA_4") {
     return {
-      bg: "bg-[#2563EB] text-white shadow-[0_6px_18px_rgba(37,99,235,0.22)]",
-      badge: "bg-white/20 text-white",
+      bg: "bg-gradient-to-br from-[#DBEAFE]/92 via-[#EFF6FF]/92 to-white/92 text-[#1E3A8A] border border-white/90 shadow-[0_14px_34px_-12px_rgba(37,99,235,0.18),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl",
+      iconWrap: "bg-[#2563EB]/14 text-[#1D4ED8]",
+      subtext: "text-[#1E40AF]/85",
+      badge: "bg-[#2563EB]/12 text-[#1D4ED8]",
+      infoBar: "bg-white/65 border border-white/85 text-[#1E40AF]",
     };
   }
   return {
-    bg: "bg-[#15803D] text-white shadow-[0_6px_18px_rgba(21,128,61,0.18)]",
-    badge: "bg-white/20 text-white",
+    bg: "bg-gradient-to-br from-[#DDF5EC]/92 via-[#F2FBF8]/92 to-white/92 text-[#113D2E] border border-white/90 shadow-[0_14px_34px_-12px_rgba(56,112,102,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-xl",
+    iconWrap: "bg-[#10B981]/16 text-[#0F7657]",
+    subtext: "text-[#295B4A]/85",
+    badge: "bg-[#0F7657]/12 text-[#0F7657]",
+    infoBar: "bg-white/65 border border-white/85 text-[#295B4A]",
   };
 }
 
-function stationCardStyle(sev: StationBarSeverity) {
+function stationCardStyle(sev: StationBarSeverity, isFeaturedP2c = false) {
   switch (sev) {
     case "SIAGA_1":
       return {
-        card: "bg-[#FEF2F2] border-[#B91C1C]/60 hover:border-[#B91C1C]",
-        status: "text-[#B91C1C] font-extrabold",
-        track: "bg-[#FECACA]",
-        fill: "bg-[#B91C1C]",
+        card: "bg-gradient-to-br from-[#FDE2E4]/90 via-[#FFF2F3]/88 to-white/90 backdrop-blur-lg border-white/90 shadow-[0_10px_24px_-10px_rgba(190,18,60,0.22)] hover:shadow-[0_14px_28px_-10px_rgba(190,18,60,0.3)]",
+        status: "bg-[#FDE2E4] text-[#BE123C] font-bold",
+        track: "bg-[#F9C6CB]/70",
+        fill: "bg-gradient-to-r from-[#E11D48] to-[#FB7185]",
       };
     case "SIAGA_2":
       return {
-        card: "bg-[#FFF7ED] border-[#E66E00]/60 hover:border-[#E66E00]",
-        status: "text-[#E66E00] font-extrabold",
-        track: "bg-[#FED7AA]",
-        fill: "bg-[#E66E00]",
+        card: "bg-gradient-to-br from-[#FDE4CF]/90 via-[#FFF5EC]/88 to-white/90 backdrop-blur-lg border-white/90 shadow-[0_10px_24px_-10px_rgba(234,88,12,0.2)] hover:shadow-[0_14px_28px_-10px_rgba(234,88,12,0.28)]",
+        status: "bg-[#FDE4CF] text-[#C2410C] font-bold",
+        track: "bg-[#FBD1B0]/70",
+        fill: "bg-gradient-to-r from-[#EA580C] to-[#FB923C]",
       };
     case "SIAGA_3":
     case "OVER_NORMAL":
       return {
-        card: "bg-[#FEFCE8] border-[#CA8A04]/60 hover:border-[#CA8A04]",
-        status: "text-[#CA8A04] font-extrabold",
-        track: "bg-[#FEF08A]",
-        fill: "bg-[#CA8A04]",
+        card: "bg-gradient-to-br from-[#FEF1C7]/90 via-[#FFFBEB]/88 to-white/90 backdrop-blur-lg border-white/90 shadow-[0_10px_24px_-10px_rgba(202,138,4,0.18)] hover:shadow-[0_14px_28px_-10px_rgba(202,138,4,0.26)]",
+        status: "bg-[#FEF1C7] text-[#A16207] font-bold",
+        track: "bg-[#FDE68A]/70",
+        fill: "bg-gradient-to-r from-[#CA8A04] to-[#FBBF24]",
       };
     case "SIAGA_4":
       return {
-        card: "bg-[#EFF6FF] border-[#2563EB]/60 hover:border-[#2563EB]",
-        status: "text-[#2563EB] font-extrabold",
-        track: "bg-[#BFDBFE]",
-        fill: "bg-[#2563EB]",
+        card: "bg-gradient-to-br from-[#DBEAFE]/90 via-[#EFF6FF]/88 to-white/90 backdrop-blur-lg border-white/90 shadow-[0_10px_24px_-10px_rgba(37,99,235,0.18)] hover:shadow-[0_14px_28px_-10px_rgba(37,99,235,0.26)]",
+        status: "bg-[#DBEAFE] text-[#1D4ED8] font-bold",
+        track: "bg-[#BFDBFE]/70",
+        fill: "bg-gradient-to-r from-[#2563EB] to-[#60A5FA]",
       };
     default:
       return {
-        card: "bg-white border-[#E5E9E7] hover:border-[#C5D5D0]",
-        status: "text-[#15803D] font-bold",
-        track: "bg-[#E9EEEC]",
-        fill: "bg-[#15803D]",
+        card: isFeaturedP2c
+          ? "glass-peach-tile hover:shadow-[0_16px_30px_-10px_rgba(214,130,96,0.28)]"
+          : "glass-tile hover:shadow-[0_14px_28px_-10px_rgba(71,90,130,0.2)]",
+        status: "bg-[#DCFCE7]/85 text-[#0F7657] font-bold",
+        track: "bg-[#E2E8F4]/80",
+        fill: isFeaturedP2c
+          ? "bg-gradient-to-r from-[#F59E7A] to-[#7C8CE8]"
+          : "bg-gradient-to-r from-[#34D399] to-[#10B981]",
       };
   }
 }
@@ -156,16 +175,16 @@ function stationCardStyle(sev: StationBarSeverity) {
 function levelBadgeClass(level: StationBarSeverity) {
   switch (level) {
     case "SIAGA_1":
-      return "bg-[#FEF2F2] text-[#C81E1E] border-[#FECACA]";
+      return "bg-[#FDE2E4]/90 text-[#BE123C] border-white/80";
     case "SIAGA_2":
-      return "bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]";
+      return "bg-[#FDE4CF]/90 text-[#C2410C] border-white/80";
     case "SIAGA_3":
     case "OVER_NORMAL":
-      return "bg-[#FEFCE8] text-[#A16207] border-[#FEF08A]";
+      return "bg-[#FEF1C7]/90 text-[#A16207] border-white/80";
     case "SIAGA_4":
-      return "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]";
+      return "bg-[#DBEAFE]/90 text-[#1D4ED8] border-white/80";
     default:
-      return "bg-[#ECFDF3] text-[#168055] border-[#BBF7D0]";
+      return "bg-[#DCFCE7]/90 text-[#0F7657] border-white/80";
   }
 }
 
@@ -1112,16 +1131,16 @@ export default function PantauApp() {
     floodReports.length > 99 ? "99+" : String(floodReports.length);
 
   return (
-    <div className="min-h-screen bg-[#F4F6F5] relative">
-      {/* DESKTOP FIXED LEFT SIDEBAR (256px) */}
-      <aside className="hidden lg:flex lg:flex-col lg:justify-between fixed inset-y-0 left-0 z-30 w-64 bg-white border-r border-[#E5E7EB]">
+    <div className="min-h-screen bg-transparent relative">
+      {/* DESKTOP FLOATING FROSTED LEFT SIDEBAR */}
+      <aside className="hidden lg:flex lg:flex-col lg:justify-between fixed top-4 bottom-4 left-4 z-30 w-64 glass-card rounded-[28px] overflow-hidden">
         <div>
           {/* Brand Header */}
-          <div className="h-16 px-5 flex items-center gap-3 border-b border-[#E5E7EB]">
-            <div className="w-10 h-10 rounded-xl bg-[#1F655E] flex items-center justify-center shadow-sm shrink-0 text-white">
+          <div className="h-[72px] px-5 flex items-center gap-3 border-b border-white/70">
+            <div className="w-10 h-10 rounded-2xl bg-[#15171C] flex items-center justify-center shadow-[0_6px_16px_rgba(21,23,28,0.22)] shrink-0 text-white">
               <svg
-                width="22"
-                height="22"
+                width="20"
+                height="20"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="white"
@@ -1136,17 +1155,17 @@ export default function PantauApp() {
               </svg>
             </div>
             <div className="min-w-0">
-              <p className="text-[16px] font-extrabold tracking-tight text-[#181D1B] leading-tight">
+              <p className="text-[16px] font-extrabold tracking-tight text-[#171A21] leading-tight">
                 Siaga P2C
               </p>
-              <p className="text-[11px] font-medium text-[#5F6B66] truncate">
+              <p className="text-[11px] font-medium text-[#636E82] truncate">
                 Sungai Cileungsi–Cikeas
               </p>
             </div>
           </div>
 
           {/* 5 Main Nav Items */}
-          <nav className="p-3.5 space-y-1">
+          <nav className="p-3.5 space-y-1.5">
             {(
               [
                 { id: "home", label: "Beranda" },
@@ -1162,10 +1181,10 @@ export default function PantauApp() {
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-[13.5px] text-left transition-colors ${
+                  className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-full text-[13.5px] text-left transition-all cursor-pointer ${
                     active
-                      ? "bg-[#1F655E] text-white font-bold shadow-sm"
-                      : "text-[#4A5651] font-semibold hover:bg-[#F4F6F5] hover:text-[#181D1B]"
+                      ? "bg-[#15171C] text-white font-bold shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)]"
+                      : "text-[#535E72] font-semibold hover:bg-white/75 hover:text-[#171A21]"
                   }`}
                 >
                   <span className="flex items-center gap-3 min-w-0">
@@ -1177,14 +1196,14 @@ export default function PantauApp() {
                       className={`shrink-0 text-[10.5px] font-bold px-2 py-0.5 rounded-full ${
                         active
                           ? "bg-white/20 text-white"
-                          : "bg-[#FEF2F2] text-[#C81E1E]"
+                          : "bg-[#FDE2E4] text-[#BE123C]"
                       }`}
                     >
                       {mapBadgeText}
                     </span>
                   )}
                   {item.id === "notify" && push.state !== "active" && (
-                    <span className="shrink-0 w-2 h-2 rounded-full bg-[#E56B00]" />
+                    <span className="shrink-0 w-2 h-2 rounded-full bg-[#EA580C]" />
                   )}
                 </button>
               );
@@ -1193,18 +1212,18 @@ export default function PantauApp() {
         </div>
 
         {/* Sidebar Footer */}
-        <div className="p-4 border-t border-[#E5E7EB] space-y-3 bg-[#FAFBFB]">
-          <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] p-3 space-y-1">
+        <div className="p-4 border-t border-white/70 space-y-3 bg-white/35">
+          <div className="rounded-[20px] bg-gradient-to-br from-[#DDF5EC]/85 to-white/85 border border-white/90 p-3.5 space-y-1 shadow-sm">
             <div className="flex items-center gap-1.5">
               <span className="relative flex h-2 w-2 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#168055] opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#168055]" />
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10B981] opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#10B981]" />
               </span>
-              <span className="text-[11px] font-extrabold text-[#168055] uppercase tracking-wide">
+              <span className="text-[10.5px] font-extrabold text-[#0F7657] uppercase tracking-wider">
                 Live Data KP2C
               </span>
             </div>
-            <p className="text-[11.5px] font-semibold text-[#181D1B] leading-snug">
+            <p className="text-[11.5px] font-semibold text-[#171A21] leading-snug">
               {loading && !latest
                 ? "Memuat data..."
                 : displayHeaderTime || "Belum ada data"}
@@ -1213,11 +1232,11 @@ export default function PantauApp() {
 
           <a
             href="/admin"
-            className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border border-[#DCE1DC] bg-white hover:bg-[#F4F6F5] text-[13px] font-bold text-[#4A5651] text-left transition-colors"
+            className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-full glass-pill hover:bg-white/95 text-[13px] font-bold text-[#465166] text-left transition-all"
           >
-            <span className="flex items-center gap-3 min-w-0">
+            <span className="flex items-center gap-2.5 min-w-0">
               <svg
-                className="w-5 h-5 shrink-0"
+                className="w-4 h-4 shrink-0"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -1235,23 +1254,23 @@ export default function PantauApp() {
       </aside>
 
       {/* MAIN CONTENT SHELL */}
-      <div className="max-w-md mx-auto lg:max-w-none lg:pl-64 min-h-screen bg-[#F4F6F5] relative pb-24 lg:pb-8 shadow-sm lg:shadow-none flex flex-col">
-        {/* DESKTOP STICKY TOP BAR (64px) */}
-        <header className="hidden lg:flex sticky top-0 z-20 h-16 bg-white/95 backdrop-blur-md border-b border-[#E5E7EB] px-7 items-center justify-between gap-4">
+      <div className="max-w-md mx-auto lg:max-w-none lg:pl-[288px] min-h-screen bg-transparent relative pb-safe-dock lg:pb-10 flex flex-col">
+        {/* DESKTOP STICKY FROSTED TOP BAR */}
+        <header className="hidden lg:flex sticky top-0 z-20 h-[72px] bg-white/55 backdrop-blur-2xl border-b border-white/75 px-7 items-center justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="text-[18px] font-extrabold text-[#181D1B] leading-tight">
+            <h1 className="text-[19px] font-extrabold tracking-tight text-[#171A21] leading-tight">
               {activeDesktopMeta.title}
             </h1>
-            <p className="text-[12px] font-medium text-[#5F6B66]">
+            <p className="text-[12px] font-medium text-[#636E82]">
               {activeDesktopMeta.subtitle}
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setShareOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#1F655E] bg-white hover:bg-[#F1F7F6] active:scale-95 transition px-3.5 py-2 text-[12.5px] font-bold text-[#1F655E] whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-full glass-pill hover:bg-white/95 active:scale-95 transition px-4 py-2 text-[12.5px] font-bold text-[#171A21] whitespace-nowrap cursor-pointer"
             >
               <svg
                 width="14"
@@ -1259,7 +1278,7 @@ export default function PantauApp() {
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2.3"
+                strokeWidth="2.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 aria-hidden="true"
@@ -1276,7 +1295,7 @@ export default function PantauApp() {
             <button
               type="button"
               onClick={() => setReportOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#C81E1E] hover:bg-[#991B1B] active:scale-95 transition px-3.5 py-2 text-[12.5px] font-bold text-white shadow-sm whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#15171C] hover:bg-[#232730] active:scale-95 transition px-4 py-2 text-[12.5px] font-bold text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] whitespace-nowrap cursor-pointer"
             >
               <span>+ Lapor Banjir</span>
             </button>
@@ -1284,7 +1303,7 @@ export default function PantauApp() {
             <button
               type="button"
               onClick={() => setEmergencyOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#FEF2F2] hover:bg-[#FEE2E2] active:scale-95 transition border border-[#FECACA] px-3.5 py-2 text-[12.5px] font-bold text-[#C81E1E] whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#FDE2E4]/90 hover:bg-[#FBD0D5] active:scale-95 transition border border-white/90 px-4 py-2 text-[12.5px] font-bold text-[#BE123C] shadow-sm whitespace-nowrap cursor-pointer"
             >
               <svg
                 width="14"
@@ -1304,43 +1323,45 @@ export default function PantauApp() {
           </div>
         </header>
 
-        {/* MOBILE HEADER (< 1024px) */}
-        <header className="lg:hidden px-4 pt-5 space-y-3">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-[#1F655E] flex items-center justify-center shadow-sm shrink-0 text-white">
-              <svg
-                width="26"
-                height="26"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="white"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M2 7c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
-                <path d="M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
-                <path d="M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
-              </svg>
-            </div>
-            <div className="min-w-0 flex-1">
-              <h1 className="text-[21px] font-extrabold tracking-tight text-[#181D1B] leading-tight">
-                Siaga P2C
-              </h1>
-              <p className="text-[12.5px] font-medium text-[#5F6B66]">
-                Pertemuan Sungai Cileungsi–Cikeas
-              </p>
+        {/* MOBILE HEADER (< 1024px) — iOS & Android Safe-Area Ready */}
+        <header className="lg:hidden px-4 pt-safe space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-11 h-11 rounded-full bg-[#15171C] flex items-center justify-center shadow-[0_6px_16px_rgba(21,23,28,0.22)] shrink-0 text-white">
+                <svg
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="white"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M2 7c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+                  <path d="M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+                  <path d="M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+                </svg>
+              </div>
+              <div className="min-w-0">
+                <h1 className="text-[19px] font-extrabold tracking-tight text-[#171A21] leading-tight truncate">
+                  Siaga P2C
+                </h1>
+                <p className="text-[11.5px] font-medium text-[#636E82] truncate">
+                  Pertemuan Sungai Cileungsi–Cikeas
+                </p>
+              </div>
             </div>
             <button
               type="button"
               onClick={() => setEmergencyOpen(true)}
               aria-label="Buka Nomor Darurat Evakuasi"
-              className="shrink-0 min-h-[38px] px-3 py-1.5 rounded-full bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] text-[#B91C1C] text-[12px] font-extrabold flex items-center gap-1.5 shadow-sm active:scale-95 transition"
+              className="shrink-0 min-h-[40px] px-3.5 py-1.5 rounded-full bg-[#FDE2E4]/90 hover:bg-[#FBD0D5] border border-white/90 text-[#BE123C] text-[12px] font-extrabold flex items-center gap-1.5 shadow-[0_6px_16px_-4px_rgba(190,18,60,0.2)] active:scale-95 transition"
             >
               <span className="relative flex h-2 w-2 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#DC2626] opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#DC2626]" />
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#E11D48] opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#E11D48]" />
               </span>
               <svg
                 width="13"
@@ -1348,7 +1369,7 @@ export default function PantauApp() {
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2.5"
+                strokeWidth="2.4"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 aria-hidden="true"
@@ -1359,8 +1380,9 @@ export default function PantauApp() {
             </button>
           </div>
 
-          <div className="border-t border-[#E5E9E7] pt-2.5">
-            <p className="text-[12.5px] font-medium text-[#5F6B66] leading-snug whitespace-normal">
+          <div className="inline-flex items-center gap-2 rounded-full glass-pill px-3.5 py-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] shrink-0" />
+            <p className="text-[11.5px] font-semibold text-[#4B5568] leading-snug">
               {loading && !latest
                 ? "Memuat data KP2C..."
                 : `Data KP2C · ${displayHeaderTime || "Belum ada data"}`}
@@ -1371,7 +1393,7 @@ export default function PantauApp() {
         {/* Main Content */}
         <main className="flex-1 px-4 pt-4 lg:p-7 max-w-[1440px] w-full mx-auto space-y-4 lg:space-y-6">
         {error && (
-          <div className="rounded-2xl bg-[#FEF2F2] border border-[#FECACA] p-3.5 text-xs text-[#B91C1C]">
+          <div className="rounded-[22px] bg-[#FDE2E4]/90 backdrop-blur-md border border-white/90 p-3.5 text-xs text-[#BE123C] shadow-sm">
             Gagal memuat data terbaru ({error}).{" "}
             <button
               type="button"
@@ -1394,7 +1416,7 @@ export default function PantauApp() {
                   {[0, 1, 2, 3].map((i) => (
                     <div
                       key={i}
-                      className="rounded-2xl bg-white border border-[#E5E9E7] p-4 space-y-2.5"
+                      className="glass-card rounded-[26px] p-4 space-y-2.5"
                     >
                       <div className="flex justify-between">
                         <div className="h-4 w-32 rounded bg-[#E5E9E7]" />
@@ -1409,18 +1431,20 @@ export default function PantauApp() {
               </div>
             ) : (
               <>
-                {/* Banner Peringatan Utama */}
-                <section className={`rounded-2xl p-4 space-y-3 ${bannerStyles.bg}`}>
+                {/* Banner Peringatan Utama — Soft Pastel Glassmorphism */}
+                <section className={`rounded-[28px] p-4 sm:p-5 space-y-3.5 ${bannerStyles.bg}`}>
                   <div className="flex items-start gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0 mt-0.5">
+                    <div
+                      className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 mt-0.5 ${bannerStyles.iconWrap}`}
+                    >
                       {highestStatus.info.severity === "NORMAL" ? (
                         <svg
                           width="20"
                           height="20"
                           viewBox="0 0 24 24"
                           fill="none"
-                          stroke="white"
-                          strokeWidth="2.2"
+                          stroke="currentColor"
+                          strokeWidth="2.4"
                           strokeLinecap="round"
                           strokeLinejoin="round"
                         >
@@ -1432,8 +1456,8 @@ export default function PantauApp() {
                           height="20"
                           viewBox="0 0 24 24"
                           fill="none"
-                          stroke="white"
-                          strokeWidth="2.2"
+                          stroke="currentColor"
+                          strokeWidth="2.3"
                           strokeLinecap="round"
                           strokeLinejoin="round"
                         >
@@ -1445,23 +1469,27 @@ export default function PantauApp() {
                     </div>
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <h2 className="text-[17px] font-extrabold tracking-tight leading-snug">
+                        <h2 className="text-[17px] lg:text-[19px] font-extrabold tracking-tight leading-snug">
                           {highestStatus.info.severity === "NORMAL"
                             ? "Semua pos Normal"
                             : `${highestStatus.info.label} di ${STATION_META[highestStatus.stationId].name}`}
                         </h2>
                         {showWarningBanner && (
-                          <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-black/25">
+                          <span
+                            className={`shrink-0 text-[10.5px] font-bold px-2.5 py-0.5 rounded-full ${bannerStyles.badge}`}
+                          >
                             {isSyncError ? "Cek Gagal" : "Belum Update"}
                           </span>
                         )}
                       </div>
-                      <p className="text-[12.5px] leading-relaxed text-white/95 font-medium">
+                      <p className={`text-[12.5px] leading-relaxed font-medium ${bannerStyles.subtext}`}>
                         {arrivalInfo?.body ??
                           "Aliran Sungai Cileungsi, Cikeas, P2C, dan Bendung Bekasi masih dalam batas normal."}
                       </p>
                       {showWarningBanner && (
-                        <p className="mt-2 rounded-xl bg-black/15 px-3 py-2 text-[11.5px] leading-snug text-white/95 font-medium">
+                        <p
+                          className={`mt-2 rounded-2xl px-3 py-2 text-[11.5px] leading-snug font-medium ${bannerStyles.infoBar}`}
+                        >
                           {isSyncError
                             ? `Info: Cek otomatis terakhir gagal (${status?.latestLogMessage || "gangguan sumber"}). Pantau langsung @kp2c_info.`
                             : `Info: Belum ada laporan baru dari KP2C sejak ${formatRelativeMinutes(latest?.postedAt ?? status?.lastCheckedAt ?? null)}. Tetap pantau @kp2c_info.`}
@@ -1470,30 +1498,49 @@ export default function PantauApp() {
                     </div>
                   </div>
 
-                  <div className="pt-1 flex items-center justify-end">
+                  {/* Signature Obsidian Pill CTA with White Circular Arrow */}
+                  <div className="pt-0.5 flex items-center justify-end">
                     <button
                       type="button"
                       onClick={() => setShareOpen(true)}
-                      className="inline-flex items-center gap-2 rounded-xl bg-white/95 hover:bg-white active:scale-95 transition px-3.5 py-2 text-[12.5px] font-extrabold text-[#181D1B] shadow-sm min-h-[40px]"
+                      className="w-full sm:w-auto inline-flex items-center justify-between sm:justify-center gap-3 rounded-full bg-[#15171C] hover:bg-[#232730] active:scale-[0.98] transition pl-4 pr-1.5 py-1.5 text-[13px] font-bold text-white shadow-[0_10px_24px_-8px_rgba(21,23,28,0.45)] min-h-[44px] cursor-pointer"
                     >
-                      <svg
-                        width="15"
-                        height="15"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.3"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <circle cx="18" cy="5" r="3" />
-                        <circle cx="6" cy="12" r="3" />
-                        <circle cx="18" cy="19" r="3" />
-                        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-                        <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-                      </svg>
-                      <span>Bagikan Kartu Status</span>
+                      <span className="inline-flex items-center gap-2">
+                        <svg
+                          width="14"
+                          height="14"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <circle cx="18" cy="5" r="3" />
+                          <circle cx="6" cy="12" r="3" />
+                          <circle cx="18" cy="19" r="3" />
+                          <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                          <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                        </svg>
+                        <span>Bagikan Kartu Status</span>
+                      </span>
+                      <span className="w-8 h-8 rounded-full bg-white text-[#15171C] flex items-center justify-center shrink-0">
+                        <svg
+                          width="14"
+                          height="14"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.4"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M5 12h14" />
+                          <path d="m12 5 7 7-7 7" />
+                        </svg>
+                      </span>
                     </button>
                   </div>
                 </section>
@@ -1547,8 +1594,8 @@ export default function PantauApp() {
                   );
                 })()}
 
-                {/* 4 Kartu Status Pos Pantau (Progress Bar Cards) */}
-                <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
+                {/* 4 Kartu Status Pos Pantau — 2x2 Bento Glass Tiles on Mobile, 4-col on Desktop */}
+                <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
                   {STATION_ORDER.map((id) => {
                     const meta = STATION_META[id];
                     const reading = latestReadingByStation(id);
@@ -1558,10 +1605,10 @@ export default function PantauApp() {
                         ? getStationBarSeverity(id, tmaVal, explicitSiagaLabels[id], true)
                         : null;
                     const sev: StationBarSeverity = sevInfo?.severity ?? "NORMAL";
-                    const cardStyle = stationCardStyle(sev);
+                    const cardStyle = stationCardStyle(sev, id === "p2c");
                     const pct =
                       tmaVal !== null
-                        ? Math.max(4, Math.min(100, Math.round((tmaVal / meta.normalLimitCm) * 100)))
+                        ? Math.max(6, Math.min(100, Math.round((tmaVal / meta.normalLimitCm) * 100)))
                         : 0;
                     const footerText =
                       id === "cileungsi"
@@ -1570,8 +1617,8 @@ export default function PantauApp() {
                           ? "Ke P2C: 2–3 jam"
                           : id === "p2c"
                             ? highestStatus.info.severity !== "NORMAL" && sev === "NORMAL"
-                              ? "Belum terdampak air kiriman"
-                              : "Titik pertemuan hulu"
+                              ? "Belum terdampak"
+                              : "Pertemuan hulu"
                             : "Dari P2C: 1,5–2 jam";
 
                     return (
@@ -1579,34 +1626,36 @@ export default function PantauApp() {
                         key={id}
                         type="button"
                         onClick={() => openStationInGrafik(id)}
-                        className={`w-full text-left rounded-2xl border p-4 lg:p-5 active:scale-[0.99] transition space-y-2 ${cardStyle.card}`}
+                        className={`w-full text-left rounded-[22px] border p-3.5 sm:p-4 lg:p-5 active:scale-[0.98] transition-all space-y-2.5 cursor-pointer ${cardStyle.card}`}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <h3 className="text-[14.5px] font-bold text-[#181D1B]">
-                            {meta.name}
+                        <div className="flex items-start justify-between gap-1.5">
+                          <h3 className="text-[12.5px] sm:text-[13.5px] font-bold text-[#4B5568] leading-snug">
+                            {meta.shortName}
                           </h3>
-                          <span className={`text-[12.5px] ${cardStyle.status}`}>
+                          <span
+                            className={`shrink-0 text-[10px] px-2 py-0.5 rounded-full leading-tight ${cardStyle.status}`}
+                          >
                             {tmaVal !== null ? SEVERITY_LABEL[sev] : "–"}
                           </span>
                         </div>
 
-                        <div className="flex items-baseline gap-1.5">
-                          <span className="text-[28px] lg:text-[32px] font-extrabold tracking-tight text-[#181D1B] leading-none tabular-nums">
+                        <div className="flex items-baseline gap-1 flex-wrap">
+                          <span className="text-[26px] sm:text-[28px] lg:text-[32px] font-extrabold tracking-tight text-[#171A21] leading-none tabular-nums">
                             {tmaVal !== null ? formatTma(tmaVal, reading?.isPlus) : "–"}
                           </span>
-                          <span className="text-[12.5px] font-medium text-[#5F6B66]">
-                            cm · batas {meta.normalLimitCm}
+                          <span className="text-[11px] sm:text-[12px] font-medium text-[#636E82]">
+                            cm / {meta.normalLimitCm}
                           </span>
                         </div>
 
-                        <div className={`w-full h-2 rounded-full overflow-hidden ${cardStyle.track}`}>
+                        <div className={`w-full h-1.5 rounded-full overflow-hidden ${cardStyle.track}`}>
                           <div
                             className={`h-full rounded-full ${cardStyle.fill}`}
                             style={{ width: `${pct}%` }}
                           />
                         </div>
 
-                        <p className="text-[11.5px] font-medium text-[#5F6B66]">
+                        <p className="text-[11px] font-medium text-[#636E82] truncate">
                           {footerText}
                           {reading?.weather ? ` · ${reading.weather}` : ""}
                         </p>
@@ -1628,7 +1677,7 @@ export default function PantauApp() {
 
                   <div className="lg:col-span-5 space-y-4">
                     {/* Desktop-Only Recent Flood Reports Feed */}
-                    <section className="hidden lg:flex lg:flex-col rounded-2xl bg-white border border-[#E5E9E7] p-5 space-y-3">
+                    <section className="hidden lg:flex lg:flex-col glass-card rounded-[26px] p-5 space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <h3 className="text-[15.5px] font-extrabold text-[#181D1B]">
                           Laporan Banjir Warga Terbaru
@@ -1698,7 +1747,7 @@ export default function PantauApp() {
                     </section>
 
                     {/* CTA Lapor Banjir & Nomor Darurat */}
-                    <section className="rounded-2xl bg-white border border-[#E5E9E7] p-4 space-y-3">
+                    <section className="glass-card rounded-[26px] p-4 space-y-3">
                       <div className="flex items-center justify-between gap-3">
                         <p className="text-[14px] font-bold text-[#181D1B] leading-snug">
                           Daerah kamu sudah kena banjir?
@@ -1766,7 +1815,7 @@ export default function PantauApp() {
                     aria-label="5 hari berikutnya"
                     disabled={!canShiftNext}
                     onClick={() => handleShiftStrip(5)}
-                    className="w-8 h-8 rounded-full bg-white border border-[#E5E9E7] flex items-center justify-center text-[#1F655E] disabled:text-[#94A39E] hover:bg-[#EEF2F0] active:scale-95 transition disabled:pointer-events-none"
+                    className="w-8 h-8 rounded-full glass-pill flex items-center justify-center text-[#171A21] disabled:text-[#9AA5B8] hover:bg-white/95 active:scale-95 transition disabled:pointer-events-none cursor-pointer"
                   >
                     <svg
                       width="15"
@@ -1790,49 +1839,49 @@ export default function PantauApp() {
                 </div>
               </div>
 
-              {/* 5-day Date Strip */}
+              {/* 5-day Date Strip — Soft Glass Tiles + Obsidian Active Pill */}
               <div className="grid grid-cols-5 gap-2">
                 {dateStripSlots.map((slot) => {
                   const isSelected = slot.dateKey === effectiveDateKey;
                   const statusColorClass = isSelected
                     ? slot.level === "SIAGA_1"
-                      ? "text-red-200"
+                      ? "text-rose-300"
                       : slot.level === "SIAGA_2" || slot.level === "SIAGA_3"
                         ? "text-amber-300"
                         : slot.level === "NORMAL"
-                          ? "text-emerald-200"
+                          ? "text-emerald-300"
                           : "text-white/75"
                     : slot.level === "SIAGA_1"
-                      ? "text-[#B91C1C]"
+                      ? "text-[#BE123C]"
                       : slot.level === "SIAGA_2"
-                        ? "text-[#E66E00]"
+                        ? "text-[#C2410C]"
                         : slot.level === "SIAGA_3"
-                          ? "text-[#CA8A04]"
+                          ? "text-[#A16207]"
                           : slot.level === "NORMAL"
-                            ? "text-[#15803D]"
-                            : "text-[#94A39E]";
+                            ? "text-[#0F7657]"
+                            : "text-[#9AA5B8]";
 
                   return (
                     <button
                       key={slot.dateKey}
                       type="button"
                       onClick={() => handleSelectDateFromStrip(slot.dateKey)}
-                      className={`rounded-2xl border py-2.5 px-1 flex flex-col items-center justify-center transition active:scale-95 min-w-0 ${
+                      className={`rounded-[20px] py-2.5 px-1 flex flex-col items-center justify-center transition-all active:scale-95 min-w-0 cursor-pointer ${
                         isSelected
-                          ? "bg-[#1F655E] border-[#1F655E] shadow-sm"
-                          : "bg-white border-[#E5E9E7] hover:border-[#1F655E]"
+                          ? "bg-[#15171C] border border-[#15171C] shadow-[0_10px_22px_-8px_rgba(21,23,28,0.5)]"
+                          : "glass-tile hover:bg-white/95"
                       }`}
                     >
                       <span
-                        className={`text-[11px] font-medium leading-none ${
-                          isSelected ? "text-white/80" : "text-[#5F6B66]"
+                        className={`text-[10.5px] font-semibold leading-none ${
+                          isSelected ? "text-white/75" : "text-[#636E82]"
                         }`}
                       >
                         {slot.weekday}
                       </span>
                       <span
                         className={`text-[17px] tabular-nums leading-snug mt-0.5 ${
-                          isSelected ? "font-extrabold text-white" : "font-bold text-[#181D1B]"
+                          isSelected ? "font-extrabold text-white" : "font-bold text-[#171A21]"
                         }`}
                       >
                         {slot.dayNum}
@@ -1849,14 +1898,14 @@ export default function PantauApp() {
             </section>
 
             {simMode && isViewingLatestDay && (
-              <div className="rounded-xl bg-[#EEF6F4] border border-[#CDE3DE] px-3.5 py-2.5 flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[#1F655E]">
+              <div className="rounded-full glass-peach-tile px-4 py-2.5 flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#7C2D12]">
                   Mode Simulasi Aktif (Hulu {simCileungsi}/{simCikeas} cm)
                 </span>
                 <button
                   type="button"
                   onClick={() => setSimMode(false)}
-                  className="text-xs font-bold text-[#B91C1C] underline shrink-0"
+                  className="text-xs font-extrabold text-[#BE123C] underline shrink-0 cursor-pointer"
                 >
                   Reset
                 </button>
@@ -1876,7 +1925,7 @@ export default function PantauApp() {
                       <button
                         type="button"
                         onClick={() => setSimOpen(true)}
-                        className="lg:hidden min-h-[36px] px-3 py-1.5 rounded-xl bg-[#1F655E] text-white text-[11px] font-bold hover:bg-[#18524C] transition-colors shrink-0"
+                        className="lg:hidden min-h-[36px] px-3.5 py-1.5 rounded-full bg-[#15171C] text-white text-[11.5px] font-bold hover:bg-[#232730] active:scale-95 transition shrink-0 shadow-[0_6px_14px_-4px_rgba(21,23,28,0.4)]"
                       >
                         Coba Simulasi
                       </button>
@@ -1888,12 +1937,12 @@ export default function PantauApp() {
               {/* Right 4 cols: Inline Simulasi TMA P2C (Desktop, hanya hari ini) + 2x2 Batas Status */}
               <div className="lg:col-span-4 space-y-4 lg:space-y-5">
                 {isViewingLatestDay && (
-                <section className="hidden lg:block bg-white rounded-2xl border border-[#E5EAE8] p-5 shadow-sm space-y-5">
+                <section className="hidden lg:block glass-card rounded-[26px] p-5 space-y-5">
                   <div>
-                    <h3 className="text-[16px] font-extrabold text-[#181D1B]">
+                    <h3 className="text-[16px] font-extrabold text-[#171A21]">
                       Simulasi TMA P2C
                     </h3>
-                    <p className="text-[12px] text-[#5F6B66] mt-0.5">
+                    <p className="text-[12px] text-[#636E82] mt-0.5">
                       Geser slider hulu untuk estimasi proyeksi di P2C
                     </p>
                   </div>
@@ -1903,7 +1952,7 @@ export default function PantauApp() {
                       <div className="flex items-center justify-between">
                         <label
                           htmlFor="desktop-sim-cileungsi"
-                          className="text-[13px] font-bold text-[#181D1B] flex items-center gap-2"
+                          className="text-[13px] font-bold text-[#171A21] flex items-center gap-2"
                         >
                           <span className="w-2.5 h-2.5 rounded-full bg-[#B0367A]" />
                           Hulu Cileungsi
@@ -1923,9 +1972,9 @@ export default function PantauApp() {
                           setSimCileungsi(Number(e.target.value));
                           if (isViewingLatestDay) setSimMode(true);
                         }}
-                        className="w-full accent-[#1F655E]"
+                        className="w-full siaga-slider"
                       />
-                      <div className="flex justify-between text-[10.5px] text-[#5F6B66]">
+                      <div className="flex justify-between text-[10.5px] text-[#636E82]">
                         <span>20 cm</span>
                         <span>Normal ≤ 100</span>
                         <span>350 cm</span>
@@ -1936,7 +1985,7 @@ export default function PantauApp() {
                       <div className="flex items-center justify-between">
                         <label
                           htmlFor="desktop-sim-cikeas"
-                          className="text-[13px] font-bold text-[#181D1B] flex items-center gap-2"
+                          className="text-[13px] font-bold text-[#171A21] flex items-center gap-2"
                         >
                           <span className="w-2.5 h-2.5 rounded-full bg-[#475569]" />
                           Hulu Cikeas
@@ -1956,9 +2005,9 @@ export default function PantauApp() {
                           setSimCikeas(Number(e.target.value));
                           if (isViewingLatestDay) setSimMode(true);
                         }}
-                        className="w-full accent-[#1F655E]"
+                        className="w-full siaga-slider"
                       />
-                      <div className="flex justify-between text-[10.5px] text-[#5F6B66]">
+                      <div className="flex justify-between text-[10.5px] text-[#636E82]">
                         <span>50 cm</span>
                         <span>Normal ≤ 200</span>
                         <span>450 cm</span>
@@ -1966,13 +2015,13 @@ export default function PantauApp() {
                     </div>
                   </div>
 
-                  <div className="rounded-2xl bg-[#F4F6F5] border border-[#E5EAE8] p-4 space-y-3">
+                  <div className="rounded-[22px] glass-peach-tile p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <div>
-                        <p className="text-[11.5px] font-semibold text-[#5F6B66]">
+                        <p className="text-[11.5px] font-semibold text-[#636E82]">
                           Estimasi Puncak P2C
                         </p>
-                        <p className="text-[30px] font-extrabold font-mono text-[#181D1B] leading-tight tabular-nums">
+                        <p className="text-[30px] font-extrabold font-mono text-[#171A21] leading-tight tabular-nums">
                           {simPreviewPeak}{" "}
                           <span className="text-[14px] font-sans font-semibold">cm</span>
                         </p>
@@ -1985,14 +2034,14 @@ export default function PantauApp() {
                         {ALERT_LABEL[p2cSimLevel]}
                       </span>
                     </div>
-                    <div className="border-t border-[#E5EAE8] pt-2.5 grid grid-cols-2 gap-2 text-[11.5px]">
+                    <div className="border-t border-white/75 pt-2.5 grid grid-cols-2 gap-2 text-[11.5px]">
                       <div>
-                        <p className="text-[#5F6B66]">Tiba di P2C</p>
-                        <p className="font-bold text-[#181D1B]">2–4 jam</p>
+                        <p className="text-[#636E82]">Tiba di P2C</p>
+                        <p className="font-bold text-[#171A21]">2–4 jam</p>
                       </div>
                       <div>
-                        <p className="text-[#5F6B66]">Bendung Bekasi</p>
-                        <p className="font-bold text-[#181D1B]">3,5–5 jam</p>
+                        <p className="text-[#636E82]">Bendung Bekasi</p>
+                        <p className="font-bold text-[#171A21]">3,5–5 jam</p>
                       </div>
                     </div>
                   </div>
@@ -2014,7 +2063,7 @@ export default function PantauApp() {
                 )}
 
                 {/* 2x2 Batas Status Siaga P2C Grid */}
-                <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 lg:p-5 shadow-sm">
+                <section className="glass-card rounded-[26px] p-4 lg:p-5 shadow-sm">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-[#6B7772] mb-3">
                     Batas Status Siaga P2C
                   </h3>
@@ -2053,7 +2102,7 @@ export default function PantauApp() {
         {/* TAB 3: PETA */}
         {tab === "map" && (
           <div className="space-y-4">
-            <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 lg:p-3.5 shadow-sm space-y-3 lg:space-y-0 lg:flex lg:flex-wrap lg:items-center lg:justify-between lg:gap-3">
+            <section className="glass-card rounded-[26px] p-4 lg:p-3.5 shadow-sm space-y-3 lg:space-y-0 lg:flex lg:flex-wrap lg:items-center lg:justify-between lg:gap-3">
               <div className="flex items-center justify-between gap-3 lg:hidden">
                 <div className="min-w-0">
                   <h2 className="text-sm font-bold text-[#181D1B]">
@@ -2180,7 +2229,7 @@ export default function PantauApp() {
               </div>
 
               {/* 2-Subtab List: Laporan Warga | Posko Evakuasi */}
-              <section className="lg:col-span-4 bg-white rounded-2xl border border-[#E5EAE8] p-4 shadow-sm flex flex-col gap-3 lg:max-h-[635px]">
+              <section className="lg:col-span-4 glass-card rounded-[26px] p-4 shadow-sm flex flex-col gap-3 lg:max-h-[635px]">
                 {nearestFromUser && (
                   <div className="rounded-xl bg-[#EEF6F4] border border-[#BFDCD6] p-3 space-y-2 shrink-0">
                     <div className="flex items-center justify-between gap-2">
@@ -2494,7 +2543,7 @@ export default function PantauApp() {
         {/* TAB 4: KP2C */}
         {tab === "raw" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
-            <section className="lg:col-span-7 bg-white rounded-2xl border border-[#E5EAE8] p-4 lg:p-5 shadow-sm space-y-3">
+            <section className="lg:col-span-7 glass-card rounded-[26px] p-4 lg:p-5 shadow-sm space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm lg:text-[16px] font-bold text-[#181D1B]">
@@ -2530,7 +2579,7 @@ export default function PantauApp() {
 
             <div className="lg:col-span-5 space-y-4 lg:space-y-5">
               {/* Desktop Parsed TMA Summary Table */}
-              <section className="hidden lg:block bg-white rounded-2xl border border-[#E5EAE8] p-5 shadow-sm space-y-3.5">
+              <section className="hidden lg:block glass-card rounded-[26px] p-5 shadow-sm space-y-3.5">
                 <div>
                   <h3 className="text-[15.5px] font-extrabold text-[#181D1B]">
                     Ringkasan Hasil Parsing TMA
@@ -2575,7 +2624,7 @@ export default function PantauApp() {
               </section>
 
               {/* Bottom Admin Access Card */}
-              <section className="bg-white rounded-2xl border border-[#E5EAE8] p-4 lg:p-5 shadow-sm space-y-2.5">
+              <section className="glass-card rounded-[26px] p-4 lg:p-5 shadow-sm space-y-2.5">
                 <h3 className="text-sm font-bold text-[#181D1B]">
                   Akses Admin
                 </h3>
@@ -2596,7 +2645,7 @@ export default function PantauApp() {
         {/* TAB 5: NOTIF */}
         {tab === "notify" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
-            <section className="lg:col-span-6 bg-white rounded-2xl border border-[#E5EAE8] p-4 lg:p-6 shadow-sm space-y-4">
+            <section className="lg:col-span-6 glass-card rounded-[26px] p-4 lg:p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-bold text-[#181D1B]">
@@ -2805,8 +2854,11 @@ export default function PantauApp() {
         )}
       </main>
 
-      {/* Fixed 5-Tab Bottom Navigation (Mobile only) */}
-      <nav className="lg:hidden fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white border-t border-[#E5EAE8] z-30 grid grid-cols-5 h-16">
+      {/* Floating Frosted Glass Bottom Dock (Mobile only — iOS & Android Safe-Area) */}
+      <nav
+        aria-label="Navigasi Utama"
+        className="lg:hidden fixed bottom-safe-dock left-1/2 -translate-x-1/2 z-30 glass-dock rounded-full px-2.5 py-2 flex items-center gap-1.5 max-w-[calc(100vw-24px)]"
+      >
         {(
           [
             { id: "home", label: "Beranda" },
@@ -2822,20 +2874,23 @@ export default function PantauApp() {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className="relative flex flex-col items-center justify-center gap-0.5 min-h-[44px]"
+              aria-label={item.label}
+              aria-current={active ? "page" : undefined}
+              className={`relative flex flex-col items-center justify-center w-[54px] h-[52px] rounded-full transition-all active:scale-95 ${
+                active
+                  ? "glass-orb-active text-[#171A21]"
+                  : "text-[#636E82] hover:bg-white/60"
+              }`}
             >
-              {active && (
-                <span className="absolute top-0 w-8 h-[3px] rounded-full bg-[#1F655E]" />
-              )}
               <div className="relative">
                 <NavIcon id={item.id} active={active} />
                 {item.id === "notify" && push.state !== "active" && (
-                  <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-[#E56B00]" />
+                  <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-[#EA580C] ring-2 ring-white" />
                 )}
               </div>
               <span
-                className={`text-[10px] ${
-                  active ? "font-semibold text-[#1F655E]" : "font-medium text-[#6B7772]"
+                className={`text-[9.5px] leading-none mt-0.5 ${
+                  active ? "font-extrabold text-[#171A21]" : "font-semibold text-[#636E82]"
                 }`}
               >
                 {item.label}
@@ -2845,31 +2900,34 @@ export default function PantauApp() {
         })}
       </nav>
 
-      {/* Bottom-Sheet / Centered Modal: Simulasi TMA P2C */}
+      {/* Bottom-Sheet / Centered Modal: Simulasi TMA P2C (Glass Sheet) */}
       {simOpen && (
         <div
-          className="fixed inset-0 z-[1100] bg-black/45 flex items-end lg:items-center justify-center lg:p-4"
+          className="fixed inset-0 z-[1100] bg-[#15171C]/35 backdrop-blur-sm flex items-end lg:items-center justify-center lg:p-4"
           onClick={() => setSimOpen(false)}
         >
           <div
-            className="w-full max-w-md bg-white rounded-t-3xl lg:rounded-2xl p-5 space-y-4 shadow-xl"
+            className="w-full max-w-md glass-sheet rounded-t-[32px] lg:rounded-[28px] p-5 pb-safe-sheet space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
+            <div className="w-10 h-1 rounded-full bg-[#CBD5E1] mx-auto lg:hidden -mt-1 mb-1" />
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#181D1B]">Simulasi TMA P2C</h3>
+              <h3 className="text-[17px] font-extrabold tracking-tight text-[#171A21]">
+                Simulasi TMA P2C
+              </h3>
               <button
                 type="button"
                 onClick={() => setSimOpen(false)}
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-sm font-bold text-[#6B7772]"
+                className="w-9 h-9 rounded-full glass-pill flex items-center justify-center text-sm font-bold text-[#636E82] active:scale-95 transition"
               >
                 ✕
               </button>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               <div>
-                <div className="flex justify-between text-xs font-bold mb-1">
-                  <span>Hulu Cileungsi</span>
+                <div className="flex justify-between text-xs font-bold mb-1.5">
+                  <span className="text-[#171A21]">Hulu Cileungsi</span>
                   <span className="tabular-nums text-[#B0367A]">{simCileungsi} cm</span>
                 </div>
                 <input
@@ -2884,8 +2942,8 @@ export default function PantauApp() {
               </div>
 
               <div>
-                <div className="flex justify-between text-xs font-bold mb-1">
-                  <span>Hulu Cikeas</span>
+                <div className="flex justify-between text-xs font-bold mb-1.5">
+                  <span className="text-[#171A21]">Hulu Cikeas</span>
                   <span className="tabular-nums text-[#475569]">{simCikeas} cm</span>
                 </div>
                 <input
@@ -2900,12 +2958,12 @@ export default function PantauApp() {
               </div>
             </div>
 
-            <div className="rounded-2xl bg-[#F4F6F5] border border-[#E5EAE8] p-3.5 flex items-center justify-between">
+            <div className="rounded-[22px] glass-peach-tile p-4 flex items-center justify-between">
               <div>
-                <p className="text-[11px] text-[#6B7772] font-medium">
+                <p className="text-[11px] text-[#636E82] font-semibold">
                   Estimasi Puncak P2C
                 </p>
-                <p className="text-lg font-extrabold tabular-nums text-[#181D1B]">
+                <p className="text-2xl font-extrabold tabular-nums text-[#171A21]">
                   {simPreviewPeak} cm
                 </p>
               </div>
@@ -2927,7 +2985,7 @@ export default function PantauApp() {
                   setSimCikeas(actualCik);
                   setSimOpen(false);
                 }}
-                className="min-h-[44px] rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-xs font-bold text-[#181D1B]"
+                className="min-h-[46px] rounded-full glass-pill text-xs font-bold text-[#171A21] active:scale-95 transition"
               >
                 Reset ke Data Asli
               </button>
@@ -2937,7 +2995,7 @@ export default function PantauApp() {
                   setSimMode(true);
                   setSimOpen(false);
                 }}
-                className="min-h-[44px] rounded-xl bg-[#1F655E] text-xs font-bold text-white"
+                className="min-h-[46px] rounded-full bg-[#15171C] hover:bg-[#232730] text-xs font-bold text-white shadow-[0_8px_18px_-6px_rgba(21,23,28,0.45)] active:scale-95 transition"
               >
                 Terapkan ke Grafik
               </button>

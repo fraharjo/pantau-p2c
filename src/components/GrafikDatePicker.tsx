@@ -349,10 +349,10 @@ export default function GrafikDatePicker({
         <button
           type="button"
           onClick={() => handleQuickPick(maxDateKey)}
-          className={`flex-1 min-h-[38px] rounded-xl border px-3 py-1.5 text-[12px] font-bold transition ${
+          className={`flex-1 min-h-[38px] rounded-full px-3 py-1.5 text-[12px] font-bold transition cursor-pointer ${
             activeHighlightKey === maxDateKey
-              ? "bg-[#1F655E] border-[#1F655E] text-white"
-              : "bg-[#EAF3F2] border-[#1F655E]/20 text-[#1F655E] hover:bg-[#DCECE9]"
+              ? "bg-[#15171C] text-white shadow-[0_6px_14px_-4px_rgba(21,23,28,0.4)]"
+              : "glass-pill text-[#171A21] hover:bg-white/95"
           }`}
         >
           Hari Ini
@@ -360,10 +360,10 @@ export default function GrafikDatePicker({
         <button
           type="button"
           onClick={() => handleQuickPick(yesterdayKey)}
-          className={`flex-1 min-h-[38px] rounded-xl border px-3 py-1.5 text-[12px] font-bold transition ${
+          className={`flex-1 min-h-[38px] rounded-full px-3 py-1.5 text-[12px] font-bold transition cursor-pointer ${
             activeHighlightKey === yesterdayKey
-              ? "bg-[#1F655E] border-[#1F655E] text-white"
-              : "bg-[#F4F6F5] border-[#E5E7EB] text-[#4A5651] hover:bg-[#EAEFED]"
+              ? "bg-[#15171C] text-white shadow-[0_6px_14px_-4px_rgba(21,23,28,0.4)]"
+              : "glass-pill text-[#535E72] hover:bg-white/95"
           }`}
         >
           Kemarin
@@ -519,7 +519,7 @@ export default function GrafikDatePicker({
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className="inline-flex items-center gap-1.5 rounded-xl bg-[#EAF3F2] hover:bg-[#DCECE9] active:scale-95 transition border border-[#1F655E]/25 px-3 py-1.5 min-h-[36px] text-[12px] font-bold text-[#1F655E] whitespace-nowrap"
+        className="inline-flex items-center gap-1.5 rounded-full glass-pill hover:bg-white/95 active:scale-95 transition px-3.5 py-1.5 min-h-[36px] text-[12px] font-bold text-[#171A21] whitespace-nowrap cursor-pointer"
       >
         <svg
           width="14"
@@ -560,7 +560,7 @@ export default function GrafikDatePicker({
           role="dialog"
           aria-modal="false"
           aria-label="Pilih tanggal grafik"
-          className="hidden lg:block absolute right-0 top-[calc(100%+8px)] z-40 w-[356px] max-h-[85dvh] overflow-y-auto rounded-2xl bg-white border border-[#E5E7EB] shadow-2xl"
+          className="hidden lg:block absolute right-0 top-[calc(100%+8px)] z-40 w-[356px] max-h-[85dvh] overflow-y-auto rounded-[26px] glass-sheet shadow-2xl"
         >
           {calendarBody}
         </div>
@@ -572,14 +572,14 @@ export default function GrafikDatePicker({
           role="dialog"
           aria-modal="true"
           aria-label="Pilih tanggal grafik"
-          className="fixed inset-0 z-50 lg:hidden flex items-end justify-center bg-black/45 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 lg:hidden flex items-end justify-center bg-[#15171C]/35 backdrop-blur-sm"
           onClick={(e) => {
             if (e.target === e.currentTarget) setOpen(false);
           }}
         >
-          <div className="w-full max-h-[85dvh] overflow-y-auto rounded-t-2xl bg-white shadow-2xl pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-            <div className="pt-3 pb-1 flex justify-center sticky top-0 bg-white z-10">
-              <div className="w-10 h-1 rounded-full bg-gray-300" />
+          <div className="w-full max-h-[85dvh] overflow-y-auto rounded-t-[32px] glass-sheet pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+            <div className="pt-3 pb-1 flex justify-center sticky top-0 bg-white/80 backdrop-blur-md z-10">
+              <div className="w-10 h-1 rounded-full bg-[#CBD5E1]" />
             </div>
             {calendarBody}
           </div>
