@@ -36,9 +36,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1F655E",
+  themeColor: "#EEF3FA",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -48,7 +49,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="id" className={`${inter.variable} ${jetbrainsMono.variable}`}>
-      <body className="antialiased min-h-screen bg-[#E6EAE8] text-[#181D1B] font-sans">
+      <body className="antialiased min-h-screen text-[#171A21] font-sans selection:bg-[#D9CEF9]/60">
         <ServiceWorkerRegister />
         {children}
       </body>

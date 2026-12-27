@@ -43,12 +43,12 @@ export default function StationBarChart({
       : null;
 
   return (
-    <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4 space-y-3">
+    <section className="glass-card rounded-[26px] p-4 sm:p-5 space-y-3.5">
       <div>
-        <h2 className="text-[15.5px] font-extrabold text-[#181D1B]">
+        <h2 className="text-[15.5px] font-extrabold tracking-tight text-[#171A21]">
           {meta.name} hari ini (cm)
         </h2>
-        <p className="text-[11.5px] font-medium text-[#5F6B66] mt-0.5">
+        <p className="text-[11.5px] font-medium text-[#636E82] mt-0.5">
           Batas normal: {meta.normalLimitCm} cm
           {stationId === "p2c"
             ? " · S3: 351–450 · S2: 451–550 · S1: >550"
@@ -66,7 +66,7 @@ export default function StationBarChart({
         </p>
       </div>
 
-      {/* 4 pill tab switcher */}
+      {/* 4 pill tab switcher — Obsidian Active Pill + Frosted Glass Pills */}
       <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
         {(["cileungsi", "cikeas", "p2c", "bekasi"] as StationId[]).map((id) => {
           const active = id === stationId;
@@ -78,10 +78,10 @@ export default function StationBarChart({
                 setSelectedIdx(null);
                 onChangeStation(id);
               }}
-              className={`shrink-0 rounded-xl px-3.5 py-1.5 text-[12px] font-bold transition cursor-pointer active:scale-95 ${
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-bold transition cursor-pointer active:scale-95 ${
                 active
-                  ? "bg-[#1F655E] text-white shadow-sm"
-                  : "bg-[#F4F6F5] text-[#5F6B66] border border-[#E5E7EB] hover:bg-[#EAEFED]"
+                  ? "bg-[#15171C] text-white shadow-[0_6px_14px_-4px_rgba(21,23,28,0.45)]"
+                  : "glass-pill text-[#535E72] hover:bg-white/95"
               }`}
             >
               {STATION_META[id].shortName}
@@ -92,12 +92,12 @@ export default function StationBarChart({
 
       {/* Tap tooltip */}
       {activeReading && (
-        <div className="rounded-xl bg-[#F4F6F5] border border-[#E5E7EB] px-3 py-2 flex items-center justify-between text-[11.5px]">
-          <span className="font-bold text-[#181D1B]">
+        <div className="rounded-2xl glass-tile px-3.5 py-2 flex items-center justify-between text-[11.5px]">
+          <span className="font-bold text-[#171A21]">
             Pukul {activeReading.observedTime} · TMA{" "}
             {formatTma(activeReading.tmaCm, activeReading.isPlus)} cm
           </span>
-          <span className="font-semibold text-[#5F6B66]">
+          <span className="font-semibold text-[#636E82]">
             {activeReading.weather ? `Cuaca: ${activeReading.weather}` : ""}
           </span>
         </div>

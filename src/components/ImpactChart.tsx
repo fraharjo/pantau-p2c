@@ -411,10 +411,10 @@ export default function ImpactChart({
 
   return (
     <div className="space-y-4">
-      {/* CHART CARD */}
-      <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4 space-y-3">
+      {/* CHART CARD — Soft Pastel Glassmorphism */}
+      <section className="glass-card rounded-[26px] p-4 sm:p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-[15.5px] font-bold text-[#181D1B]">
+          <h2 className="text-[16px] font-extrabold tracking-tight text-[#171A21]">
             Tinggi muka air (cm)
           </h2>
           {headerAction}
@@ -732,10 +732,10 @@ export default function ImpactChart({
                   key={`${slot.label}-${idx}`}
                   type="button"
                   onClick={() => setActiveIdx(idx)}
-                  className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold transition cursor-pointer active:scale-95 ${
+                  className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold transition cursor-pointer active:scale-95 ${
                     active
-                      ? "bg-[#1F655E] text-white shadow-sm"
-                      : "bg-[#F2F5F4] text-[#5F6B66] hover:bg-[#E5ECE9]"
+                      ? "bg-[#15171C] text-white shadow-[0_4px_12px_-3px_rgba(21,23,28,0.45)]"
+                      : "glass-pill text-[#535E72] hover:bg-white/95"
                   }`}
                 >
                   {slot.label}
@@ -745,20 +745,20 @@ export default function ImpactChart({
           </div>
         )}
 
-        <p className="text-[11.5px] leading-relaxed text-[#5F6B66]">
+        <p className="text-[11.5px] leading-relaxed text-[#636E82]">
           Ketuk grafik atau jam di atas untuk lihat detail per jam. Garis batas berlaku untuk P2C.
         </p>
       </section>
 
       {/* DETAIL PANEL CARD BELOW CHART */}
-      <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4 space-y-3.5">
-        <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#EEF0EC]">
+      <section className="glass-card rounded-[26px] p-4 sm:p-5 space-y-3.5">
+        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/75">
           <div className="flex items-center gap-2">
-            <h3 className="text-[16px] font-extrabold text-[#181D1B] tabular-nums">
+            <h3 className="text-[16px] font-extrabold text-[#171A21] tabular-nums">
               {inspected ? `Pukul ${inspected.label}` : "Belum ada data"}
             </h3>
             {inspected?.isFuture && (
-              <span className="text-[10px] font-bold uppercase tracking-wide bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">
+              <span className="text-[10px] font-bold uppercase tracking-wide bg-[#FEF1C7] text-[#92400E] px-2.5 py-0.5 rounded-full">
                 Proyeksi
               </span>
             )}
