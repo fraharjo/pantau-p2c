@@ -349,3 +349,83 @@ export function parseKp2cWhatsAppReport(rawText: string): ParsedKp2cReport {
     dedupeKey,
   };
 }
+
+const KP2C_DOMAIN_KEYWORD_RE =
+  /\b(cileungsi|cikeas|p2c|bekasi|tma|siaga|normal|batas|jam|pukul|wib|mendung|hujan|gerimis|terang|cerah|kp2c|ket|admin|group|grup|telegram|whatsapp|wa|nama|alamat|hp|salam|tangguh|selamat|info|laporan|status|banjir|pos|sungai|pantau|silahkan|gabung|join|catatan|operator|pintu|air|dibuka|ditutup|sumber)\b/i;
+
+const KP2C_SAFE_DATA_RE = /(?:\b08\d{6,}\b|\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b)/;
+
+function isOcrNoiseLine(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed) return false;
+  if (KP2C_DOMAIN_KEYWORD_RE.test(trimmed) || KP2C_SAFE_DATA_RE.test(trimmed)) {
+    return false;
+  }
+
+  // Stray OCR symbol artifacts commonly produced from river/photo textures
+  if (/[\\|“”„«»=]/.test(trimmed) || /--\s*[A-Z]{1,3}$/.test(trimmed)) {
+    return true;
+  }
+
+  const tokens = trimmed.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return false;
+  if (tokens.length === 1) {
+    // Single 1-3 char fragment like "BP" or "“si"
+    return tokens[0].length <= 3;
+  }
+
+  const shortTokens = tokens.filter((t) => t.replace(/[^a-zA-Z0-9]/g, "").length <= 2).length;
+  const totalChars = tokens.reduce((acc, t) => acc + t.length, 0);
+  const avgLen = totalChars / tokens.length;
+
+  return shortTokens / tokens.length >= 0.5 || avgLen <= 2.6;
+}
+
+function isOcrNoiseBlock(lines: string[]): boolean {
+  const nonEmpty = lines.map((l) => l.trim()).filter(Boolean);
+  if (nonEmpty.length < 3) return false;
+  if (nonEmpty.some((l) => KP2C_DOMAIN_KEYWORD_RE.test(l) || KP2C_SAFE_DATA_RE.test(l))) {
+    return false;
+  }
+  const noiseCount = nonEmpty.filter(isOcrNoiseLine).length;
+  return noiseCount / nonEmpty.length >= 0.6;
+}
+
+/**
+ * Strips Tesseract OCR gibberish blocks (e.g. from attached river photos or banners)
+ * while preserving all legitimate KP2C report lines, station readings, and admin footers.
+ */
+export function sanitizeKp2cRawText(rawText: string): string {
+  if (!rawText) return "";
+
+  // 1. Filter out paragraph blocks separated by blank lines that are pure OCR noise
+  const rawBlocks = rawText.split(/\r?\n\s*\r?\n/);
+  const keptBlocks = rawBlocks.filter((block) => !isOcrNoiseBlock(block.split(/\r?\n/)));
+
+  // 2. Also trim any trailing OCR noise run attached without a blank line
+  const lines = keptBlocks.join("\n\n").split(/\r?\n/);
+  let end = lines.length;
+  while (end > 0 && !lines[end - 1].trim()) {
+    end--;
+  }
+
+  // Scan from the bottom to find the last line that clearly belongs to KP2C content
+  let lastValidIdx = -1;
+  for (let i = end - 1; i >= 0; i--) {
+    const t = lines[i].trim();
+    if (!t) continue;
+    if (KP2C_DOMAIN_KEYWORD_RE.test(t) || KP2C_SAFE_DATA_RE.test(t)) {
+      lastValidIdx = i;
+      break;
+    }
+  }
+
+  if (lastValidIdx >= 0 && end - 1 - lastValidIdx >= 3) {
+    const trailing = lines.slice(lastValidIdx + 1, end).filter((l) => l.trim());
+    if (trailing.length >= 3 && trailing.filter(isOcrNoiseLine).length / trailing.length >= 0.6) {
+      end = lastValidIdx + 1;
+    }
+  }
+
+  return lines.slice(0, end).join("\n").trim();
+}

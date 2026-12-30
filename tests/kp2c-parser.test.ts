@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseKp2cWhatsAppReport } from "@/lib/kp2c-parser";
+import { parseKp2cWhatsAppReport, sanitizeKp2cRawText } from "@/lib/kp2c-parser";
 
 const SAMPLE_WA_REPORT = `InfoKP2C
 Jumat, 18/12/2026
@@ -98,5 +98,53 @@ describe("parseKp2cWhatsAppReport", () => {
     expect(parsed.readings.length).toBe(0);
     expect(parsed.unparsedLines.length).toBe(1);
     expect(parsed.unparsedLines[0].reason).toContain("Belum ada nama pos");
+  });
+});
+
+describe("sanitizeKp2cRawText", () => {
+  it("strips trailing OCR gibberish from non-text photos while keeping KP2C footer", () => {
+    const dirty = `Hulu Cileungsi
+Jam 12.00 tma 50 (mendung)
+
+silahkan join di group KP2C dg
+menyertakan Nama, Alamat dan
+no hp.
+
+5. Admin group WA & Telegram:
+
+Uunk 0817702865
+Maftuh 081315155222
+Yulianto 081316558147
+
+Mane 3 oe oo -- TA
+an, Te 1
+re fe AE ey) SS NE, AE sabar
+Ba. — Ro 2 ag OA Poe 4 pal Yi is
+AL gens pees | DD ee As
+Fay te Ale FI ec AI Sapta TAN |b oe SRA
+i Mae Bl 3 ie Waele ote he Ste SEA AN 3
+AS a
+SSF ay = 1 Mi Cee Ba na Nan al
+pee fh k :
+- Pa 5” | He ng
+= Pa aa 18
+Me _ Aga
+i te N
+ae , 20 Ing ,
+BP
+\\\\ 1S pa
+\\ \\ \\ = a 4
+TN Na a fa
+“si`;
+
+    const cleaned = sanitizeKp2cRawText(dirty);
+    expect(cleaned).toContain("Yulianto 081316558147");
+    expect(cleaned).not.toContain("Mane 3 oe oo");
+    expect(cleaned).not.toContain("SSF ay");
+    expect(cleaned).not.toContain("TN Na a fa");
+  });
+
+  it("preserves clean KP2C reports unchanged", () => {
+    expect(sanitizeKp2cRawText(SAMPLE_WA_REPORT)).toBe(SAMPLE_WA_REPORT);
   });
 });

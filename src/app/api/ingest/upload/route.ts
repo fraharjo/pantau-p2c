@@ -7,7 +7,7 @@ import {
   evaluateAlertTrigger,
   getLatestStationTma,
 } from "@/lib/flood";
-import { parseKp2cWhatsAppReport } from "@/lib/kp2c-parser";
+import { parseKp2cWhatsAppReport, sanitizeKp2cRawText } from "@/lib/kp2c-parser";
 import { extractReportFromImage, parseOcrPayload } from "@/lib/ocr";
 import { broadcastAlert } from "@/lib/push";
 import { getStore } from "@/lib/store";
@@ -181,8 +181,10 @@ export async function POST(req: NextRequest) {
         if (await store.hasTweetId(id)) {
           return NextResponse.json({ status: "skipped", reason: "duplicate tweetId", tweetId: id });
         }
+        const cleanOcrText =
+          typeof body.rawText === "string" ? sanitizeKp2cRawText(body.rawText) : body.rawText;
         report = parseOcrPayload(
-          { rawText: body.rawText, readings: body.readings },
+          { rawText: cleanOcrText, readings: body.readings },
           {
             tweetId: id,
             tweetUrl: sanitizeOfficialTweetUrl(body.tweetUrl, tweetUrl),

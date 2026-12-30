@@ -753,7 +753,15 @@ async function main() {
 
         const text = runTesseract(filePath);
         console.log(`Tesseract gambar ${i + 1}: ${text.length} karakter terbaca.`);
-        if (text) ocrParts.push(text);
+        const isKp2cTextImage =
+          /\b(cileungsi|cikeas|p2c|bekasi|tma|level\s+siaga|batas\s+normal|kp2c|admin\s+group)\b/i.test(
+            text
+          ) || /\bjam\s+\d{1,2}[.:,\s]+\d{2}\s+tma\b/i.test(text);
+        if (text && isKp2cTextImage) {
+          ocrParts.push(text);
+        } else if (text) {
+          console.log(`Tesseract gambar ${i + 1}: diabaikan (bukan screenshot teks laporan KP2C).`);
+        }
       }
     } finally {
       rmSync(tempDir, { recursive: true, force: true });

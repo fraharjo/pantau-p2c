@@ -10,6 +10,7 @@ import ShelterModal from "@/components/ShelterModal";
 import LocationPreviewMap from "@/components/LocationPreviewMap";
 import GrafikDatePicker from "@/components/GrafikDatePicker";
 import { buildCalendarSummaryMap } from "@/lib/calendarSummary";
+import { sanitizeKp2cRawText } from "@/lib/kp2c-parser";
 import { usePWAInstall } from "@/hooks/usePWAInstall";
 import { usePushNotification } from "@/hooks/usePushNotification";
 import {
@@ -853,8 +854,13 @@ export default function PantauApp() {
     setStripStartDateKey(nextStart);
   }
 
+  const cleanRawText = useMemo(
+    () => sanitizeKp2cRawText(latest?.rawText ?? ""),
+    [latest?.rawText]
+  );
+
   async function handleCopyRaw() {
-    const text = latest?.rawText?.trim();
+    const text = cleanRawText.trim();
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
@@ -2572,7 +2578,7 @@ export default function PantauApp() {
                 <button
                   type="button"
                   onClick={handleCopyRaw}
-                  disabled={!latest?.rawText}
+                  disabled={!cleanRawText}
                   className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E5EAE8] bg-[#F4F6F5] text-xs font-bold text-[#181D1B] hover:border-brand-primary/40 disabled:opacity-40"
                 >
                   {copiedRaw ? "Tersalin ✓" : "Salin Teks"}
@@ -2580,7 +2586,7 @@ export default function PantauApp() {
               </div>
 
               <pre className="font-mono text-xs bg-[#F4F6F5] border border-[#E5EAE8] rounded-xl p-3.5 lg:p-4 lg:max-h-[540px] lg:overflow-y-auto whitespace-pre-wrap break-words text-[#181D1B] leading-relaxed">
-                {latest?.rawText || "Belum ada teks laporan KP2C."}
+                {cleanRawText || "Belum ada teks laporan KP2C."}
               </pre>
 
               <p className="text-[11px] text-[#6B7772]">
