@@ -445,6 +445,14 @@ export function shouldPollNow(
   }
   const minutesSinceCheck = Math.floor((nowMs - checkedMs) / 60_000);
   const isManualLatest = Boolean(latest.tweetId && !/^\d+$/.test(latest.tweetId));
+  const postedMs = latest.postedAt ? Date.parse(latest.postedAt) : NaN;
+  const rawMinutesSincePosted = !Number.isNaN(postedMs)
+    ? Math.floor((nowMs - postedMs) / 60_000)
+    : null;
+  const waAgeMinutes =
+    isManualLatest && rawMinutesSincePosted !== null && rawMinutesSincePosted >= -60
+      ? Math.max(0, rawMinutesSincePosted)
+      : null;
 
   // Cooldown minimal 14 menit agar tidak memanggil sumber eksternal tepat setelah cek sebelumnya / input manual
   if (minutesSinceCheck >= 0 && minutesSinceCheck < 14) {
@@ -452,63 +460,77 @@ export function shouldPollNow(
       poll: false,
       tier: "cooldown",
       reason: isManualLatest
-        ? `Skip polling (cooldown): data terbaru baru saja diinput manual admin ${minutesSinceCheck} menit lalu.`
+        ? `Skip polling (cooldown): data WA/manual baru masuk ${minutesSinceCheck} menit lalu.`
         : `Skip polling (cooldown): baru saja dicek ${minutesSinceCheck} menit lalu.`,
     };
   }
 
-  // Tier 1 (High Risk — tiap 15-30 menit): Status siaga aktif, TMA >= 80% batas normal, atau naik cepat >= 20 cm
+  // Deteksi kondisi risiko (High Risk vs Rain vs Normal)
+  let highRiskReason = null;
   if (statusData.effectiveP2CLevel && statusData.effectiveP2CLevel !== "NORMAL") {
-    return { poll: true, tier: "high", reason: `Status siaga aktif (${statusData.effectiveP2CLevel})` };
-  }
-  if (latest.summaryLevel && latest.summaryLevel !== "NORMAL") {
-    return { poll: true, tier: "high", reason: `Summary level siaga (${latest.summaryLevel})` };
+    highRiskReason = `Status siaga aktif (${statusData.effectiveP2CLevel})`;
+  } else if (latest.summaryLevel && latest.summaryLevel !== "NORMAL") {
+    highRiskReason = `Summary level siaga (${latest.summaryLevel})`;
   }
 
   const readings = Array.isArray(latest.readings) ? latest.readings : [];
-  for (const stationId of ["cileungsi", "cikeas", "p2c", "bekasi"]) {
-    const series = readings.filter((r) => r.stationId === stationId);
-    const last = series[series.length - 1];
-    const limit = NORMAL_LIMIT_CM[stationId];
-    if (last && typeof last.tmaCm === "number") {
-      if (last.tmaCm > limit) {
-        return {
-          poll: true,
-          tier: "high",
-          reason: `${stationId} di atas batas normal (${last.tmaCm} cm > ${limit} cm)`,
-        };
-      }
-      if (last.tmaCm >= Math.round(limit * 0.8)) {
-        return {
-          poll: true,
-          tier: "high",
-          reason: `${stationId} mendekati batas normal (${last.tmaCm} cm >= 80% dari ${limit} cm)`,
-        };
+  if (!highRiskReason) {
+    for (const stationId of ["cileungsi", "cikeas", "p2c", "bekasi"]) {
+      const series = readings.filter((r) => r.stationId === stationId);
+      const last = series[series.length - 1];
+      const limit = NORMAL_LIMIT_CM[stationId];
+      if (last && typeof last.tmaCm === "number") {
+        if (last.tmaCm > limit) {
+          highRiskReason = `${stationId} di atas batas normal (${last.tmaCm} cm > ${limit} cm)`;
+          break;
+        }
+        if (last.tmaCm >= Math.round(limit * 0.8)) {
+          highRiskReason = `${stationId} mendekati batas normal (${last.tmaCm} cm >= 80% dari ${limit} cm)`;
+          break;
+        }
       }
     }
   }
 
-  for (const huluId of ["cileungsi", "cikeas"]) {
-    const series = readings.filter((r) => r.stationId === huluId);
-    if (series.length >= 2) {
-      const prev = series[series.length - 2].tmaCm;
-      const curr = series[series.length - 1].tmaCm;
-      if (typeof prev === "number" && typeof curr === "number" && curr - prev >= 20) {
-        return {
-          poll: true,
-          tier: "high",
-          reason: `Kenaikan cepat di hulu ${huluId} (+${curr - prev} cm: ${prev} -> ${curr} cm)`,
-        };
+  if (!highRiskReason) {
+    for (const huluId of ["cileungsi", "cikeas"]) {
+      const series = readings.filter((r) => r.stationId === huluId);
+      if (series.length >= 2) {
+        const prev = series[series.length - 2].tmaCm;
+        const curr = series[series.length - 1].tmaCm;
+        if (typeof prev === "number" && typeof curr === "number" && curr - prev >= 20) {
+          highRiskReason = `Kenaikan cepat di hulu ${huluId} (+${curr - prev} cm: ${prev} -> ${curr} cm)`;
+          break;
+        }
       }
     }
   }
 
-  // Tier 2 (Watch / Hujan di Hulu — tiap ~60 menit): cuaca hujan/gerimis tapi TMA masih < 80% normal
+  // Tier 1 (High Risk — tiap 15-30 menit, atau backup Twitter jika data WA > 35 menit)
+  if (highRiskReason) {
+    if (waAgeMinutes !== null && waAgeMinutes < 35) {
+      return {
+        poll: false,
+        tier: "wa-fresh",
+        reason: `Skip Twitter (secondary): data WA/manual masih segar (${waAgeMinutes} menit lalu < 35 menit) meski ${highRiskReason}.`,
+      };
+    }
+    return { poll: true, tier: "high", reason: highRiskReason };
+  }
+
+  // Tier 2 (Watch / Hujan di Hulu — tiap ~60 menit)
   const rainPattern = /gerimis|hujan|deras|lebat|petir/i;
   for (const huluId of ["cileungsi", "cikeas"]) {
     const series = readings.filter((r) => r.stationId === huluId);
     const last = series[series.length - 1];
     if (last?.weather && rainPattern.test(last.weather)) {
+      if (waAgeMinutes !== null && waAgeMinutes < 60) {
+        return {
+          poll: false,
+          tier: "wa-fresh",
+          reason: `Skip Twitter (secondary): data WA/manual masih segar (${waAgeMinutes} menit lalu < 60 menit, mode hujan ${last.weather}).`,
+        };
+      }
       if (minutesSinceCheck >= 55) {
         return {
           poll: true,
@@ -524,7 +546,14 @@ export function shouldPollNow(
     }
   }
 
-  // Tier 3 (Normal & Cerah — tiap ~3 jam / 175 menit)
+  // Tier 3 (Normal & Cerah — tiap ~3 jam / 175-180 menit)
+  if (waAgeMinutes !== null && waAgeMinutes < 180) {
+    return {
+      poll: false,
+      tier: "wa-fresh",
+      reason: `Skip Twitter (secondary): data WA/manual masih segar (${waAgeMinutes} menit lalu < 180 menit) & kondisi Normal.`,
+    };
+  }
   if (minutesSinceCheck >= 175) {
     return {
       poll: true,
@@ -537,7 +566,7 @@ export function shouldPollNow(
     poll: false,
     tier: "normal",
     reason: isManualLatest
-      ? `Mode hemat: data terbaru sudah diinput manual admin (${minutesSinceCheck} menit lalu) & kondisi Normal. Skip polling.`
+      ? `Mode hemat: data terbaru sudah diinput WA/manual (${minutesSinceCheck} menit lalu) & kondisi Normal. Skip polling.`
       : `Mode hemat: semua pos Normal (< 80% batas), hulu cerah, baru dicek ${minutesSinceCheck} menit lalu. Skip polling.`,
   };
 }
