@@ -84,4 +84,43 @@ describe("shouldPollNow (tiered polling)", () => {
       shouldPollNow({ lastCheckedAt: minsAgo(176), effectiveP2CLevel: "NORMAL", latestReport: baseReport }, NOW, false)
     ).toMatchObject({ poll: true, tier: "normal" });
   });
+
+  it("treats Twitter as secondary backup when WA/manual report is still fresh", () => {
+    const waHighRisk = {
+      tweetId: "kp2c-2026-12-31-1745",
+      postedAt: minsAgo(25),
+      summaryLevel: "SIAGA_3",
+      readings: [{ stationId: "p2c", tmaCm: 400, weather: "hujan" }],
+    };
+    expect(
+      shouldPollNow({ lastCheckedAt: minsAgo(20), effectiveP2CLevel: "SIAGA_3", latestReport: waHighRisk }, NOW, false)
+    ).toMatchObject({ poll: false, tier: "wa-fresh" });
+
+    // Once WA data is >= 35m old in high-risk mode, Twitter fallback activates
+    expect(
+      shouldPollNow(
+        {
+          lastCheckedAt: minsAgo(20),
+          effectiveP2CLevel: "SIAGA_3",
+          latestReport: { ...waHighRisk, postedAt: minsAgo(36) },
+        },
+        NOW,
+        false
+      )
+    ).toMatchObject({ poll: true, tier: "high" });
+
+    // Normal mode skips Twitter while WA data < 180m old, even if lastCheckedAt was 176m ago
+    const waNormal = {
+      tweetId: "kp2c-2026-12-31-1500",
+      postedAt: minsAgo(120),
+      summaryLevel: "NORMAL",
+      readings: [
+        { stationId: "cileungsi", tmaCm: 40, weather: "terang" },
+        { stationId: "p2c", tmaCm: 150, weather: "terang" },
+      ],
+    };
+    expect(
+      shouldPollNow({ lastCheckedAt: minsAgo(176), effectiveP2CLevel: "NORMAL", latestReport: waNormal }, NOW, false)
+    ).toMatchObject({ poll: false, tier: "wa-fresh" });
+  });
 });

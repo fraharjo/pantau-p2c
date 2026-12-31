@@ -17,15 +17,32 @@ const OcrPayloadSchema = z.object({
   readings: z.array(ReadingSchema).min(1).max(200),
 });
 
+export class NonReportImageError extends Error {
+  constructor(message = "Gambar tidak berisi data pembacaan TMA KP2C.") {
+    super(message);
+    this.name = "NonReportImageError";
+  }
+}
+
 export function parseOcrPayload(
   rawJson: unknown,
   meta: { tweetId: string; tweetUrl: string; postedAt: string }
 ): Kp2cReport {
+  if (
+    rawJson &&
+    typeof rawJson === "object" &&
+    "readings" in rawJson &&
+    Array.isArray((rawJson as { readings?: unknown }).readings) &&
+    (rawJson as { readings: unknown[] }).readings.length === 0
+  ) {
+    throw new NonReportImageError();
+  }
+
   const parsed = OcrPayloadSchema.parse(rawJson);
 
   const hasP2c = parsed.readings.some((r) => r.stationId === "p2c");
   if (!hasP2c) {
-    throw new Error("OCR payload missing required P2C station reading");
+    throw new NonReportImageError("OCR payload missing required P2C station reading");
   }
 
   const report: Kp2cReport = {

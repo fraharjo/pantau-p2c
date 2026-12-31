@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isCronAuthorized } from "@/lib/admin-server";
 import { evaluateAlertTrigger } from "@/lib/flood";
-import { extractReportFromImage } from "@/lib/ocr";
+import { extractReportFromImage, NonReportImageError } from "@/lib/ocr";
 import { broadcastAlert } from "@/lib/push";
 import { getStore } from "@/lib/store";
 import { fetchLatestKp2cTweets } from "@/lib/tweet-source";
@@ -35,54 +35,83 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ status: "ok", processed: 0 });
     }
 
-    const latest = relevant[0];
-    if (await store.hasTweetId(latest.tweetId)) {
+    for (const candidate of relevant) {
+      if (await store.hasTweetId(candidate.tweetId)) {
+        await store.logIngestion({
+          source: "poll",
+          status: "ok",
+          message: `Tidak ada laporan baru (terakhir: ${candidate.tweetId}).`,
+          tweetId: candidate.tweetId,
+          checkedAt,
+        });
+        return NextResponse.json({ status: "ok", processed: 0, skippedDuplicate: candidate.tweetId });
+      }
+
+      let report = null;
+      for (const imgUrl of candidate.imageUrls) {
+        const imgRes = await fetch(imgUrl);
+        if (!imgRes.ok) {
+          throw new Error(`Gagal mengunduh gambar screenshot KP2C (HTTP ${imgRes.status})`);
+        }
+        const contentType = imgRes.headers.get("content-type") ?? "image/jpeg";
+        const buffer = Buffer.from(await imgRes.arrayBuffer());
+
+        try {
+          report = await extractReportFromImage(buffer.toString("base64"), contentType, {
+            tweetId: candidate.tweetId,
+            tweetUrl: candidate.tweetUrl,
+            postedAt: candidate.postedAt,
+          });
+          break;
+        } catch (err: unknown) {
+          if (err instanceof NonReportImageError) {
+            continue;
+          }
+          throw err;
+        }
+      }
+
+      if (!report) {
+        continue;
+      }
+
+      const prev = await store.getLatestReport();
+      const alert = evaluateAlertTrigger(prev, report);
+      await store.saveReport(report);
+
+      let pushResult = { sent: 0, failed: 0 };
+      if (alert.shouldNotify) {
+        pushResult = await broadcastAlert(store, report, alert.severity, alert.reasons);
+      }
+
       await store.logIngestion({
         source: "poll",
         status: "ok",
-        message: `Tidak ada laporan baru (terakhir: ${latest.tweetId}).`,
-        tweetId: latest.tweetId,
+        message: `Tweet ${candidate.tweetId} berhasil diproses.`,
+        tweetId: candidate.tweetId,
         checkedAt,
       });
-      return NextResponse.json({ status: "ok", processed: 0, skippedDuplicate: latest.tweetId });
-    }
 
-    const imgRes = await fetch(latest.imageUrls[0]);
-    if (!imgRes.ok) {
-      throw new Error(`Gagal mengunduh gambar screenshot KP2C (HTTP ${imgRes.status})`);
-    }
-    const contentType = imgRes.headers.get("content-type") ?? "image/jpeg";
-    const buffer = Buffer.from(await imgRes.arrayBuffer());
-
-    const report = await extractReportFromImage(buffer.toString("base64"), contentType, {
-      tweetId: latest.tweetId,
-      tweetUrl: latest.tweetUrl,
-      postedAt: latest.postedAt,
-    });
-
-    const prev = await store.getLatestReport();
-    const alert = evaluateAlertTrigger(prev, report);
-    await store.saveReport(report);
-
-    let pushResult = { sent: 0, failed: 0 };
-    if (alert.shouldNotify) {
-      pushResult = await broadcastAlert(store, report, alert.severity, alert.reasons);
+      return NextResponse.json({
+        status: "ok",
+        processed: 1,
+        tweetId: candidate.tweetId,
+        alert,
+        push: pushResult,
+      });
     }
 
     await store.logIngestion({
       source: "poll",
       status: "ok",
-      message: `Tweet ${latest.tweetId} berhasil diproses.`,
-      tweetId: latest.tweetId,
+      message: `Cek selesai (${relevant.length} tweet), postingan terbaru bukan laporan TMA KP2C.`,
+      tweetId: null,
       checkedAt,
     });
-
     return NextResponse.json({
       status: "ok",
-      processed: 1,
-      tweetId: latest.tweetId,
-      alert,
-      push: pushResult,
+      processed: 0,
+      skippedNonReport: relevant[0]?.tweetId ?? null,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Gagal polling @kp2c_info";

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseOcrPayload } from "@/lib/ocr";
+import { NonReportImageError, parseOcrPayload } from "@/lib/ocr";
 
 const meta = {
   tweetId: "999",
@@ -29,7 +29,19 @@ describe("parseOcrPayload", () => {
     expect(report.readings).toHaveLength(4);
   });
 
-  it("throws when p2c station reading is missing", () => {
+  it("throws NonReportImageError when readings array is empty", () => {
+    expect(() =>
+      parseOcrPayload(
+        {
+          rawText: "Foto kondisi sungai tanpa tabel TMA",
+          readings: [],
+        },
+        meta
+      )
+    ).toThrow(NonReportImageError);
+  });
+
+  it("throws NonReportImageError when p2c station reading is missing", () => {
     expect(() =>
       parseOcrPayload(
         {
